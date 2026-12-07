@@ -883,7 +883,7 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
 
       {/* 6. Connect Modal */}
       {showConnectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center px-4 bg-black/75 backdrop-blur-sm animate-fade-in">
           <div className="bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] rounded-3xl w-full max-w-md p-6 sm:p-8 relative shadow-2xl animate-scale-in max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setShowConnectModal(false)}
