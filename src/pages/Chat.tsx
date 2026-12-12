@@ -23,6 +23,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
   const [confirmTime, setConfirmTime] = useState("");
   const [confirmDuration, setConfirmDuration] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [isRescheduling, setIsRescheduling] = useState(false);
 
   const [meetLinkInput, setMeetLinkInput] = useState("");
   const [meetLinkError, setMeetLinkError] = useState("");
@@ -381,6 +382,58 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
       }).catch(console.error);
     }
   };
+  
+  const handleRescheduleClick = () => {
+    setConfirmDate(request.confirmed_date || "");
+    setConfirmTime(request.confirmed_time || "");
+    setIsRescheduling(true);
+    setShowConfirmForm(true);
+  };
+
+  const handleRescheduleSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!confirmDate || !confirmTime) return;
+
+    setConfirming(true);
+    const { error } = await supabase
+      .from("booking_requests")
+      .update({
+        confirmed_date: confirmDate,
+        confirmed_time: confirmTime,
+      })
+      .eq("id", id);
+
+    if (error) {
+      console.error("Error rescheduling session:", error);
+      alert("Failed to reschedule session.");
+    } else {
+      // Insert system message
+      await supabase
+        .from("chat_messages")
+        .insert({
+          booking_request_id: id,
+          sender_id: currentUser.id,
+          message: `Session rescheduled to ${confirmDate} at ${confirmTime}.`,
+          is_system: true,
+        });
+
+      // Trigger reschedule email
+      supabase.functions.invoke('send-email', {
+        body: {
+          type: 'session_rescheduled',
+          studentId: request.student_id,
+          mentorId: request.mentors.id,
+          date: confirmDate,
+          time: confirmTime,
+          duration: request.confirmed_duration_minutes
+        }
+      }).catch(console.error);
+
+      setIsRescheduling(false);
+      setShowConfirmForm(false);
+    }
+    setConfirming(false);
+  };
 
   
   const handlePayNow = async () => {
@@ -665,6 +718,14 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
                   Duration: {request.confirmed_duration_minutes} min {request.is_free_intro && <span className="bg-green-500/20 text-green-500 px-2 py-0.5 rounded ml-2 text-xs font-bold uppercase">Free Intro</span>}
                 </p>
               </div>
+              {isMentorView && isTimeConfirmed && (
+                <button
+                  onClick={handleRescheduleClick}
+                  className="ml-auto px-3 py-1.5 bg-surface-container hover:bg-surface-container-highest text-on-surface rounded-full text-xs font-bold border border-white/10 transition-colors flex items-center gap-1.5"
+                >
+                  <CalendarIcon size={14} /> Reschedule
+                </button>
+              )}
             </div>
 
             {/* Payment Banner (Student) — hidden in FREE_MODE */}
@@ -835,8 +896,8 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
         {/* Confirm Form Overlay */}
         {showConfirmForm && (
           <div className="absolute top-[80px] left-0 w-full z-10 bg-surface-container-high border-b border-white/10 p-6 shadow-2xl animate-fade-in-down">
-            <h3 className="text-lg font-bold text-on-surface mb-4">Confirm Session Details</h3>
-            <form onSubmit={handleConfirmSession} className="flex flex-col sm:flex-row gap-4 items-end">
+            <h3 className="text-lg font-bold text-on-surface mb-4">{isRescheduling ? "Reschedule Session" : "Confirm Session Details"}</h3>
+            <form onSubmit={isRescheduling ? handleRescheduleSession : handleConfirmSession} className="flex flex-col sm:flex-row gap-4 items-end">
               <div className="w-full sm:w-auto flex-1">
                 <label className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">Date</label>
                 <input type="date" required value={confirmDate} onChange={e => setConfirmDate(e.target.value)} className="w-full bg-surface-container border border-white/10 rounded-xl p-3 text-on-surface focus:border-primary/50 outline-none" />
@@ -864,9 +925,9 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
                 </div>
               </div>
               <div className="flex gap-2 w-full sm:w-auto mt-4 sm:mt-0">
-                <button type="button" onClick={() => setShowConfirmForm(false)} className="px-4 py-3 bg-surface-container hover:bg-surface-container-highest text-on-surface rounded-xl font-bold flex-1 transition-colors">Cancel</button>
+                <button type="button" onClick={() => { setShowConfirmForm(false); setIsRescheduling(false); }} className="px-4 py-3 bg-surface-container hover:bg-surface-container-highest text-on-surface rounded-xl font-bold flex-1 transition-colors">Cancel</button>
                 <button type="submit" disabled={confirming} className="px-6 py-3 bg-primary text-on-primary-fixed rounded-xl font-bold flex-1 hover:opacity-90 disabled:opacity-50 transition-all flex justify-center">
-                  {confirming ? <Loader2 size={20} className="animate-spin" /> : "Confirm"}
+                  {confirming ? <Loader2 size={20} className="animate-spin" /> : (isRescheduling ? "Update" : "Confirm")}
                 </button>
               </div>
             </form>
