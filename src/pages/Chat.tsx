@@ -400,6 +400,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
       .update({
         confirmed_date: confirmDate,
         confirmed_time: confirmTime,
+        reminder_sent: false,
       })
       .eq("id", id);
 

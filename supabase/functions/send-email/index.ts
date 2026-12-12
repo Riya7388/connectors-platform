@@ -251,6 +251,17 @@ serve(async (req) => {
               <strong>Date:</strong> ${date}<br/>
               <strong>Time:</strong> ${time}</p>
               <p>Log in to Connectors for more details.</p>`
+    } else if (type === 'session_rescheduled') {
+      const student = await getUserData(studentId)
+      const mentorData = await getMentorUserId(mentorId)
+
+      to = [student.email]
+      subject = `Session Rescheduled: ${date} at ${time}`
+      html = `<p>Hi ${student.name},</p>
+              <p><strong>${mentorData.name}</strong> has rescheduled your mentorship session.</p>
+              <p><strong>New date:</strong> ${date}<br/>
+              <strong>New time:</strong> ${time} (IST)</p>
+              <p>Log in to Connectors for more details.</p>`
     } else if (type === 'issue_report') {
       const reporter = await getUserData(reporterId)
       const student = studentId ? await getUserData(studentId) : { name: 'Unknown' }
