@@ -1,48 +1,23 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { createBrainScene, type BrainScene } from "../lib/brainScene";
 
 interface OpeningRevealProps {
   word: string;
-  video: string;
-  /** Lighter copy for phones and tablets */
-  smallVideo: string;
-  poster: string;
+  /** Shown over the fog, before the picture clears */
+  question: string;
+  /** The beads that make up the brain */
+  beads: string;
+  /** Still pictures for reduced motion and browsers that can't draw the scene */
+  still: string;
+  stillTall: string;
 }
 
 const END_SCALE = 100;
 const FONT = '900 100px Switzer, "Helvetica Neue", Arial, sans-serif';
 
-const VERTEX = `
-attribute vec2 p;
-varying vec2 vUv;
-void main() { vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
-
-// The picture bends around the pointer and splits into its colours while the pointer moves
-const FRAGMENT = `
-precision highp float;
-uniform sampler2D uImage;
-uniform vec2 uCanvas, uMedia, uPointer, uVelocity;
-uniform float uTime;
-varying vec2 vUv;
-vec2 cover(vec2 uv) {
-  float c = uCanvas.x / uCanvas.y, m = uMedia.x / uMedia.y;
-  vec2 s = c > m ? vec2(1.0, m / c) : vec2(c / m, 1.0);
-  return uv * s + (1.0 - s) * 0.5;
-}
-void main() {
-  vec2 d = vUv - uPointer;
-  d.x *= uCanvas.x / uCanvas.y;
-  float dist = length(d);
-  float falloff = exp(-3.2 * pow(dist / 0.8, 2.0));
-  float speed = min(length(uVelocity) * 14.0, 1.5);
-  float ripple = sin(dist * 42.0 - uTime * 0.012);
-  vec2 flow = uVelocity * falloff * 0.42 * (0.86 + ripple * 0.14);
-  flow += normalize(d + 0.00001) * ripple * falloff * speed * 0.038;
-  vec2 uv = cover(vUv - flow), split = flow * 1.85;
-  gl_FragColor = vec4(texture2D(uImage, uv - split).r, texture2D(uImage, uv).g, texture2D(uImage, uv + split).b, 1.0);
-}`;
-
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
 
+const between = (value: number, from: number, to: number) => Math.min(1, Math.max(0, (value - from) / (to - from)));
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
 /** Draws the word, and finds the thickest letter stroke near the middle to zoom into. */
@@ -84,13 +59,16 @@ function drawWord(word: string, width: number, height: number) {
 
 /**
  * The opening screen: a white page with the name cut out of it. Scrolling zooms through a letter
- * until the picture behind fills the screen, where it stays as the backdrop of the page.
+ * into thick fog. Scrolling on clears the fog until the brain behind it is sharp, and it stays as
+ * the backdrop of the page. The page needs one screen of empty space after this for the clearing.
  */
-export const OpeningReveal: React.FC<OpeningRevealProps> = ({ word, video, smallVideo, poster }) => {
+export const OpeningReveal: React.FC<OpeningRevealProps> = ({ word, question, beads, still: stillImage, stillTall }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const questionRef = useRef<HTMLParagraphElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<BrainScene | null>(null);
+  const [live, setLive] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   // The name, zoomed by scroll
   useEffect(() => {
@@ -103,10 +81,16 @@ export const OpeningReveal: React.FC<OpeningRevealProps> = ({ word, video, small
 
     const update = () => {
       frame = 0;
+      const screens = window.scrollY / window.innerHeight;
+      sceneRef.current?.setClarity(between(screens, 0.6, 1.75));
+      sceneRef.current?.setCovered(screens > 2.6);
+      const asking = still.matches ? 0 : between(screens, 0.42, 0.62) * (1 - between(screens, 0.95, 1.2));
+      questionRef.current!.style.opacity = String(asking);
+      questionRef.current!.style.filter = asking < 1 ? `blur(${(1 - asking) * 14}px)` : "none";
       if (!mask) return;
       // Small screens need the name at full width to read well
       const startScale = root.clientWidth < 640 ? 1.04 : 0.8;
-      const progress = Math.min(1, Math.max(0, window.scrollY / window.innerHeight));
+      const progress = between(screens, 0, 1);
       const scale = startScale + (END_SCALE - startScale) * ease(progress);
       if (still.matches || progress > 0.995) {
         layer.style.maskImage = "none";
@@ -150,119 +134,44 @@ export const OpeningReveal: React.FC<OpeningRevealProps> = ({ word, video, small
     };
   }, [word]);
 
-  // The picture. Touch screens and reduced motion get the plain video or its first frame.
+  // The picture
   useEffect(() => {
-    const media = videoRef.current!;
-    const canvas = canvasRef.current!;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const play = () => { if (still.matches) media.pause(); else media.play().catch(() => undefined); };
-    play();
-    still.addEventListener("change", play);
-    const stopPlaying = () => still.removeEventListener("change", play);
-
-    const gl = window.matchMedia("(hover: hover) and (pointer: fine)").matches && !still.matches
-      ? canvas.getContext("webgl", { antialias: false, powerPreference: "high-performance" })
-      : null;
-    if (!gl) return stopPlaying;
-
-    const program = gl.createProgram()!;
-    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
-      const shader = gl.createShader(type)!;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return stopPlaying;
-    gl.useProgram(program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const position = gl.getAttribLocation(program, "p");
-    gl.enableVertexAttribArray(position);
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    for (const [key, value] of [
-      [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
-      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-    ]) gl.texParameteri(gl.TEXTURE_2D, key, value);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
-    const at = (name: string) => gl.getUniformLocation(program, name);
-    const uniforms = { canvas: at("uCanvas"), media: at("uMedia"), pointer: at("uPointer"), velocity: at("uVelocity"), time: at("uTime") };
-
-    const pointer = { x: -10, y: -10 };
-    const target = { x: -10, y: -10 };
-    const velocity = { x: 0, y: 0 };
-    const push = { x: 0, y: 0 };
-    let last = { x: 0, y: 0, time: 0 };
-    let shownTime = -1;
-    let frame = 0;
-
-    const onMove = (e: PointerEvent) => {
-      const x = e.clientX / window.innerWidth;
-      const y = 1 - e.clientY / window.innerHeight;
-      if (last.time) {
-        const step = 16.67 / Math.max(8, e.timeStamp - last.time);
-        push.x = (x - last.x) * step;
-        push.y = (y - last.y) * step;
-      } else {
-        pointer.x = x;
-        pointer.y = y;
-      }
-      target.x = x;
-      target.y = y;
-      last = { x, y, time: e.timeStamp };
-    };
-
-    const render = (time: number) => {
-      frame = requestAnimationFrame(render);
-      if (media.readyState < 2) return;
-      for (const axis of ["x", "y"] as const) {
-        pointer[axis] += (target[axis] - pointer[axis]) * 0.41;
-        velocity[axis] += (push[axis] - velocity[axis]) * 0.41;
-        push[axis] *= 0.92;
-      }
-      const width = Math.round(canvas.clientWidth * Math.min(window.devicePixelRatio || 1, 1.5));
-      const height = Math.round(canvas.clientHeight * Math.min(window.devicePixelRatio || 1, 1.5));
-      const resized = canvas.width !== width || canvas.height !== height;
-      const newFrame = media.currentTime !== shownTime;
-      // Nothing moved since the last draw
-      if (!resized && !newFrame && Math.hypot(velocity.x, velocity.y) < 0.0001) return;
-      if (resized) {
-        canvas.width = width;
-        canvas.height = height;
-        gl.viewport(0, 0, width, height);
-      }
-      if (newFrame) {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, media);
-        shownTime = media.currentTime;
-      }
-      gl.uniform2f(uniforms.canvas, width, height);
-      gl.uniform2f(uniforms.media, media.videoWidth || 16, media.videoHeight || 9);
-      gl.uniform2f(uniforms.pointer, pointer.x, pointer.y);
-      gl.uniform2f(uniforms.velocity, velocity.x, velocity.y);
-      gl.uniform1f(uniforms.time, time);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      canvas.style.visibility = "visible";
-    };
-    const onLost = () => { cancelAnimationFrame(frame); canvas.style.visibility = "hidden"; };
-
-    window.addEventListener("pointermove", onMove, { passive: true });
-    canvas.addEventListener("webglcontextlost", onLost);
-    frame = requestAnimationFrame(render);
-    return () => {
-      stopPlaying();
-      cancelAnimationFrame(frame);
-      window.removeEventListener("pointermove", onMove);
-      canvas.removeEventListener("webglcontextlost", onLost);
-    };
+    const onChange = () => setLive(!still.matches);
+    still.addEventListener("change", onChange);
+    return () => still.removeEventListener("change", onChange);
   }, []);
 
+  useEffect(() => {
+    if (!live) return;
+    const scene = createBrainScene(canvasRef.current!, beads, () => setLive(false));
+    if (!scene) {
+      setLive(false);
+      return;
+    }
+    sceneRef.current = scene;
+    window.dispatchEvent(new Event("scroll"));
+    return () => {
+      sceneRef.current = null;
+      scene.destroy();
+    };
+  }, [live, beads]);
+
   return (
-    <div ref={rootRef} aria-hidden="true" className="sticky top-0 h-lvh overflow-hidden bg-white">
-      <div ref={layerRef} className="absolute inset-0 [mask-repeat:no-repeat]" style={{ visibility: "hidden" }}>
-        <video ref={videoRef} src={window.innerWidth < 1024 ? smallVideo : video} poster={poster} muted loop playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" />
-        <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" style={{ visibility: "hidden" }} />
+    <div ref={rootRef} className="sticky top-0 h-lvh overflow-hidden bg-white">
+      <div ref={layerRef} aria-hidden="true" className="absolute inset-0 bg-[#4C6B7B] [mask-repeat:no-repeat]" style={{ visibility: "hidden" }}>
+        {live ? (
+          <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+        ) : (
+          <picture>
+            <source media="(orientation: portrait)" srcSet={stillTall} />
+            <img src={stillImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          </picture>
+        )}
       </div>
+      <p ref={questionRef} style={{ opacity: 0 }} className="display-1 pointer-events-none absolute inset-0 flex items-center justify-center px-6 text-center text-white [text-shadow:0_2px_32px_rgba(0,20,36,0.5)]">
+        {question}
+      </p>
     </div>
   );
 };

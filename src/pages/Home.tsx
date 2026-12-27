@@ -10,9 +10,9 @@ import PricingSection from "../components/PricingSection";
 import { QuestionForm } from "../components/QuestionForm";
 import { FAQ_DATA } from "../lib/faqData";
 import { FREE_MODE } from "../lib/config";
-import openingVideo from "../assets/home/opening.mp4";
-import openingVideoSmall from "../assets/home/opening-small.mp4";
-import openingPoster from "../assets/home/opening.webp";
+import brainBeads from "../assets/home/brain.bin?url";
+import brainStill from "../assets/home/brain.webp";
+import brainStillTall from "../assets/home/brain-tall.webp";
 import waterVideo from "../assets/home/water.mp4";
 import waterPoster from "../assets/home/water.webp";
 import stoneVideo from "../assets/home/stone.mp4";
@@ -95,7 +95,9 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
 
   return (
     <main className="relative -mt-[69px] overflow-x-clip bg-white">
-      <OpeningReveal word="connectors" video={openingVideo} smallVideo={openingVideoSmall} poster={openingPoster} />
+      <OpeningReveal word="connectors" question="Foggy about what's next?" beads={brainBeads} still={brainStill} stillTall={brainStillTall} />
+      {/* Room to scroll while the fog clears */}
+      <div className="h-lvh motion-reduce:hidden" />
 
       <div className="relative z-10 mx-auto flex w-[95%] max-w-[1920px] flex-col gap-4 motion-reduce:-mt-[100lvh] lg:gap-8">
         <section className="flex min-h-svh flex-col justify-end pb-8 pt-28 text-white lg:pb-10">
