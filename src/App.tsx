@@ -198,6 +198,9 @@ function App() {
     activeTab.startsWith("mentor-profile/") ||
     activeTab.startsWith("speaker-profile/");
 
+  // The landing page runs edge to edge; every other page keeps a centred column
+  const pageWidth = activeTab === "home" ? "flex-1 w-full" : "flex-1 w-full max-w-7xl mx-auto px-0";
+
   // No session → if viewing a public route, render public shell; otherwise full-screen auth
   if (!session) {
     if (isPublicRoute) {
@@ -210,7 +213,7 @@ function App() {
             setDarkMode={setDarkMode}
             isAdmin={isAdmin}
           />
-          <div className="flex-1 w-full max-w-7xl mx-auto px-0">
+          <div className={pageWidth}>
             {renderActivePage()}
           </div>
           <Footer setActiveTab={handleSetActiveTab} />
@@ -241,7 +244,7 @@ function App() {
       />
 
       {/* Main Page Layout Wrapper */}
-      <div className="flex-1 w-full max-w-7xl mx-auto px-0">
+      <div className={pageWidth}>
         {renderActivePage()}
       </div>
 

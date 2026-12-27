@@ -8,6 +8,9 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Landing page bands
+        "ink": "#0f1011",
+        "paper": "#f4f4f2",
         "secondary-fixed-dim": "#ddb7ff",
         "secondary-container": "#6f00be",
         "on-error": "#690005",
@@ -74,6 +77,7 @@ export default {
         "margin-desktop": "64px"
       },
       fontFamily: {
+        display: ["Inter Tight Variable", "Inter", "sans-serif"],
         sans: ["Inter", "Plus Jakarta Sans", "sans-serif"],
         poppins: ["Poppins", "sans-serif"],
         inter: ["Inter", "sans-serif"]

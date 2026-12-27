@@ -1,3 +1,4 @@
+@import "@fontsource-variable/inter-tight/wght.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -6,6 +7,29 @@
   body {
     font-family: 'Plus Jakarta Sans', sans-serif;
     @apply bg-background text-on-surface antialiased overflow-x-hidden;
+  }
+}
+
+/* ---- Landing page type and buttons ---- */
+@layer components {
+  .display-1 {
+    @apply font-medium text-balance;
+    font-size: clamp(2.75rem, 7vw, 6rem);
+    line-height: 1;
+    letter-spacing: -0.045em;
+  }
+  .display-2 {
+    @apply font-medium text-balance;
+    font-size: clamp(2.25rem, 5vw, 4rem);
+    line-height: 1.03;
+    letter-spacing: -0.04em;
+  }
+  .btn-square {
+    @apply inline-flex min-h-12 items-center justify-center px-6 py-3 font-medium transition-colors;
+  }
+  .btn-square:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -5px;
   }
 }
 
@@ -140,19 +164,6 @@
 
 .animate-fade-in {
   animation: fade-in 0.15s ease-out;
-}
-
-@keyframes marquee-right {
-  0% { transform: translateX(-50%); }
-  100% { transform: translateX(0%); }
-}
-
-.animate-marquee-right {
-  animation: marquee-right 25s linear infinite;
-}
-
-.animate-marquee-right-slow {
-  animation: marquee-right 30s linear infinite;
 }
 
 /* ---- Speaker-hint bobbing hand ---- */

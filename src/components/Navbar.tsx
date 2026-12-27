@@ -227,7 +227,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const avatarLetter = displayName.charAt(0).toUpperCase();
 
   return (
-    <nav className="bg-surface/70 backdrop-blur-md dark:bg-surface-dim/70 w-full sticky top-0 z-50 border-b border-outline-variant/20 dark:border-outline/10 transition-all duration-300">
+    <nav className="bg-surface/95 backdrop-blur-md dark:bg-surface-dim/95 w-full sticky top-0 z-50 border-b border-outline-variant/20 dark:border-outline/10 transition-all duration-300">
       <div className="flex justify-between items-center w-full px-6 max-w-7xl mx-auto h-20">
         {/* Logo */}
         <div
@@ -245,7 +245,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Desktop Navigation Links */}
-        <div className="hidden md:flex gap-8 items-center">
+        <div className="hidden lg:flex gap-8 items-center">
           {navLinks.map((link) => {
             const isActive = activeTab === link.id;
             return (
@@ -286,7 +286,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Mentor Availability Toggle (Desktop/Tablet) */}
           {user && isMentor && mentorProfile && (
-            <div className="hidden md:flex items-center gap-2 bg-surface-container-low dark:bg-surface-container/50 px-3 py-1.5 rounded-full border border-outline-variant/20 dark:border-outline/10 text-xs font-semibold shadow-sm transition-all duration-200">
+            <div className="hidden lg:flex items-center gap-2 bg-surface-container-low dark:bg-surface-container/50 px-3 py-1.5 rounded-full border border-outline-variant/20 dark:border-outline/10 text-xs font-semibold shadow-sm transition-all duration-200">
               <span className={`w-2 h-2 rounded-full ${mentorProfile.is_online ? 'bg-green-500 animate-pulse' : 'bg-on-surface-variant/40'}`}></span>
               <span className="text-on-surface select-none hidden lg:inline-block">
                 {mentorProfile.is_online ? "Available" : "Offline"}
@@ -305,7 +305,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {user ? (
             /* ---- Authenticated: Profile Dropdown ---- */
-            <div ref={profileRef} className="relative hidden md:block">
+            <div ref={profileRef} className="relative hidden lg:block">
               <button
                 type="button"
                 onClick={() => setProfileOpen((v) => !v)}
@@ -439,14 +439,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             <>
               <button
                 onClick={() => setActiveTab("auth")}
-                className="hidden md:block text-sm font-semibold text-on-surface hover:text-primary transition-colors duration-200"
+                className="hidden lg:block text-sm font-semibold text-on-surface hover:text-primary transition-colors duration-200"
               >
                 Login
               </button>
 
               <button
                 onClick={() => setActiveTab("auth")}
-                className="bg-primary text-on-primary-fixed hover:scale-105 active:scale-95 px-5 py-2 rounded-full font-semibold text-sm transition-all duration-200 hidden md:block hover:shadow-[0_0_18px_rgba(249,115,22,0.45)] shadow-md shadow-primary/20"
+                className="bg-primary text-on-primary-fixed hover:scale-105 active:scale-95 px-5 py-2 rounded-full font-semibold text-sm transition-all duration-200 hidden lg:block hover:shadow-[0_0_18px_rgba(249,115,22,0.45)] shadow-md shadow-primary/20"
               >
                 Sign up
               </button>
@@ -456,7 +456,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 rounded-full text-on-surface hover:text-primary transition-colors duration-200"
+            className="lg:hidden p-2 rounded-full text-on-surface hover:text-primary transition-colors duration-200"
             aria-label="Toggle menu"
           >
             {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
@@ -466,7 +466,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden absolute top-20 left-0 w-full bg-surface dark:bg-surface-dim border-b border-outline-variant/20 dark:border-outline/10 flex flex-col p-6 space-y-4 animate-fade-in-down z-40">
+        <div className="lg:hidden absolute top-20 left-0 w-full bg-surface dark:bg-surface-dim border-b border-outline-variant/20 dark:border-outline/10 flex flex-col p-6 space-y-4 animate-fade-in-down z-40">
           {navLinks.map((link) => {
             const isActive = activeTab === link.id;
             return (
