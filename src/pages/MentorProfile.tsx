@@ -15,11 +15,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { FREE_MODE, FREE_MODE_DURATIONS } from "../lib/config";
+import { sendBookingEmail } from "../lib/bookings";
 import { toTitleCase, getInitials } from "../lib/formatters";
 import { isPaidMentor, getStartingPrice } from "../lib/mentorPricing";
 
 interface Mentor {
   id: string;
+  is_archived?: boolean;
   user_id: string;
   is_paid?: boolean | null;
   full_name: string;
@@ -163,7 +165,8 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
           top_achievement,
           journey_tags,
           help_statement,
-          milestones
+          milestones,
+          is_archived
         `)
         .eq("id", id)
         .maybeSingle();
@@ -268,6 +271,10 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
       setNotification({ message: "You cannot request a connection with yourself.", type: "error" });
       return;
     }
+    if (mentor.is_archived) {
+      setNotification({ message: `${mentor.full_name} is not taking new requests right now.`, type: "error" });
+      return;
+    }
 
     setConnectLoading(true);
     const { data: existingRequests, error: reqError } = await supabase
@@ -367,40 +374,21 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
       status: "pending",
     };
 
-    let { error: insertError } = await supabase
+    const { data: booking, error: insertError } = await supabase
       .from("booking_requests")
       .insert(payload)
-      .select()
+      .select("id")
       .single();
-
-    if (insertError && insertError.message?.includes("requested_duration_minutes")) {
-      delete payload.requested_duration_minutes;
-      const fallback = await supabase
-        .from("booking_requests")
-        .insert(payload)
-        .select()
-        .single();
-      insertError = fallback.error;
-    }
 
     setConnectLoading(false);
 
     if (insertError) {
       console.error("Error creating request:", insertError);
-      setNotification({ message: "Failed to send request. Please try again.", type: "error" });
+      setNotification({ message: insertError.message || "Failed to send request. Please try again.", type: "error" });
       return;
     }
 
-    // Trigger email notification (fire and forget)
-    supabase.functions
-      .invoke("send-email", {
-        body: {
-          type: "new_request",
-          studentId: currentUser.id,
-          mentorId: mentor.id,
-        },
-      })
-      .catch(console.error);
+    sendBookingEmail("new_request", booking.id);
 
     setShowConnectModal(false);
     setInitialMessage("");

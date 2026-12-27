@@ -39,21 +39,11 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [sessionId, setSessionId] = useState("");
-
   const chatEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
-  // 1. Generate/Retrieve session ID for anonymous rate limiting
   useEffect(() => {
-    let sId = sessionStorage.getItem("mentor_genie_session_id");
-    if (!sId) {
-      sId = crypto.randomUUID();
-      sessionStorage.setItem("mentor_genie_session_id", sId);
-    }
-    setSessionId(sId);
-
-    // 2. Load message history from sessionStorage if available
+    // Load message history from sessionStorage if available
     const savedHistory = sessionStorage.getItem("mentor_genie_history");
     if (savedHistory) {
       try {
@@ -122,15 +112,16 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
         body: {
           message: userMessage,
           history: messages, // Send history for context
-          sessionId: sessionId,
           free_mode: FREE_MODE,
         }
       });
 
       if (invokeError) {
         console.error("Invoke error:", invokeError);
-        const errMsg = invokeError.message || "";
-        if (errMsg.includes("rate_limited") || (invokeError as any).status === 429) {
+        const status = (invokeError as any).context?.status;
+        if (status === 401) {
+          setError("Please log in to chat with Mentor Genie.");
+        } else if (status === 429) {
           setError("You've reached today's chat limit. Please try again tomorrow, or book a session with a mentor for detailed help!");
         } else {
           setError("Something went wrong. Please try again.");

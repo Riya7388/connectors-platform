@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Sparkles, Star, BrainCircuit, BarChart3, School, MapPin, IndianRupee, Flame, Download, Users, ExternalLink, CheckCircle, Info, AlertCircle } from "lucide-react";
 import { supabase } from "../supabase";
+import { safeHttpsUrl } from "../lib/links";
 // @ts-ignore
 import html2pdf from "html2pdf.js";
 
@@ -159,11 +160,7 @@ export const Compare: React.FC = () => {
       const { data: aiData, error: aiError } = await supabase.functions.invoke('ai-compare', {
         body: {
           college1: c1.name,
-          college2: c2.name,
-          data: {
-            college1: { ...c1, available_mentors: finalCount1 },
-            college2: { ...c2, available_mentors: finalCount2 }
-          }
+          college2: c2.name
         }
       });
 
@@ -359,7 +356,7 @@ export const Compare: React.FC = () => {
                           <ConfidenceIndicator confidence={college1Data.data_confidence} />
                           {college1Data.official_fee_link && (
                             <div className="mt-1">
-                              <a href={college1Data.official_fee_link} target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary/80 hover:text-primary flex items-center gap-1 w-max">
+                              <a href={safeHttpsUrl(college1Data.official_fee_link)} target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary/80 hover:text-primary flex items-center gap-1 w-max">
                                 Verify official fees <ExternalLink size={10} />
                               </a>
                             </div>
@@ -370,7 +367,7 @@ export const Compare: React.FC = () => {
                           <ConfidenceIndicator confidence={college2Data.data_confidence} />
                           {college2Data.official_fee_link && (
                             <div className="mt-1">
-                              <a href={college2Data.official_fee_link} target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary/80 hover:text-primary flex items-center gap-1 w-max">
+                              <a href={safeHttpsUrl(college2Data.official_fee_link)} target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary/80 hover:text-primary flex items-center gap-1 w-max">
                                 Verify official fees <ExternalLink size={10} />
                               </a>
                             </div>

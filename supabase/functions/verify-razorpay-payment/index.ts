@@ -42,6 +42,14 @@ async function generateHmac(message: string, secret: string) {
     .join("")
 }
 
+// Compares without stopping at the first difference, so timing reveals nothing.
+function safeEqual(a: string, b: string) {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req)
 
@@ -108,7 +116,7 @@ serve(async (req) => {
       RAZORPAY_KEY_SECRET
     )
 
-    if (generatedSignature !== razorpay_signature) {
+    if (!safeEqual(generatedSignature, String(razorpay_signature))) {
       console.error("Payment signature mismatch for order:", razorpay_order_id)
       return new Response(
         JSON.stringify({ error: "Payment signature verification failed" }),
@@ -283,7 +291,7 @@ serve(async (req) => {
     // 1. Fetch booking to verify ownership, order_id, amount_due, and mentor details
     const { data: booking, error: fetchBookingError } = await supabaseAdmin
       .from("booking_requests")
-      .select("id, student_id, amount_due, mentor_id, razorpay_order_id, payment_status, mentors:mentor_id(id, is_paid)")
+      .select("id, student_id, amount_due, mentor_id, razorpay_order_id, payment_status, status, mentors:mentor_id(id, is_paid)")
       .eq("id", bookingRequestId)
       .single()
 
@@ -308,6 +316,15 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: "Order does not match booking record" }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      )
+    }
+
+    // Repeating a verified payment must not run the update below again: it would
+    // set payout_status back to 'pending' and the mentor could be paid twice.
+    if (booking.payment_status === "paid" || booking.payment_status === "refunded") {
+      return new Response(
+        JSON.stringify({ success: true }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
       )
     }
 
@@ -356,9 +373,12 @@ serve(async (req) => {
         platform_fee: platformFee,
         mentor_payout: mentorPayout,
         payout_status: payoutStatus,
+        // Paid just as the hold ran out: the money arrived, so keep the slot.
+        ...(booking.status === "expired" ? { status: "time_confirmed" } : {}),
       })
       .eq("id", bookingRequestId)
       .eq("razorpay_order_id", razorpay_order_id)
+      .eq("payment_status", "pending")
       .select("id")
       .maybeSingle()
 

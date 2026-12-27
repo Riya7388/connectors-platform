@@ -7,8 +7,8 @@
 //   4. Whether year_of_admission and graduation_year are truly NOT NULL in the live DB
 //   5. The `bio` field — in schema but NOT in INSERT payload
 
-const SUPABASE_URL = 'https://bzktgyzwirsxmtipnckr.supabase.co';
-const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ6a3RneXp3aXJzeG10aXBuY2tyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2Mzg0MzYsImV4cCI6MjA5ODIxNDQzNn0.roFSNeOwHdSo2E24O16CYknJZemqkLqx4LH5vDJoc3Q';
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
+const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;
 
 // Check if `bio` column exists in the DB (it was added via add_bio_column.sql separately)
 async function checkBioColumn() {

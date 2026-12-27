@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "../supabase";
-import { Clock, CheckCircle2, XCircle, MessageSquare, AlertCircle, Loader2 } from "lucide-react";
+import { Clock, CheckCircle2, XCircle, MessageSquare, AlertCircle, Loader2, CalendarClock } from "lucide-react";
+import { needsOutcome, sendBookingEmail } from "../lib/bookings";
+import { formatDateTime, formatSlot, sessionEnd } from "../lib/schedule";
 
 interface DashboardProps {
   setActiveTab: (tab: string) => void;
@@ -11,7 +13,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
   const [myRequests, setMyRequests] = useState<any[]>([]);
   const [incomingRequests, setIncomingRequests] = useState<any[]>([]);
   const [isMentor, setIsMentor] = useState(false);
-  const [mentorProfile, setMentorProfile] = useState<any>(null);
+  const [ratedIds, setRatedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     fetchDashboardData();
@@ -31,6 +33,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
       if (studentReqError) {
         console.error("Error fetching student requests:", studentReqError);
       }
+
+      const { data: ratings } = await supabase
+        .from("session_ratings").select("booking_request_id").eq("rated_by", user.id);
+      setRatedIds(new Set((ratings || []).map((r: any) => r.booking_request_id)));
 
       if (studentRequests && studentRequests.length > 0) {
         const mentorIds = [...new Set(studentRequests.map((req: any) => req.mentor_id))];
@@ -66,7 +72,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
 
       if (approvedMentor) {
         setIsMentor(true);
-        setMentorProfile(approvedMentor);
 
         // 3. Fetch Incoming Requests (Mentor side)
         const { data: mentorRequests } = await supabase
@@ -89,27 +94,44 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
 
     if (error) {
       console.error("Error updating status:", error);
-      alert("Failed to update status.");
+      alert(error.message || "Failed to update status.");
     } else {
-      // Trigger email if accepted/declined
       if (newStatus === "accepted" || newStatus === "declined") {
-        const request = incomingRequests.find(r => r.id === requestId);
-        if (request) {
-          supabase.functions.invoke('send-email', {
-            body: {
-              type: newStatus === "accepted" ? 'request_accepted' : 'request_declined',
-              studentId: request.student_id,
-              mentorId: mentorProfile.id,
-            }
-          }).catch(console.error);
-        }
+        sendBookingEmail(newStatus === "accepted" ? "request_accepted" : "request_declined", requestId);
       }
       fetchDashboardData();
     }
   };
 
 
+  // What this person should do next, most urgent first.
+  const nextSteps = [
+    ...myRequests.map((booking) => ({ booking, asMentor: false, who: booking.mentors?.full_name || "your mentor" })),
+    ...incomingRequests.map((booking) => ({ booking, asMentor: true, who: "a student" })),
+  ].flatMap(({ booking, asMentor, who }) => {
+    const id = `${booking.id}-${asMentor}`;
+    const slot = formatSlot(booking.confirmed_date, booking.confirmed_time);
+    const end = sessionEnd(booking.confirmed_date, booking.confirmed_time, booking.confirmed_duration_minutes);
+    const step = (rank: number, title: string, detail: string, action: string) => [{ id, rank, title, detail, action, booking, at: end?.getTime() ?? 0 }];
+    if (needsOutcome(booking, asMentor)) {
+      return asMentor
+        ? step(1, `Did your session with ${who} take place?`, slot, "Confirm")
+        : step(1, `How was your session with ${who}?`, slot, "Rate it");
+    }
+    if (!asMentor && booking.status === "completed" && !ratedIds.has(booking.id)) {
+      return step(3, `Rate your session with ${who}`, slot, "Rate it");
+    }
+    if (booking.status !== "time_confirmed" || !end || end.getTime() < Date.now()) return [];
+    if (booking.payment_status === "pending") {
+      return asMentor ? [] : step(0, `Pay ₹${booking.amount_due} to keep your slot with ${who}`,
+        booking.payment_due_at ? `Pay by ${formatDateTime(booking.payment_due_at)}` : slot, "Pay now");
+    }
+    if (asMentor && !booking.meet_link) return step(0, `Add the meeting link for ${slot}`, `Session with ${who}`, "Add link");
+    return step(2, `Upcoming session with ${who}`, slot, "Open");
+  }).sort((a, b) => a.rank - b.rank || a.at - b.at);
+
   const isExpired = (request: any) => {
+    if (request.status === "expired") return true;
     if (request.status !== "pending" && request.status !== "accepted") return false;
     return new Date() > new Date(request.expires_at);
   };
@@ -153,6 +175,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
             <XCircle size={14} /> Declined
           </span>
         );
+      case "not_held":
+        return (
+          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface-container-high text-on-surface-variant border border-white/10">
+            <XCircle size={14} /> Did not take place
+          </span>
+        );
       default:
         return null;
     }
@@ -168,7 +196,28 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
 
   return (
     <div className="min-h-[calc(100vh-80px)] bg-background p-6 max-w-5xl mx-auto space-y-12 animate-fade-in pb-20">
-      
+      {nextSteps.length > 0 && (
+        <section className="space-y-4 pt-6" aria-labelledby="next-steps">
+          <h2 id="next-steps" className="text-2xl font-bold text-on-surface">Next steps</h2>
+          <ul className="grid gap-3">
+            {nextSteps.slice(0, 6).map((step) => (
+              <li key={step.id} className="bg-primary/10 border border-primary/20 rounded-2xl p-4 flex items-center justify-between gap-4">
+                <div className="flex items-start gap-3 min-w-0">
+                  <CalendarClock size={20} className="text-primary shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <p className="font-bold text-on-surface">{step.title}</p>
+                    <p className="text-sm text-on-surface-variant">{step.detail}</p>
+                  </div>
+                </div>
+                <button onClick={() => setActiveTab(`chat/${step.booking.id}`)}
+                  className="shrink-0 px-4 py-2 bg-primary text-on-primary-fixed rounded-full font-bold text-sm">
+                  {step.action}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Student: My Requests */}
       <div className="space-y-6 pt-6">
@@ -212,7 +261,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
                       {renderStatusBadge(req.status, expired)}
                       {(!expired && (req.status === "time_confirmed" || req.status === "completed") && req.confirmed_date && req.confirmed_time) && (
                         <span className="text-xs text-on-surface-variant font-medium flex items-center gap-1.5 whitespace-nowrap bg-surface-container-high px-2 py-1 rounded-md border border-white/5">
-                          📅 Confirmed for {new Date(req.confirmed_date).toLocaleDateString()} at {req.confirmed_time}
+                          📅 {formatSlot(req.confirmed_date, req.confirmed_time)}
                         </span>
                       )}
                     </div>
@@ -222,11 +271,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
                         onClick={() => setActiveTab(`chat/${req.id}`)}
                         className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary-fixed rounded-full font-bold text-sm hover:scale-105 transition-transform shadow-[0_0_15px_rgba(249,115,22,0.3)]"
                       >
-                        <MessageSquare size={16} /> {req.status === "completed" ? "View / Rate" : "Chat"}
+                        <MessageSquare size={16} /> {req.status !== "completed" ? "Chat" : ratedIds.has(req.id) ? "View" : "Rate"}
                       </button>
                     )}
 
-                    {expired && (
+                    {(expired || req.status === "not_held") && (
                       <button
                         onClick={() => setActiveTab(`mentor-profile/${req.mentor_id}`)}
                         className="flex items-center gap-2 px-4 py-2 bg-surface-container-high text-on-surface rounded-full font-semibold text-sm hover:bg-surface-container-highest transition-colors"
@@ -268,7 +317,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
                         {renderStatusBadge(req.status, expired)}
                         {(!expired && (req.status === "time_confirmed" || req.status === "completed") && req.confirmed_date && req.confirmed_time) && (
                           <span className="text-xs text-on-surface-variant font-medium flex items-center gap-1.5 whitespace-nowrap bg-surface-container-high px-2 py-1 rounded-md border border-white/5">
-                            📅 Confirmed for {new Date(req.confirmed_date).toLocaleDateString()} at {req.confirmed_time}
+                            📅 {formatSlot(req.confirmed_date, req.confirmed_time)}
                           </span>
                         )}
                       </div>

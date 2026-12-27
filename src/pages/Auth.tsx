@@ -5,6 +5,8 @@ import logoImg from "../assets/logo.png";
 
 interface AuthProps {
   setActiveTab: (tab: string) => void;
+  /** Why the visitor was asked to sign in. */
+  reason?: string;
 }
 
 /* Google "G" SVG icon */
@@ -29,7 +31,7 @@ const GoogleIcon = () => (
   </svg>
 );
 
-export const Auth: React.FC<AuthProps> = () => {
+export const Auth: React.FC<AuthProps> = ({ reason }) => {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -115,9 +117,9 @@ export const Auth: React.FC<AuthProps> = () => {
             {isLogin ? "Welcome back" : "Join the network"}
           </h1>
           <p className="text-on-surface-variant text-sm mt-2">
-            {isLogin
+            {reason ?? (isLogin
               ? "Sign in to access your dashboard and mentors."
-              : "Create your account to connect with elite college mentors."}
+              : "Create your account to connect with elite college mentors.")}
           </p>
         </div>
 

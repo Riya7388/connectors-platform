@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "../supabase";
+import { safeHttpsUrl } from "../lib/links";
 import type { Speaker } from "../types/workshop";
 import { isPaidMentor, getStartingPrice } from "../lib/mentorPricing";
 import { 
@@ -150,6 +151,9 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
   const milestones = Array.isArray(speaker.career_milestones) ? speaker.career_milestones : [];
   const expertise = Array.isArray(speaker.areas_of_expertise) ? speaker.areas_of_expertise : [];
 
+  const rawLinkedIn = speaker.linkedin_url?.trim();
+  const linkedInUrl = safeHttpsUrl(rawLinkedIn && !/^[a-z]+:/i.test(rawLinkedIn) ? `https://${rawLinkedIn}` : rawLinkedIn?.replace(/^http:/i, "https:"));
+
   return (
     <div className="min-h-screen bg-[#09090B] text-[#FFFFFF] py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto space-y-8">
@@ -224,9 +228,9 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
                     <span>Share</span>
                   </button>
 
-                  {speaker.linkedin_url && (
+                  {linkedInUrl && (
                     <a
-                      href={speaker.linkedin_url.startsWith("http") ? speaker.linkedin_url : `https://${speaker.linkedin_url}`}
+                      href={linkedInUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0077b5]/10 text-[#0077b5] border border-[#0077b5]/30 hover:bg-[#0077b5]/20 text-xs font-semibold transition-colors"

@@ -21,6 +21,7 @@ import {
   Phone
 } from "lucide-react";
 import { AdminFollowUps } from "./AdminFollowUps";
+import { formatSlot, sessionEnd } from "../../lib/schedule";
 
 export interface AdminBookingRequest {
   id: string;
@@ -42,6 +43,10 @@ export interface AdminBookingRequest {
   student_email: string | null;
   student_name: string | null;
   student_phone?: string | null;
+  student_outcome?: string | null;
+  mentor_outcome?: string | null;
+  needs_review?: boolean;
+  removable?: boolean;
 }
 
 interface MentorSummary {
@@ -102,7 +107,7 @@ function normalizePhone(raw: string | null | undefined): string {
   return digits.length === 10 ? `91${digits}` : digits;
 }
 
-export const AdminRequests: React.FC = () => {
+export const AdminRequests: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
   const [requests, setRequests] = useState<AdminBookingRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -117,72 +122,12 @@ export const AdminRequests: React.FC = () => {
   const fetchRequests = async () => {
     setErrorMsg(null);
     try {
-      // 1. Try calling the SECURITY DEFINER RPC function
-      const { data, error } = await supabase.rpc("get_admin_booking_requests");
-
-      if (!error && Array.isArray(data)) {
-        setRequests(data as AdminBookingRequest[]);
-        return;
-      }
-
-      // 2. Fallback in case RPC is not yet created or direct query is needed
-      console.warn("RPC get_admin_booking_requests failed, falling back to direct table query:", error?.message);
-      
-      const { data: bData, error: bErr } = await supabase
-        .from("booking_requests")
-        .select(`
-          id,
-          created_at,
-          status,
-          initial_message,
-          confirmed_date,
-          confirmed_time,
-          confirmed_duration_minutes,
-          requested_duration_minutes,
-          payment_status,
-          amount_due,
-          expires_at,
-          updated_at,
-          mentor_id,
-          student_id
-        `)
-        .order("created_at", { ascending: false });
-
-      if (bErr) throw bErr;
-
-      const rawBookings = bData || [];
-      if (rawBookings.length === 0) {
-        setRequests([]);
-        return;
-      }
-
-      // Fetch mentors
-      const mentorIds = [...new Set(rawBookings.map((b: any) => b.mentor_id).filter(Boolean))];
-      const { data: mentorsData } = await supabase
-        .from("mentors")
-        .select("id, full_name, profile_photo_url")
-        .in("id", mentorIds);
-
-      const mentorsMap: Record<string, { full_name: string; profile_photo_url: string | null }> = {};
-      (mentorsData || []).forEach((m: any) => {
-        mentorsMap[m.id] = m;
-      });
-
-      const mapped: AdminBookingRequest[] = rawBookings.map((b: any) => ({
-        ...b,
-        mentor_name: mentorsMap[b.mentor_id]?.full_name || "Unknown Mentor",
-        mentor_photo: mentorsMap[b.mentor_id]?.profile_photo_url || null,
-        student_name: "Student (" + (b.student_id ? b.student_id.slice(0, 8) : "N/A") + ")",
-        student_email: null
-      }));
-
-      setRequests(mapped);
+      const { data, error } = await supabase.rpc("admin_list_bookings");
+      if (error) throw error;
+      setRequests((data as AdminBookingRequest[]) || []);
     } catch (err: any) {
       console.error("Error loading admin requests:", err);
-      setErrorMsg(
-        err.message ||
-        "Failed to load booking requests. Make sure the 'get_admin_booking_requests' function has been created in Supabase SQL Editor."
-      );
+      setErrorMsg(err.message || "Failed to load booking requests.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -192,6 +137,27 @@ export const AdminRequests: React.FC = () => {
   useEffect(() => {
     fetchRequests();
   }, []);
+
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [pendingResolution, setPendingResolution] = useState<{ id: string; resolution: string } | null>(null);
+
+  const handleResolve = async () => {
+    if (!pendingResolution) return;
+    setResolvingId(pendingResolution.id);
+    setErrorMsg(null);
+    const { error } = await supabase.rpc("admin_resolve_booking", { p_id: pendingResolution.id, p_resolution: pendingResolution.resolution });
+    setResolvingId(null);
+    setPendingResolution(null);
+    if (error) return setErrorMsg(error.message);
+    onChanged();
+    fetchRequests();
+  };
+
+  // A confirmed session whose time has passed can be settled when nobody answers.
+  const isOverdue = (r: AdminBookingRequest) => {
+    const end = sessionEnd(r.confirmed_date, r.confirmed_time, r.confirmed_duration_minutes);
+    return r.status === "time_confirmed" && ["paid", "not_required"].includes(r.payment_status || "") && !!end && end.getTime() < Date.now();
+  };
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -332,11 +298,7 @@ export const AdminRequests: React.FC = () => {
 
       // Status filter
       if (statusFilter !== "all") {
-        if (statusFilter === "pending" && r.status !== "pending") return false;
-        if (statusFilter === "accepted" && r.status !== "accepted") return false;
-        if (statusFilter === "time_confirmed" && r.status !== "time_confirmed") return false;
-        if (statusFilter === "completed" && r.status !== "completed") return false;
-        if (statusFilter === "declined" && r.status !== "declined") return false;
+        if (statusFilter === "needs_review" ? !r.needs_review : r.status !== statusFilter) return false;
       }
 
       // Search term
@@ -393,7 +355,7 @@ export const AdminRequests: React.FC = () => {
       default:
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[#1C1C21] text-[#A1A1AA] border border-[rgba(255,255,255,0.08)]">
-            {status}
+            {status.replace("_", " ")}
           </span>
         );
     }
@@ -440,7 +402,7 @@ export const AdminRequests: React.FC = () => {
         <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-start gap-3">
           <AlertCircle size={18} className="shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-semibold">Unable to fetch complete request details</p>
+            <p className="font-semibold">Something went wrong</p>
             <p className="text-xs text-red-300/80">{errorMsg}</p>
           </div>
         </div>
@@ -636,14 +598,17 @@ export const AdminRequests: React.FC = () => {
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: "all", label: "All" },
+              { id: "needs_review", label: `Needs review (${requests.filter((r) => r.needs_review).length})` },
               { id: "pending", label: "Pending" },
               { id: "accepted", label: "Accepted" },
               { id: "time_confirmed", label: "Confirmed" },
               { id: "completed", label: "Completed" },
               { id: "declined", label: "Declined" },
+              { id: "expired", label: "Expired" },
+              { id: "not_held", label: "Not held" },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -730,7 +695,7 @@ export const AdminRequests: React.FC = () => {
                           {req.confirmed_date && (
                             <div className="text-[11px] text-green-400 mt-1 flex items-center gap-1 font-medium">
                               <Clock size={11} />
-                              Confirmed: {req.confirmed_date} {req.confirmed_time || ""}
+                              {formatSlot(req.confirmed_date, req.confirmed_time)}
                             </div>
                           )}
                         </td>
@@ -795,6 +760,33 @@ export const AdminRequests: React.FC = () => {
                         {/* Status */}
                         <td className="px-6 py-4 whitespace-nowrap">
                           {renderStatusBadge(req.status)}
+                          {(req.student_outcome || req.mentor_outcome) && (
+                            <p className="mt-2 text-[11px] text-[#A1A1AA]">
+                              Student: {req.student_outcome === "happened" ? "happened" : req.student_outcome ? "did not happen" : "no answer"}<br />
+                              Mentor: {req.mentor_outcome === "happened" ? "happened" : req.mentor_outcome ? "did not happen" : "no answer"}
+                            </p>
+                          )}
+                          {(req.needs_review || isOverdue(req)) && (
+                            <div className="mt-2 space-y-1.5">
+                              <p className="text-[11px] font-bold text-amber-400">{req.needs_review ? "Needs your decision" : "Time passed, not settled"}</p>
+                              {pendingResolution?.id === req.id ? (
+                                <div className="space-y-1.5">
+                                  {pendingResolution.resolution === "refunded" && (
+                                    <p className="max-w-[14rem] whitespace-normal text-[11px] text-white">Refund the payment in Razorpay first. This only records it.</p>
+                                  )}
+                                  <button onClick={handleResolve} disabled={resolvingId === req.id} className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-white text-black disabled:opacity-50">Confirm</button>
+                                  <button onClick={() => setPendingResolution(null)} className="px-2.5 py-1 text-[11px] font-bold text-[#A1A1AA]">Cancel</button>
+                                </div>
+                              ) : (
+                                <div className="flex gap-1.5">
+                                  <button onClick={() => setPendingResolution({ id: req.id, resolution: "completed" })} className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#1C1C21] text-white border border-white/10">It happened</button>
+                                  <button onClick={() => setPendingResolution({ id: req.id, resolution: req.payment_status === "paid" ? "refunded" : "not_held" })} className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#1C1C21] text-white border border-white/10">
+                                    {req.payment_status === "paid" ? "It didn't, refunded" : "It didn't"}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </td>
 
                         {/* Message */}
