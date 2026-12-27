@@ -171,6 +171,12 @@ const mentorSchema = z.object({
 
 type MentorFormValues = z.infer<typeof mentorSchema>;
 
+// The fixed test code must never work on the live site. Without Firebase keys
+// there, applicants skip the OTP and an admin checks the number at review.
+const hasFirebase = Boolean(auth.app.options.apiKey);
+const usesMockOtp = !hasFirebase && import.meta.env.DEV;
+const otpAvailable = hasFirebase || usesMockOtp;
+
 const DURATIONS = FREE_MODE ? ["15 min", "30 min"] : ["15 min", "30 min", "60 min"];
 const DEGREE_TYPES = ["B.Tech", "M.Tech", "BSc", "BCA", "MCA", "Other"];
 const PROFESSIONAL_CATEGORIES = [
@@ -794,7 +800,7 @@ export const BecomeMentor: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     if (timer > 0) {
       interval = setInterval(() => setTimer(t => t - 1), 1000);
     }
@@ -807,7 +813,7 @@ export const BecomeMentor: React.FC = () => {
       return;
     }
     setSubmitError(null);
-    if (!auth.app.options.apiKey) {
+    if (usesMockOtp) {
       setMockOtpNotice(`[Mock Mode] Firebase keys missing. OTP sent to ${watchPhone}. Use code 123456 to verify.`);
       setOtpSent(true);
       setTimer(60);
@@ -827,7 +833,7 @@ export const BecomeMentor: React.FC = () => {
 
   const verifyOtp = async () => {
     setSubmitError(null);
-    if (!auth.app.options.apiKey) {
+    if (usesMockOtp) {
       if (otpInput === "123456") {
         setPhoneVerified(true);
         setOtpSent(false);
@@ -848,7 +854,7 @@ export const BecomeMentor: React.FC = () => {
   };
 
   const onSubmit = async (data: MentorFormValues) => {
-    if (!phoneVerified) {
+    if (otpAvailable && !phoneVerified) {
       setPhoneWarning(true);
       return;
     }
@@ -1244,7 +1250,7 @@ export const BecomeMentor: React.FC = () => {
                           <input type="tel" disabled={phoneVerified} {...register("phone")} className={`w-full bg-surface-container-low/50 border ${errors.phone ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none ${phoneVerified ? 'opacity-50' : ''}`} placeholder="+91 9876543210" />
                           <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={16} />
                         </div>
-                        {!phoneVerified && !otpSent && (
+                        {otpAvailable && !phoneVerified && !otpSent && (
                           <button type="button" onClick={sendOtp} className="px-4 py-2 bg-primary/20 text-primary rounded-xl font-bold text-sm hover:bg-primary/30 shrink-0">Verify</button>
                         )}
                         {phoneVerified && (
@@ -1261,6 +1267,10 @@ export const BecomeMentor: React.FC = () => {
                           <button type="button" onClick={verifyOtp} className="px-4 py-2 brand-gradient-bg text-white rounded-xl font-bold text-sm shrink-0">Submit</button>
                           <button type="button" disabled={timer > 0} onClick={sendOtp} className="px-3 py-2 text-xs text-primary disabled:opacity-50">{timer > 0 ? `Resend in ${timer}s` : 'Resend'}</button>
                         </div>
+                      )}
+
+                      {!otpAvailable && !phoneVerified && (
+                        <p className="text-xs text-on-surface-variant">Our team will confirm this number when reviewing your application.</p>
                       )}
 
                       {mockOtpNotice && !phoneVerified && (

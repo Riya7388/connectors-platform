@@ -20,6 +20,7 @@ import type {
 } from "../types/polls";
 import { FileUpload } from "../components/FileUpload";
 import { getSignedUrl } from "../lib/storage";
+import { downloadCsv } from "../lib/csv";
 import { AdminPaidSpeakers } from "../components/admin/AdminPaidSpeakers";
 import { AdminPayouts } from "../components/admin/AdminPayouts";
 import { AdminRequests } from "../components/admin/AdminRequests";
@@ -595,21 +596,11 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
     const votes = pollVotesMap[poll.id] || [];
     const total = votes.length;
 
-    const headers = ["Option", "Votes Count", "Percentage"];
     const rows = options.map((opt) => {
       const count = votes.filter((v) => v.option_id === opt.id).length;
-      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-      return [`"${opt.label.replace(/"/g, '""')}"`, count, `${pct}%`];
+      return [opt.label, count, `${total > 0 ? Math.round((count / total) * 100) : 0}%`];
     });
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `poll_${poll.id.slice(0, 8)}_results.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`poll_${poll.id.slice(0, 8)}_results.csv`, ["Option", "Votes Count", "Percentage"], rows);
   };
 
   const handleUpdateSuggestionStatus = async (id: string, status: SuggestionStatus) => {
@@ -623,24 +614,11 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
   };
 
   const handleExportSuggestionsCSV = () => {
-    const headers = ["Title", "Category", "Why Helpful", "Submitter Email", "Status", "Created At"];
-    const rows = suggestions.map((s) => [
-      `"${(s.title || "").replace(/"/g, '""')}"`,
-      `"${(s.category || "").replace(/"/g, '""')}"`,
-      `"${(s.why_helpful || "").replace(/"/g, '""')}"`,
-      `"${(s.email || "").replace(/"/g, '""')}"`,
-      s.status,
-      s.created_at,
-    ]);
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `topic_suggestions_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(
+      `topic_suggestions_${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Title", "Category", "Why Helpful", "Submitter Email", "Status", "Created At"],
+      suggestions.map((s) => [s.title, s.category, s.why_helpful, s.email, s.status, s.created_at]),
+    );
   };
 
   // ---------------------------------------------------------------------------
@@ -946,12 +924,6 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
   const handleExportCSV = () => {
     if (filteredRegistrations.length === 0) return;
 
-    const escapeCsv = (val: any) => {
-      if (val === null || val === undefined) return '""';
-      const s = String(val).replace(/"/g, '""');
-      return `"${s}"`;
-    };
-
     const headers = [
       "Full Name",
       "Email",
@@ -967,35 +939,25 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
     ];
 
     const rows = filteredRegistrations.map((r) => [
-      escapeCsv(r.full_name),
-      escapeCsv(r.email),
-      escapeCsv(r.phone),
-      escapeCsv(r.year_or_class),
-      escapeCsv(r.is_nit_verified ? "Yes" : "No"),
-      escapeCsv(r.payment_status),
-      escapeCsv(r.amount_paid),
-      escapeCsv(r.question_for_speaker),
-      escapeCsv(r.session?.title || (sessions.find(s => s.id === r.session_id)?.title || "")),
-      escapeCsv(r.session?.session_date || (sessions.find(s => s.id === r.session_id)?.session_date || "")),
-      escapeCsv(r.registered_at)
+      r.full_name,
+      r.email,
+      r.phone,
+      r.year_or_class,
+      r.is_nit_verified ? "Yes" : "No",
+      r.payment_status,
+      r.amount_paid,
+      r.question_for_speaker,
+      r.session?.title || (sessions.find(s => s.id === r.session_id)?.title || ""),
+      r.session?.session_date || (sessions.find(s => s.id === r.session_id)?.session_date || ""),
+      r.registered_at
     ]);
-
-    const csvContent = [headers.join(","), ...rows.map(row => row.join(","))].join("\r\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
 
     const selectedSessionObj = sessions.find(s => s.id === selectedSessionFilter);
     const filenameSlug = selectedSessionObj
       ? selectedSessionObj.title.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 30)
       : "all_sessions";
 
-    link.setAttribute("href", url);
-    link.setAttribute("download", `session_registrations_${filenameSlug}_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadCsv(`session_registrations_${filenameSlug}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
   if (!isAdmin) {

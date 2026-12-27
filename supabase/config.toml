@@ -1,5 +1,13 @@
+# These check the caller themselves: verify_jwt also accepts the public anon key,
+# so it is no protection, and it would block the database's own calls to send-email.
 [functions.mentor-genie-chat]
 verify_jwt = false
+
+[functions.send-email]
+verify_jwt = false
+
+[functions.ai-compare]
+verify_jwt = true
 
 [functions.create-razorpay-order]
 verify_jwt = true

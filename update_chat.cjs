@@ -97,7 +97,7 @@ const newHandlers = `
       if (error || !data?.order_id) throw error || new Error("Failed to create order");
       
       const options = {
-        key: 'rzp_test_TIuUPwIxONhdqH',
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
         amount: Math.round(request.amount_due * 100),
         currency: "INR",
         name: "Connectors",

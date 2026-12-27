@@ -1,3 +1,6 @@
+-- SUPERSEDED by supabase/migrations. Kept for history: do not run it again, it would
+-- bring back triggers and jobs that the migrations replace.
+
 CREATE OR REPLACE FUNCTION public.handle_mentor_approved()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -5,7 +8,7 @@ DECLARE
 BEGIN
   -- Hardcoded anon key to ensure the edge function can be called even when triggered
   -- from unauthenticated environments like the Supabase Table Editor.
-  anon_key := 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ6a3RneXp3aXJzeG10aXBuY2tyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2Mzg0MzYsImV4cCI6MjA5ODIxNDQzNn0.roFSNeOwHdSo2E24O16CYknJZemqkLqx4LH5vDJoc3Q';
+  anon_key := 'YOUR_ANON_KEY';
 
   IF (NEW.application_status = 'approved' AND OLD.application_status != 'approved') OR
      (NEW.verified = true AND OLD.verified = false) THEN
@@ -13,7 +16,7 @@ BEGIN
      -- Ensure both are true to send the welcome email
      IF NEW.application_status = 'approved' AND NEW.verified = true THEN
        PERFORM net.http_post(
-         url := 'https://bzktgyzwirsxmtipnckr.supabase.co/functions/v1/send-email',
+         url := 'https://YOUR_PROJECT.supabase.co/functions/v1/send-email',
          headers := ('{"Content-Type": "application/json", "Authorization": "Bearer ' || anon_key || '"}')::jsonb,
          body := json_build_object(
            'type', 'mentor_approved',
@@ -34,11 +37,11 @@ DECLARE
 BEGIN
   -- Hardcoded anon key to ensure the edge function can be called even when triggered
   -- from unauthenticated environments like the Supabase Table Editor.
-  anon_key := 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ6a3RneXp3aXJzeG10aXBuY2tyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2Mzg0MzYsImV4cCI6MjA5ODIxNDQzNn0.roFSNeOwHdSo2E24O16CYknJZemqkLqx4LH5vDJoc3Q';
+  anon_key := 'YOUR_ANON_KEY';
 
   IF NEW.payment_status = 'paid' AND OLD.payment_status != 'paid' THEN
      PERFORM net.http_post(
-       url := 'https://bzktgyzwirsxmtipnckr.supabase.co/functions/v1/send-email',
+       url := 'https://YOUR_PROJECT.supabase.co/functions/v1/send-email',
        headers := ('{"Content-Type": "application/json", "Authorization": "Bearer ' || anon_key || '"}')::jsonb,
        body := json_build_object(
          'type', 'payment_success',

@@ -217,7 +217,7 @@ serve(async (req) => {
     // 1. Fetch booking from DB
     const { data: booking, error: fetchError } = await supabaseAdmin
       .from("booking_requests")
-      .select("id, student_id, amount_due, status, payment_status")
+      .select("id, student_id, amount_due, status, payment_status, payment_due_at")
       .eq("id", bookingRequestId)
       .single()
 
@@ -247,6 +247,13 @@ serve(async (req) => {
     if (booking.status !== "time_confirmed") {
       return new Response(
         JSON.stringify({ error: "Booking time has not been confirmed yet" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      )
+    }
+
+    if (booking.payment_due_at && new Date(booking.payment_due_at) <= new Date()) {
+      return new Response(
+        JSON.stringify({ error: "The time to pay for this session has passed. Please send a new request." }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
       )
     }

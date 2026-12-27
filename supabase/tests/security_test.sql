@@ -1,0 +1,196 @@
+\set QUIET on
+-- Helpers -------------------------------------------------------------------
+CREATE SCHEMA t; GRANT USAGE ON SCHEMA t TO anon, authenticated;
+CREATE TABLE t.results (name text, ok boolean, detail text);
+-- Runs SQL as an API user. Returns 'error: ...' or the number of rows touched.
+CREATE FUNCTION t.act(who text, sql text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE n bigint;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', coalesce((SELECT id::text FROM auth.users WHERE email LIKE who || '@%'), ''), true);
+  EXECUTE format('SET LOCAL ROLE %I', CASE WHEN who = 'anon' THEN 'anon' ELSE 'authenticated' END);
+  BEGIN
+    EXECUTE sql; GET DIAGNOSTICS n = ROW_COUNT;
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; RETURN 'error: ' || SQLERRM;
+  END;
+  RESET ROLE; PERFORM set_config('request.jwt.claim.sub', '', true);
+  RETURN n::text;
+END $$;
+CREATE FUNCTION t.blocked(name text, who text, sql text, expect text DEFAULT '') RETURNS void LANGUAGE plpgsql AS $$
+DECLARE r text := t.act(who, sql);
+BEGIN INSERT INTO t.results VALUES (name, (r LIKE 'error: %' AND r ILIKE '%'||expect||'%') OR (r = '0' AND expect = ''), r); END $$;
+CREATE FUNCTION t.allowed(name text, who text, sql text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE r text := t.act(who, sql);
+BEGIN INSERT INTO t.results VALUES (name, r NOT LIKE 'error: %' AND r <> '0', r); END $$;
+CREATE FUNCTION t.is(name text, got anyelement, want anyelement) RETURNS void LANGUAGE sql
+AS $$ INSERT INTO t.results VALUES (name, got IS NOT DISTINCT FROM want, format('got %s, want %s', got, want)) $$;
+
+-- Data ----------------------------------------------------------------------
+INSERT INTO auth.users (id, email) SELECT ('00000000-0000-0000-0000-00000000000'||n)::uuid, e FROM (VALUES
+ (1,'admin@x.in'),(2,'mentor@x.in'),(3,'student@x.in'),(4,'other@x.in'),(5,'paidmentor@x.in'),(6,'nit@cse.nitrr.ac.in'),(7,'fakenit@evilnitrr.ac.in'),(8,'applicant@x.in')) v(n,e);
+INSERT INTO public.admins VALUES ('00000000-0000-0000-0000-000000000001');
+INSERT INTO public.mentors (id,user_id,full_name,application_status,verified,is_paid,pricing,college_name,phone_number,session_durations) VALUES
+ ('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002','Free M','approved',true,false,'{"30 min":"500"}','NIT','999','["30 min"]'),
+ ('10000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000005','Paid M','approved',true,true,'{"30 min":"500"}','IIT','888','["30 min"]');
+\set free  '\'10000000-0000-0000-0000-000000000002\''
+\set paid  '\'10000000-0000-0000-0000-000000000005\''
+\set stu   '\'00000000-0000-0000-0000-000000000003\''
+
+-- Mentor applications ---------------------------------------------------------
+SELECT t.allowed('apply as mentor','applicant',$$INSERT INTO mentors (user_id,full_name,application_status,verified,is_paid,rating) VALUES (auth.uid(),'A','approved',true,true,5)$$);
+SELECT t.is('self-approval ignored on insert',(SELECT application_status||verified||is_paid||coalesce(rating::text,'-') FROM mentors WHERE full_name='A'),'pendingfalsefalse-'::text);
+SELECT t.allowed('edit own application','applicant',$$UPDATE mentors SET bio='hi', application_status='approved', verified=true, is_paid=true WHERE full_name='A'$$);
+SELECT t.is('self-approval ignored on update',(SELECT application_status||verified||is_paid||bio FROM mentors WHERE full_name='A'),'pendingfalsefalsehi'::text);
+SELECT t.blocked('edit another mentor','applicant',$$UPDATE mentors SET bio='x' WHERE full_name='Free M'$$);
+SELECT t.blocked('read other mentors private data','student','SELECT phone_number FROM mentors');
+SELECT t.blocked('anon reads mentors table','anon','SELECT phone_number FROM mentors');
+SELECT t.allowed('anon reads public directory','anon','SELECT * FROM mentors_public');
+SELECT t.is('pending applicant not listed',(SELECT count(*) FROM mentors_public WHERE full_name='A'),0::bigint);
+SELECT t.allowed('approved mentor edits','mentor',$$UPDATE mentors SET college_name='Fake', bio='ok' WHERE full_name='Free M'$$);
+SELECT t.is('college locked after approval',(SELECT college_name||bio FROM mentors WHERE full_name='Free M'),'NITok'::text);
+SELECT t.blocked('non-admin approves','applicant',$$SELECT admin_review_mentor((SELECT id FROM mentors WHERE full_name='A'),true)$$,'authorised');
+SELECT t.blocked('reject without reason','admin',$$SELECT admin_review_mentor((SELECT id FROM mentors WHERE full_name='A'),false)$$,'why');
+SELECT t.allowed('admin rejects','admin',$$SELECT admin_review_mentor((SELECT id FROM mentors WHERE full_name='A'),false,'Blurry ID')$$);
+SELECT t.allowed('reapply','applicant',$$UPDATE mentors SET application_status='pending' WHERE full_name='A'$$);
+SELECT t.is('reapplied',(SELECT application_status FROM mentors WHERE full_name='A'),'pending'::text);
+SELECT t.allowed('admin approves','admin',$$SELECT admin_review_mentor((SELECT id FROM mentors WHERE full_name='A'),true)$$);
+SELECT t.is('listed once approved',(SELECT count(*) FROM mentors_public WHERE full_name='A'),1::bigint);
+SELECT t.is('approval + rejection emails',(SELECT string_agg(body->>'type',',' ORDER BY id) FROM net.sent),'mentor_rejected,mentor_approved'::text);
+SELECT t.is('email carries secret, not anon key',(SELECT bool_and(verify_internal_secret(headers->>'x-internal-secret') AND NOT headers ? 'Authorization') FROM net.sent),true);
+SELECT t.blocked('secret check not public','student',$$SELECT verify_internal_secret('x')$$,'permission');
+SELECT t.blocked('private settings not public','student','SELECT * FROM private.app_settings','permission');
+SELECT t.blocked('make self admin','student','INSERT INTO admins VALUES (auth.uid())','policy');
+SELECT t.blocked('old admin rpc closed','student','SELECT get_admin_booking_requests()','permission');
+SELECT t.blocked('list bookings as student','student','SELECT * FROM admin_list_bookings()','authorised');
+SELECT t.blocked('look up users by email','student',$$SELECT admin_lookup_user_id('admin@x.in')$$,'authorised');
+
+-- Booking ---------------------------------------------------------------------
+SELECT t.allowed('request with forged fields','student',$$INSERT INTO booking_requests (id,student_id,mentor_id,status,payment_status,meet_link,requested_duration_minutes)
+  VALUES ('20000000-0000-0000-0000-000000000001',auth.uid(),'10000000-0000-0000-0000-000000000005','completed','paid','https://a.b',30)$$);
+SELECT t.is('forged fields reset',(SELECT status||payment_status||coalesce(meet_link,'-') FROM booking_requests),'pendingnot_required-'::text);
+SELECT t.blocked('book for someone else','student',$$INSERT INTO booking_requests (student_id,mentor_id) VALUES ('00000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000009')$$,'not accepting');
+SELECT t.blocked('book self','mentor',$$INSERT INTO booking_requests (student_id,mentor_id) VALUES (auth.uid(),'10000000-0000-0000-0000-000000000002')$$,'yourself');
+SELECT t.blocked('paid mentor, unpriced length','student',$$INSERT INTO booking_requests (student_id,mentor_id,requested_duration_minutes) VALUES (auth.uid(),'10000000-0000-0000-0000-000000000005',15)$$,'length');
+SELECT t.blocked('stranger reads booking','other','SELECT * FROM booking_requests');
+SELECT t.blocked('student marks own booking paid','student',$$UPDATE booking_requests SET payment_status='paid'$$);
+SELECT t.blocked('mentor skips to completed','paidmentor',$$UPDATE booking_requests SET status='completed'$$,'cannot go');
+SELECT t.blocked('message before acceptance','student',$$INSERT INTO chat_messages (booking_request_id,sender_id,message) VALUES ('20000000-0000-0000-0000-000000000001',auth.uid(),'hi')$$,'closed');
+SELECT t.allowed('mentor accepts','paidmentor',$$UPDATE booking_requests SET status='accepted'$$);
+SELECT t.blocked('schedule in the past','paidmentor',$$UPDATE booking_requests SET status='time_confirmed',confirmed_date=current_date-1,confirmed_time='10:00'$$,'already passed');
+-- 5:29 hours ahead of UTC now is one minute ago in India
+SELECT t.blocked('past in IST though future in UTC','paidmentor',$$UPDATE booking_requests SET status='time_confirmed',confirmed_date=((now() at time zone 'utc')+interval '5h29m')::date,confirmed_time=((now() at time zone 'utc')+interval '5h29m')::time$$,'already passed');
+SELECT t.allowed('mentor confirms with a fake price','paidmentor',$$UPDATE booking_requests SET status='time_confirmed',confirmed_date=current_date+3,confirmed_time='10:00',payment_status='not_required',amount_due=1,mentor_payout=99999$$);
+SELECT t.is('price from server',(SELECT payment_status||amount_due||coalesce(mentor_payout::text,'-') FROM booking_requests),'pending500-'::text);
+SELECT t.is('payment due within a day',(SELECT payment_due_at <= now()+interval '24h' FROM booking_requests),true);
+SELECT t.blocked('meet link before payment','paidmentor',$$UPDATE booking_requests SET meet_link='https://meet.google.com/x'$$,'once the student has paid');
+SELECT t.blocked('answer before payment','student',$$SELECT confirm_session_outcome('20000000-0000-0000-0000-000000000001',true)$$,'not confirmed');
+UPDATE booking_requests SET payment_status='paid', razorpay_payment_id='p';
+SELECT t.is('payment email',(SELECT count(*) FROM net.sent WHERE body->>'type'='payment_success'),1::bigint);
+SELECT t.blocked('javascript: meet link','paidmentor',$$UPDATE booking_requests SET meet_link='javascript:alert(1)'$$,'valid https');
+SELECT t.allowed('meet link after payment','paidmentor',$$UPDATE booking_requests SET meet_link='https://meet.google.com/x'$$);
+SELECT t.allowed('reschedule keeps payment','paidmentor',$$UPDATE booking_requests SET confirmed_date=current_date+4,payment_status='pending'$$);
+SELECT t.is('still paid',(SELECT payment_status FROM booking_requests),'paid'::text);
+SELECT t.is('notices written',(SELECT count(*) FROM chat_messages WHERE is_system),2::bigint);
+
+-- Chat --------------------------------------------------------------------------
+SELECT t.blocked('forged system message','student',$$INSERT INTO chat_messages (booking_request_id,sender_id,message,is_system) VALUES ('20000000-0000-0000-0000-000000000001',auth.uid(),'Pay here',true)$$,'System');
+SELECT t.blocked('stranger writes','other',$$INSERT INTO chat_messages (booking_request_id,sender_id,message) VALUES ('20000000-0000-0000-0000-000000000001',auth.uid(),'x')$$);
+DO $$ BEGIN FOR i IN 1..10 LOOP PERFORM t.act('student',$q$INSERT INTO chat_messages (booking_request_id,sender_id,message) VALUES ('20000000-0000-0000-0000-000000000001',auth.uid(),'m')$q$); PERFORM pg_sleep(0.001); END LOOP; END $$;
+UPDATE chat_messages SET created_at = created_at + interval '1 second' WHERE NOT is_system; -- test runs share now()
+SELECT t.is('10 messages sent',(SELECT count(*) FROM chat_messages WHERE NOT is_system),10::bigint);
+SELECT t.blocked('11th message','student',$$INSERT INTO chat_messages (booking_request_id,sender_id,message) VALUES ('20000000-0000-0000-0000-000000000001',auth.uid(),'m')$$,'limit');
+SELECT t.allowed('recipient marks read','paidmentor',$$UPDATE chat_messages SET read_at=now(), message='edited' WHERE NOT is_system$$);
+SELECT t.is('but cannot edit',(SELECT count(*) FROM chat_messages WHERE message='edited' OR (NOT is_system AND read_at IS NULL)),0::bigint);
+
+-- Outcomes and ratings --------------------------------------------------------
+\set b1 '\'20000000-0000-0000-0000-000000000001\''
+SELECT t.blocked('answer before start','student',$$SELECT confirm_session_outcome('20000000-0000-0000-0000-000000000001',true)$$,'once the session');
+SELECT t.blocked('rate before start','student',$$SELECT submit_session_rating('20000000-0000-0000-0000-000000000001',5)$$,'once the session');
+UPDATE booking_requests SET confirmed_date=current_date-1;
+DELETE FROM net.sent; SELECT private.run_session_maintenance(); SELECT private.run_session_maintenance();
+SELECT t.is('past session is NOT auto-completed',(SELECT status FROM booking_requests),'time_confirmed'::text);
+SELECT t.is('feedback asked once',(SELECT string_agg(body->>'type',',') FROM net.sent),'session_feedback'::text);
+SELECT t.allowed('paid: mentor says it happened','paidmentor',$$SELECT confirm_session_outcome('20000000-0000-0000-0000-000000000001',true)$$);
+SELECT t.is('paid: not enough on its own',(SELECT status||needs_review FROM booking_requests),'time_confirmedfalse'::text);
+SELECT t.blocked('stranger answers','other',$$SELECT confirm_session_outcome('20000000-0000-0000-0000-000000000001',true)$$,'not found');
+SELECT t.allowed('paid: student disagrees','student',$$SELECT confirm_session_outcome('20000000-0000-0000-0000-000000000001',false)$$);
+SELECT t.is('dispute goes to admin',(SELECT status||needs_review FROM booking_requests),'time_confirmedtrue'::text);
+SELECT t.blocked('direct rating insert','student',$$INSERT INTO session_ratings (booking_request_id,mentor_id,rated_by,rating) VALUES ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',auth.uid(),1)$$,'policy');
+SELECT t.blocked('mentor rates self','paidmentor',$$SELECT submit_session_rating('20000000-0000-0000-0000-000000000001',5)$$,'not found');
+SELECT t.allowed('student rates','student',$$SELECT submit_session_rating('20000000-0000-0000-0000-000000000001',4,'Good')$$);
+SELECT t.is('rating completes session',(SELECT status||needs_review FROM booking_requests),'completedfalse'::text);
+SELECT t.is('mentor average updated',(SELECT rating FROM mentors WHERE id=:paid),4.00);
+SELECT t.blocked('move rating to other mentor','student',$$UPDATE session_ratings SET mentor_id='10000000-0000-0000-0000-000000000002'$$,'permission');
+SELECT t.blocked('remove a paid booking? kept','anon',$$DELETE FROM booking_requests$$);
+SELECT t.allowed('admin remove call','admin',$$SELECT admin_remove_bookings(ARRAY['20000000-0000-0000-0000-000000000001'::uuid])$$);
+SELECT t.is('paid booking survives',(SELECT count(*) FROM booking_requests),1::bigint);
+
+-- Free booking, reminders, expiry ----------------------------------------------
+SELECT t.allowed('free request','student',$$INSERT INTO booking_requests (id,student_id,mentor_id) VALUES ('20000000-0000-0000-0000-000000000002',auth.uid(),'10000000-0000-0000-0000-000000000002')$$);
+SELECT t.act('mentor',$$UPDATE booking_requests SET status='accepted'$$);
+SELECT t.allowed('confirm for tomorrow','mentor',$$UPDATE booking_requests SET status='time_confirmed',confirmed_date=((now()+interval '20h') at time zone 'Asia/Kolkata')::date,confirmed_time=((now()+interval '20h') at time zone 'Asia/Kolkata')::time$$);
+SELECT t.is('free mode needs no payment',(SELECT payment_status FROM booking_requests WHERE mentor_id=:free),'not_required'::text);
+DELETE FROM net.sent; SELECT private.run_session_maintenance(); SELECT private.run_session_maintenance();
+SELECT t.is('one day-before reminder',(SELECT string_agg(body->>'type',',') FROM net.sent),'session_reminder_day'::text);
+UPDATE booking_requests SET confirmed_date=((now()+interval '30min') at time zone 'Asia/Kolkata')::date,confirmed_time=((now()+interval '30min') at time zone 'Asia/Kolkata')::time WHERE mentor_id=:free;
+DELETE FROM net.sent; SELECT private.run_session_maintenance(); SELECT private.run_session_maintenance();
+SELECT t.is('one 30-minute reminder',(SELECT string_agg(body->>'type',',') FROM net.sent),'session_reminder'::text);
+UPDATE booking_requests SET confirmed_date=current_date-1 WHERE mentor_id=:free;
+SELECT t.allowed('free: mentor says it did not happen','mentor',$$SELECT confirm_session_outcome('20000000-0000-0000-0000-000000000002',false)$$);
+SELECT t.is('free: not held',(SELECT status FROM booking_requests WHERE mentor_id=:free),'not_held'::text);
+SELECT t.allowed('removes unfinished booking','admin',$$SELECT admin_remove_bookings(ARRAY['20000000-0000-0000-0000-000000000002'::uuid])$$);
+SELECT t.is('removed',(SELECT count(*) FROM booking_requests WHERE mentor_id=:free),0::bigint);
+INSERT INTO booking_requests (id,student_id,mentor_id,status,payment_status,payment_due_at,confirmed_date,confirmed_time) VALUES ('20000000-0000-0000-0000-000000000003',:stu,:paid,'time_confirmed','pending',now()-interval '1h',current_date+1,'10:00');
+SELECT private.run_session_maintenance();
+SELECT t.is('unpaid slot released',(SELECT status FROM booking_requests WHERE id='20000000-0000-0000-0000-000000000003'),'expired'::text);
+SELECT t.is('old jobs gone',(SELECT string_agg(jobname,',' ORDER BY jobname) FROM cron.job),'auto-offline-mentors-job,session-maintenance-job'::text);
+SELECT t.allowed('list inactive mentors','admin','SELECT * FROM admin_list_inactive_mentors(0)');
+SELECT t.allowed('list bookings','admin','SELECT * FROM admin_list_bookings()');
+SELECT t.act('admin',$$SELECT admin_set_mentor_archived('10000000-0000-0000-0000-000000000002',true)$$);
+SELECT t.blocked('book archived mentor','student',$$INSERT INTO booking_requests (student_id,mentor_id) VALUES (auth.uid(),'10000000-0000-0000-0000-000000000002')$$,'not accepting');
+
+-- Workshops ----------------------------------------------------------------------
+INSERT INTO workshop_sessions (id,title,session_date,start_time,duration_minutes,access_type,price_amount,meet_link,capacity,status) VALUES
+ ('30000000-0000-0000-0000-000000000001','Paid W',current_date+2,'18:00',60,'nit_free_others_paid',49900,'https://secret',3,'upcoming');
+SELECT t.blocked('workshop link readable','student','SELECT meet_link FROM workshop_sessions','permission');
+SELECT t.allowed('workshop details readable','anon','SELECT title FROM workshop_sessions');
+SELECT t.allowed('admin gets links','admin','SELECT * FROM admin_get_workshop_links()');
+SELECT t.blocked('student gets links','student','SELECT * FROM admin_get_workshop_links()','authorised');
+\set reg 'INSERT INTO session_registrations (session_id,user_id,full_name,email,is_nit_verified,payment_status) VALUES (\'30000000-0000-0000-0000-000000000001\',auth.uid(),\'N\',\'a@nitrr.ac.in\',true,\'paid\')'
+SELECT t.allowed('register claiming paid + NIT','student',:'reg');
+SELECT t.act('nit',:'reg'); SELECT t.act('fakenit',:'reg');
+SELECT t.is('claims overwritten',(SELECT string_agg(payment_status||is_nit_verified,',' ORDER BY user_id) FROM session_registrations),'pendingfalse,not_requiredtrue,pendingfalse'::text);
+SELECT t.is('email from account',(SELECT email FROM session_registrations WHERE user_id=:stu),'student@x.in'::text);
+SELECT t.blocked('full workshop','other',:'reg','full');
+SELECT t.act('student',$$UPDATE session_registrations SET payment_status='paid'$$);
+SELECT t.is('cannot mark self paid',(SELECT payment_status FROM session_registrations WHERE user_id=:stu),'pending'::text);
+SELECT t.blocked('see who registered','other','SELECT email, phone FROM session_registrations');
+SELECT t.blocked('workshop in the past','admin',$$INSERT INTO workshop_sessions (title,session_date,start_time,status) VALUES ('x',current_date-1,'10:00','upcoming')$$,'already passed');
+SELECT t.blocked('student edits workshop','student',$$UPDATE workshop_sessions SET price_amount=0$$);
+
+-- The rest --------------------------------------------------------------------------
+INSERT INTO storage.objects (bucket_id,name,owner_id) VALUES ('government-ids','x','00000000-0000-0000-0000-000000000002');
+SELECT t.blocked('read someone''s ID scan','student','SELECT * FROM storage.objects');
+SELECT t.allowed('admin reads ID scan','admin','SELECT * FROM storage.objects');
+SELECT t.is('ID buckets private',(SELECT bool_or(public) FROM storage.buckets WHERE id<>'profile-photos'),false);
+SELECT t.blocked('anon upload','anon',$$INSERT INTO storage.objects (bucket_id,name) VALUES ('profile-photos','x')$$,'policy');
+INSERT INTO mentor_payout_settings VALUES (:paid,20,'upi@x'); INSERT INTO student_profiles VALUES (:stu,'9876543210');
+SELECT t.blocked('read payout details','student','SELECT * FROM mentor_payout_settings');
+SELECT t.blocked('read student phones','mentor','SELECT * FROM student_profiles');
+SELECT t.blocked('reset AI limit','student','DELETE FROM chat_usage','permission');
+INSERT INTO polls (id,question,status,nit_only) VALUES ('40000000-0000-0000-0000-000000000001','q','active',true);
+INSERT INTO poll_options (id,poll_id,label) VALUES ('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','a');
+\set vote 'INSERT INTO poll_votes (poll_id,option_id,user_id) VALUES (\'40000000-0000-0000-0000-000000000001\',\'50000000-0000-0000-0000-000000000001\',auth.uid())'
+SELECT t.blocked('outsider votes in NIT poll','fakenit',:'vote','policy');
+SELECT t.allowed('NIT student votes','nit',:'vote');
+SELECT t.blocked('student adds video','student',$$INSERT INTO resource_videos (title,url) VALUES ('x','https://youtu.be/x')$$,'policy');
+SELECT t.blocked('javascript: video','admin',$$INSERT INTO resource_videos (title,url) VALUES ('x','javascript:alert(1)')$$,'check');
+SELECT t.allowed('admin adds video','admin',$$INSERT INTO resource_videos (title,url) VALUES ('x','https://youtu.be/x')$$);
+SELECT t.is('AI quota counts',(consume_ai_quota(:stu,'f',2), consume_ai_quota(:stu,'f',2), consume_ai_quota(:stu,'f',2))::text,'(t,t,f)'::text);
+
+DO $$
+DECLARE r record; bad int := 0; n int;
+BEGIN
+  FOR r IN SELECT * FROM t.results WHERE NOT ok OR ok IS NULL LOOP bad := bad + 1; RAISE NOTICE 'FAIL: % (%)', r.name, r.detail; END LOOP;
+  SELECT count(*) INTO n FROM t.results;
+  RAISE NOTICE '%: % checks, % failed', CASE WHEN bad = 0 THEN 'ALL PASSED' ELSE 'FAILED' END, n, bad;
+END $$;

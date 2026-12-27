@@ -159,11 +159,7 @@ export const Compare: React.FC = () => {
       const { data: aiData, error: aiError } = await supabase.functions.invoke('ai-compare', {
         body: {
           college1: c1.name,
-          college2: c2.name,
-          data: {
-            college1: { ...c1, available_mentors: finalCount1 },
-            college2: { ...c2, available_mentors: finalCount2 }
-          }
+          college2: c2.name
         }
       });
 
