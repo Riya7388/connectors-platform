@@ -92,7 +92,7 @@ export const AdminFollowUps: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <BellRing size={18} className="text-[#FF9D2E]" /> Follow-ups
+            <BellRing size={18} className="text-[#FBBF24]" /> Follow-ups
           </h3>
           <p className="text-xs text-[#A1A1AA] mt-0.5">
             Follow-ups: accepted by mentor, no time confirmed in 24h
@@ -185,7 +185,7 @@ export const AdminFollowUps: React.FC = () => {
                   <button
                     onClick={() => handleMarkReminded(f.request_id)}
                     disabled={isMarking}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-primary text-white hover:opacity-90 transition-opacity disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-primary text-ink hover:opacity-90 transition-opacity disabled:opacity-50"
                   >
                     <BellRing size={13} className={isMarking ? "animate-pulse" : ""} /> Mark reminded
                   </button>

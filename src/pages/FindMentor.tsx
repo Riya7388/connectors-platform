@@ -147,7 +147,7 @@ const EmptyState = ({
     </div>
     <button
       onClick={onReset}
-      className="px-5 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition"
+      className="px-5 py-2.5 rounded-xl bg-primary text-ink font-semibold text-sm hover:bg-primary/90 transition"
     >
       Reset All Filters
     </button>
@@ -204,7 +204,7 @@ const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
       <label className="block mb-1.5 text-xs font-semibold uppercase text-on-surface-variant tracking-wider">
         {label}
         {selected.length > 0 && (
-          <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-white rounded-full px-1">
+          <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-ink rounded-full px-1">
             {selected.length}
           </span>
         )}
@@ -767,7 +767,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
           <Filter size={16} className="text-primary" />
           <span className="text-sm font-semibold">Filters</span>
           {activeFilterCount > 0 && (
-            <span className="inline-flex items-center justify-center min-w-[20px] h-5 text-[10px] font-bold bg-primary text-white rounded-full px-1.5">
+            <span className="inline-flex items-center justify-center min-w-[20px] h-5 text-[10px] font-bold bg-primary text-ink rounded-full px-1.5">
               {activeFilterCount}
             </span>
           )}
@@ -782,7 +782,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
                 <Filter className="text-primary" size={16} />
                 <h3 className="font-bold text-lg">Filters</h3>
                 {activeFilterCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 text-[10px] font-bold bg-primary text-white rounded-full px-1.5">
+                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 text-[10px] font-bold bg-primary text-ink rounded-full px-1.5">
                     {activeFilterCount}
                   </span>
                 )}
@@ -893,7 +893,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
               <label className="block mb-2 text-xs font-semibold uppercase text-on-surface-variant tracking-wider">
                 Expertise / Topic
                 {selectedExpertise.length > 0 && (
-                  <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-white rounded-full px-1">
+                  <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-ink rounded-full px-1">
                     {selectedExpertise.length}
                   </span>
                 )}
@@ -1030,7 +1030,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
                   <Globe size={13} className="text-on-surface-variant" />
                   Language
                   {selectedLanguages.length > 0 && (
-                    <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-white rounded-full px-1">
+                    <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-ink rounded-full px-1">
                       {selectedLanguages.length}
                     </span>
                   )}
@@ -1238,7 +1238,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
               {filteredMentors.length < totalFilteredMentors && (
                 <button
                   onClick={() => setCurrentPage((p) => p + 1)}
-                  className="px-5 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-ink font-semibold text-sm hover:bg-primary/90 transition"
                 >
                   Load more
                 </button>

@@ -124,7 +124,7 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
   if (loading) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 bg-[#09090B] text-white">
-        <Loader2 className="w-10 h-10 animate-spin text-[#A855F7]" />
+        <Loader2 className="w-10 h-10 animate-spin text-[#F4F4F2]" />
         <p className="text-sm font-medium text-[#A1A1AA]">Loading speaker profile...</p>
       </div>
     );
@@ -133,7 +133,7 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
   if (error || !speaker) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center bg-[#09090B] text-white">
-        <div className="w-16 h-16 rounded-2xl bg-[#141417] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#FF2D8F] mb-4">
+        <div className="w-16 h-16 rounded-2xl bg-[#141417] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#D4D4D8] mb-4">
           <AlertCircle size={32} />
         </div>
         <h2 className="text-2xl font-bold mb-2">Profile Unavailable</h2>
@@ -177,7 +177,7 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
         {/* 1. Header Card */}
         <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-6 sm:p-8 relative overflow-hidden">
           {/* Subtle background glow */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-[linear-gradient(135deg,#FF9D2E_0%,#FF2D8F_38%,#A855F7_70%,#4F46E5_100%)] opacity-10 blur-3xl pointer-events-none rounded-full" />
+          <div className="absolute top-0 right-0 w-96 h-96 bg-white opacity-10 blur-3xl pointer-events-none rounded-full" />
 
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 relative z-10">
             {/* Circular Photo with Brand-Gradient Ring */}
@@ -185,7 +185,7 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
               <div 
                 className="w-28 h-28 sm:w-32 sm:h-32 rounded-full p-[2px] flex items-center justify-center shadow-2xl"
                 style={{
-                  background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                  background: "#F4F4F2"
                 }}
               >
                 <div className="w-full h-full rounded-full overflow-hidden bg-[#141417]">
@@ -196,7 +196,7 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-[#1C1C21] text-[#A855F7] text-3xl font-bold">
+                    <div className="w-full h-full flex items-center justify-center bg-[#1C1C21] text-[#F4F4F2] text-3xl font-bold">
                       {speaker.full_name.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -254,13 +254,13 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
               <div className="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
                 {(speaker.current_role || speaker.current_company) && (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-[#FFFFFF]">
-                    <Building2 size={13} className="text-[#FF9D2E]" />
+                    <Building2 size={13} className="text-[#F4F4F2]" />
                     {[speaker.current_role, speaker.current_company].filter(Boolean).join(" @ ")}
                   </span>
                 )}
 
                 {speaker.batch_year && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[rgba(168,85,247,0.12)] border border-[rgba(168,85,247,0.3)] text-[#A855F7]">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.3)] text-[#F4F4F2]">
                     <Calendar size={13} />
                     Batch of {speaker.batch_year}
                   </span>
@@ -268,7 +268,7 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
 
                 {speaker.branch && (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-[#A1A1AA]">
-                    <GraduationCap size={13} className="text-[#FF2D8F]" />
+                    <GraduationCap size={13} className="text-[#D4D4D8]" />
                     {speaker.branch}
                   </span>
                 )}
@@ -279,16 +279,16 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
                 <div className="pt-4 border-t border-[rgba(255,255,255,0.08)] flex flex-wrap items-center gap-3">
                   <button
                     onClick={() => setActiveTab(`mentor-profile/${speaker.mentor_id}`)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-bold text-sm text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)",
+                      background: "#F4F4F2",
                     }}
                   >
                     <Sparkles size={16} />
                     Book a 1-on-1 session
                   </button>
                   {getStartingPrice(linkedMentor.pricing) && (
-                    <span className="text-sm font-semibold text-[#FF9D2E]">
+                    <span className="text-sm font-semibold text-[#F4F4F2]">
                       From ₹{getStartingPrice(linkedMentor.pricing)?.price}
                     </span>
                   )}
@@ -301,7 +301,7 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
         {/* 2. My Journey */}
         {speaker.my_journey && (
           <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-6 sm:p-8 space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7] flex items-center gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F4F2] flex items-center gap-2">
               <Sparkles size={14} />
               MY JOURNEY
             </h2>
@@ -314,25 +314,25 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
         {/* 3. Career Milestones */}
         {milestones.length > 0 && (
           <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-6 sm:p-8 space-y-6">
-            <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7] flex items-center gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F4F2] flex items-center gap-2">
               <Clock size={14} />
               CAREER MILESTONES
             </h2>
 
-            <div className="relative pl-6 sm:pl-8 space-y-8 before:absolute before:left-2 sm:before:left-3 before:top-2 before:bottom-2 before:w-[2px] before:bg-gradient-to-b before:from-[#FF9D2E] before:via-[#FF2D8F] before:to-[#A855F7]">
+            <div className="relative pl-6 sm:pl-8 space-y-8 before:absolute before:left-2 sm:before:left-3 before:top-2 before:bottom-2 before:w-[2px] before:bg-white/25">
               {milestones.map((milestone, idx) => (
                 <div key={idx} className="relative group">
                   {/* Timeline Dot */}
                   <div 
                     className="absolute -left-6 sm:-left-8 top-1 w-4 h-4 rounded-full border-2 border-[#141417] shadow-md"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 100%)"
+                      background: "#F4F4F2"
                     }}
                   />
 
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[rgba(168,85,247,0.12)] border border-[rgba(168,85,247,0.3)] text-[#A855F7]">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.3)] text-[#F4F4F2]">
                         {milestone.year}
                       </span>
                       <h3 className="text-base font-bold text-white">
@@ -354,14 +354,14 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
         {/* 4. Areas of Expertise */}
         {expertise.length > 0 && (
           <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-6 sm:p-8 space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+            <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F4F2]">
               AREAS OF EXPERTISE
             </h2>
             <div className="flex flex-wrap gap-2">
               {expertise.map((item, idx) => (
                 <span
                   key={idx}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[rgba(168,85,247,0.12)] border border-[rgba(168,85,247,0.3)] text-[#A855F7]"
+                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.3)] text-[#F4F4F2]"
                 >
                   {item}
                 </span>
@@ -373,7 +373,7 @@ export const SpeakerProfile: React.FC<SpeakerProfileProps> = ({ id, setActiveTab
         {/* 5. Mentoring */}
         {speaker.mentoring_note && (
           <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-6 sm:p-8 space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7] flex items-center gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F4F2] flex items-center gap-2">
               <MessageSquareQuote size={14} />
               MENTORING & GUIDANCE
             </h2>

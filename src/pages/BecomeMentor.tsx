@@ -1141,7 +1141,7 @@ export const BecomeMentor: React.FC = () => {
                 <p className="text-on-surface-variant text-sm max-w-md mx-auto leading-relaxed">
                   Thank you for applying. We will review your application and contact you soon.
                 </p>
-                <button onClick={() => setFormSubmitted(false)} className="brand-gradient-bg px-6 py-2.5 rounded-full font-bold text-sm text-white hover:scale-105 transition-all">
+                <button onClick={() => setFormSubmitted(false)} className="brand-gradient-bg px-6 py-2.5 rounded-full font-bold text-sm text-ink hover:scale-105 transition-all">
                   Apply Again / Reset
                 </button>
               </div>
@@ -1279,7 +1279,7 @@ export const BecomeMentor: React.FC = () => {
                       {otpSent && !phoneVerified && (
                         <div className="flex gap-2 mt-2 animate-fade-in">
                           <input type="text" maxLength={6} value={otpInput} onChange={(e) => setOtpInput(e.target.value)} placeholder="6-digit OTP" className="bg-surface-container-low/50 border border-outline-variant/30 px-4 py-2 rounded-xl text-sm w-full outline-none" />
-                          <button type="button" onClick={verifyOtp} className="px-4 py-2 brand-gradient-bg text-white rounded-xl font-bold text-sm shrink-0">Submit</button>
+                          <button type="button" onClick={verifyOtp} className="px-4 py-2 brand-gradient-bg text-ink rounded-xl font-bold text-sm shrink-0">Submit</button>
                           <button type="button" disabled={timer > 0} onClick={sendOtp} className="px-3 py-2 text-xs text-primary disabled:opacity-50">{timer > 0 ? `Resend in ${timer}s` : 'Resend'}</button>
                         </div>
                       )}
@@ -1357,7 +1357,7 @@ export const BecomeMentor: React.FC = () => {
                         />
                       )}
                     />
-                    <p className="text-xs text-[#FF9D2E] font-medium mt-1">
+                    <p className="text-xs text-[#F4F4F2] font-medium mt-1">
                       Profiles with a real photo get far more connection requests
                     </p>
                     <p className="text-[11px] text-on-surface-variant/70 italic">
@@ -1423,7 +1423,7 @@ export const BecomeMentor: React.FC = () => {
                   <div className="space-y-2 mt-6 pt-6 border-t border-outline-variant/20">
                     <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant flex justify-between">
                       <span className="flex items-center gap-1.5 text-white">
-                        <Trophy size={14} className="text-[#FF9D2E]" />
+                        <Trophy size={14} className="text-[#F4F4F2]" />
                         Your top achievement
                       </span>
                       <span className={watchTopAchievement.length > 80 ? "text-red-500" : "text-on-surface-variant/70"}>
@@ -1510,7 +1510,7 @@ export const BecomeMentor: React.FC = () => {
                   <div className="space-y-4 mt-6 pt-6 border-t border-outline-variant/10">
                     <div>
                       <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant flex items-center gap-1.5">
-                        <Sparkles size={14} className="text-[#FF9D2E]" />
+                        <Sparkles size={14} className="text-[#F4F4F2]" />
                         Add proof photo (optional)
                       </label>
                       <p className="text-xs text-on-surface-variant/70 mt-0.5">
@@ -2264,11 +2264,11 @@ export const BecomeMentor: React.FC = () => {
                               }}
                               className={`px-3.5 py-2 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 ${
                                 selected
-                                  ? "bg-[#C4A0FF]/15 text-[#C4A0FF] border-[#C4A0FF]/40 shadow-sm"
+                                  ? "bg-[#D4D4D8]/15 text-[#D4D4D8] border-[#D4D4D8]/40 shadow-sm"
                                   : "bg-surface-container-low/40 text-on-surface-variant border-outline-variant/20 hover:border-outline-variant/50 hover:text-on-surface"
                               }`}
                             >
-                              {selected && <Check size={13} className="text-[#C4A0FF]" />}
+                              {selected && <Check size={13} className="text-[#D4D4D8]" />}
                               <span>{opt.label}</span>
                             </button>
                           );
@@ -2491,7 +2491,7 @@ export const BecomeMentor: React.FC = () => {
                                   <div
                                     className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] transition-colors ${
                                       isSelected
-                                        ? 'bg-primary border-primary text-white'
+                                        ? 'bg-primary border-primary text-ink'
                                         : 'border-outline-variant/50 bg-surface-container-low'
                                     }`}
                                   >
@@ -2554,7 +2554,7 @@ export const BecomeMentor: React.FC = () => {
 
                       {/* FREE Mode Info Card */}
                       <div className="p-4 rounded-2xl bg-gradient-to-r from-primary/10 via-purple-500/10 to-primary/5 border border-primary/20 flex items-start sm:items-center gap-3.5">
-                        <span className="px-2.5 py-1 rounded-full text-xs font-black tracking-wider uppercase brand-gradient-bg text-white shadow-sm flex-shrink-0">
+                        <span className="px-2.5 py-1 rounded-full text-xs font-black tracking-wider uppercase brand-gradient-bg text-ink shadow-sm flex-shrink-0">
                           FREE
                         </span>
                         <p className="text-sm text-on-surface font-medium leading-relaxed">
@@ -2702,7 +2702,7 @@ export const BecomeMentor: React.FC = () => {
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full sm:w-auto brand-gradient-bg text-white font-bold text-sm px-8 py-3.5 rounded-xl hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2 shadow-lg shadow-primary/25"
+                      className="w-full sm:w-auto brand-gradient-bg text-ink font-bold text-sm px-8 py-3.5 rounded-xl hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2 shadow-lg shadow-primary/25"
                     >
                       {isSubmitting ? (
                         <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full"></div>

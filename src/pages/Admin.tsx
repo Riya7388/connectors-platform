@@ -1047,7 +1047,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(255,255,255,0.08)] pb-6">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[rgba(168,85,247,0.15)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]">
+              <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[rgba(255,255,255,0.15)] text-[#F4F4F2] border border-[rgba(255,255,255,0.3)]">
                 Admin Console
               </span>
             </div>
@@ -1061,9 +1061,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
             {adminSection === "sessions" ? (
               <button
                 onClick={handleOpenCreateSession}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
                 style={{
-                  background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                  background: "#F4F4F2"
                 }}
               >
                 <Plus size={18} />
@@ -1072,9 +1072,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
             ) : adminSection === "speakers" ? (
               <button
                 onClick={handleOpenCreateSpeaker}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
                 style={{
-                  background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                  background: "#F4F4F2"
                 }}
               >
                 <Plus size={18} />
@@ -1094,9 +1094,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 ) : (
                   <button
                     onClick={handleOpenCreatePoll}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "#F4F4F2"
                     }}
                   >
                     <Plus size={18} />
@@ -1117,9 +1117,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
               <button
                 onClick={handleExportCSV}
                 disabled={filteredRegistrations.length === 0}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 style={{
-                  background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                  background: "#F4F4F2"
                 }}
               >
                 <Download size={18} />
@@ -1184,7 +1184,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     onClick={() => setSessionFilter(st)}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
                       sessionFilter === st
-                        ? "bg-[rgba(168,85,247,0.15)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]"
+                        ? "bg-[rgba(255,255,255,0.15)] text-[#F4F4F2] border border-[rgba(255,255,255,0.3)]"
                         : "bg-[#141417] text-[#A1A1AA] border border-[rgba(255,255,255,0.08)] hover:text-white"
                     }`}
                   >
@@ -1200,12 +1200,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
             {sessionsLoading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
+                <Loader2 className="w-8 h-8 animate-spin text-[#F4F4F2]" />
                 <p className="text-sm text-[#A1A1AA]">Loading sessions...</p>
               </div>
             ) : filteredSessions.length === 0 ? (
               <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#A855F7] mx-auto mb-4">
+                <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#F4F4F2] mx-auto mb-4">
                   <Video size={30} />
                 </div>
                 <h3 className="text-lg font-bold text-white mb-1">No sessions found</h3>
@@ -1217,9 +1217,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 {sessionFilter === "all" && (
                   <button
                     onClick={handleOpenCreateSession}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-ink"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "#F4F4F2"
                     }}
                   >
                     <Plus size={18} /> Create First Session
@@ -1245,8 +1245,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                               session.access_type === "free_for_all"
                                 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                                 : session.access_type === "paid_for_all"
-                                ? "bg-amber-500/10 text-[#FF9D2E] border-amber-500/30"
-                                : "bg-[rgba(168,85,247,0.1)] text-[#A855F7] border-[rgba(168,85,247,0.25)]"
+                                ? "bg-amber-500/10 text-[#FBBF24] border-amber-500/30"
+                                : "bg-[rgba(255,255,255,0.1)] text-[#F4F4F2] border-[rgba(255,255,255,0.25)]"
                             }`}
                           >
                             {session.access_type === "free_for_all"
@@ -1279,11 +1279,11 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         {/* Schedule & Duration */}
                         <div className="space-y-1.5 text-xs text-[#A1A1AA] pt-1">
                           <div className="flex items-center gap-1.5">
-                            <Calendar size={13} className="text-[#FF9D2E]" />
+                            <Calendar size={13} className="text-[#FBBF24]" />
                             <span>{session.session_date} at {session.start_time.substring(0, 5)} IST</span>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <Clock size={13} className="text-[#FF2D8F]" />
+                            <Clock size={13} className="text-[#D4D4D8]" />
                             <span>{session.duration_minutes} minutes duration</span>
                           </div>
                         </div>
@@ -1291,7 +1291,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         {/* Speaker info */}
                         {session.speaker ? (
                           <div className="flex items-center gap-2.5 pt-2 border-t border-[rgba(255,255,255,0.06)]">
-                            <div className="w-7 h-7 rounded-full bg-[#1C1C21] overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold text-[#A855F7]">
+                            <div className="w-7 h-7 rounded-full bg-[#1C1C21] overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold text-[#F4F4F2]">
                               {session.speaker.photo_url ? (
                                 <img src={session.speaker.photo_url} alt="" className="w-full h-full object-cover" />
                               ) : (
@@ -1350,7 +1350,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         <button
                           type="button"
                           onClick={() => handleOpenEditSession(session)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-[#1C1C21] text-[#A855F7] hover:bg-[rgba(168,85,247,0.15)] border border-[rgba(255,255,255,0.08)] transition-colors"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-[#1C1C21] text-[#F4F4F2] hover:bg-[rgba(255,255,255,0.15)] border border-[rgba(255,255,255,0.08)] transition-colors"
                         >
                           <Edit3 size={14} /> Edit Session
                         </button>
@@ -1379,12 +1379,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
           <div className="space-y-6">
             {speakersLoading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
+                <Loader2 className="w-8 h-8 animate-spin text-[#F4F4F2]" />
                 <p className="text-sm text-[#A1A1AA]">Loading speakers...</p>
               </div>
             ) : speakers.length === 0 ? (
               <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#A855F7] mx-auto mb-4">
+                <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#F4F4F2] mx-auto mb-4">
                   <Users size={30} />
                 </div>
                 <h3 className="text-lg font-bold text-white mb-1">No speakers yet</h3>
@@ -1393,9 +1393,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 </p>
                 <button
                   onClick={handleOpenCreateSpeaker}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-ink"
                   style={{
-                    background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                    background: "#F4F4F2"
                   }}
                 >
                   <Plus size={18} /> Add First Speaker
@@ -1420,7 +1420,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <span className="text-base font-bold text-[#A855F7]">
+                              <span className="text-base font-bold text-[#F4F4F2]">
                                 {spk.full_name.charAt(0).toUpperCase()}
                               </span>
                             )}
@@ -1452,7 +1452,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                           {spk.speaker_type}
                         </span>
                         {spk.batch_year && (
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[rgba(168,85,247,0.1)] text-[#A855F7] border border-[rgba(168,85,247,0.2)]">
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[rgba(255,255,255,0.1)] text-[#F4F4F2] border border-[rgba(255,255,255,0.2)]">
                             Batch {spk.batch_year}
                           </span>
                         )}
@@ -1477,7 +1477,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       <button
                         type="button"
                         onClick={() => handleOpenEditSpeaker(spk)}
-                        className="p-2 rounded-xl text-xs font-semibold bg-[#1C1C21] text-[#A855F7] hover:bg-[rgba(168,85,247,0.15)] border border-[rgba(255,255,255,0.08)] transition-colors"
+                        className="p-2 rounded-xl text-xs font-semibold bg-[#1C1C21] text-[#F4F4F2] hover:bg-[rgba(255,255,255,0.15)] border border-[rgba(255,255,255,0.08)] transition-colors"
                         title="Edit Speaker"
                       >
                         <Edit3 size={15} />
@@ -1513,7 +1513,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 <select
                   value={selectedSessionFilter}
                   onChange={(e) => setSelectedSessionFilter(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-xs font-medium focus:outline-none focus:border-[#A855F7]"
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-xs font-medium focus:outline-none focus:border-[#F4F4F2]"
                 >
                   <option value="all">All Sessions ({sessions.length})</option>
                   {sessions.map((s) => (
@@ -1529,7 +1529,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 placeholder="Name, email or phone"
                 value={registrationSearch}
                 onChange={(e) => setRegistrationSearch(e.target.value)}
-                className="px-3.5 py-2 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-xs outline-none focus:border-[#A855F7]"
+                className="px-3.5 py-2 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-xs outline-none focus:border-[#F4F4F2]"
               />
 
               <div className="flex items-center gap-3">
@@ -1594,12 +1594,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
             {/* Registrations Table */}
             {registrationsLoading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
+                <Loader2 className="w-8 h-8 animate-spin text-[#F4F4F2]" />
                 <p className="text-sm text-[#A1A1AA]">Loading registrations...</p>
               </div>
             ) : filteredRegistrations.length === 0 ? (
               <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#A855F7] mx-auto mb-4">
+                <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#F4F4F2] mx-auto mb-4">
                   <Users size={30} />
                 </div>
                 <h3 className="text-lg font-bold text-white mb-1">No registrations found</h3>
@@ -1747,7 +1747,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         onClick={() => setPollStatusFilter(st)}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
                           pollStatusFilter === st
-                            ? "bg-[rgba(168,85,247,0.15)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]"
+                            ? "bg-[rgba(255,255,255,0.15)] text-[#F4F4F2] border border-[rgba(255,255,255,0.3)]"
                             : "bg-[#141417] text-[#A1A1AA] border border-[rgba(255,255,255,0.08)] hover:text-white"
                         }`}
                       >
@@ -1763,12 +1763,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                 {pollsLoading ? (
                   <div className="py-20 flex flex-col items-center justify-center gap-3">
-                    <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
+                    <Loader2 className="w-8 h-8 animate-spin text-[#F4F4F2]" />
                     <p className="text-sm text-[#A1A1AA]">Loading polls...</p>
                   </div>
                 ) : polls.filter((p) => pollStatusFilter === "all" || p.status === pollStatusFilter).length === 0 ? (
                   <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center">
-                    <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#A855F7] mx-auto mb-4">
+                    <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#F4F4F2] mx-auto mb-4">
                       <Vote size={30} />
                     </div>
                     <h3 className="text-lg font-bold text-white mb-1">No polls found</h3>
@@ -1777,9 +1777,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     </p>
                     <button
                       onClick={handleOpenCreatePoll}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-ink shadow-lg"
                       style={{
-                        background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                        background: "#F4F4F2"
                       }}
                     >
                       <Plus size={16} /> Create Poll
@@ -1818,7 +1818,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                   </span>
 
                                   {poll.nit_only && (
-                                    <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-[rgba(168,85,247,0.1)] text-[#A855F7] border border-[rgba(168,85,247,0.25)] flex items-center gap-1">
+                                    <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-[rgba(255,255,255,0.1)] text-[#F4F4F2] border border-[rgba(255,255,255,0.25)] flex items-center gap-1">
                                       <GraduationCap size={12} /> NIT Only
                                     </span>
                                   )}
@@ -1859,7 +1859,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                           className="h-full rounded-full"
                                           style={{
                                             width: `${pct}%`,
-                                            background: "linear-gradient(90deg, #A855F7 0%, #FF2D8F 100%)"
+                                            background: "#F4F4F2"
                                           }}
                                         />
                                       </div>
@@ -1940,7 +1940,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         onClick={() => setSuggestionStatusFilter(st)}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
                           suggestionStatusFilter === st
-                            ? "bg-[rgba(168,85,247,0.15)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]"
+                            ? "bg-[rgba(255,255,255,0.15)] text-[#F4F4F2] border border-[rgba(255,255,255,0.3)]"
                             : "bg-[#141417] text-[#A1A1AA] border border-[rgba(255,255,255,0.08)] hover:text-white"
                         }`}
                       >
@@ -1956,7 +1956,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                 {suggestionsLoading ? (
                   <div className="py-20 flex flex-col items-center justify-center gap-3">
-                    <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
+                    <Loader2 className="w-8 h-8 animate-spin text-[#F4F4F2]" />
                     <p className="text-sm text-[#A1A1AA]">Loading suggestions...</p>
                   </div>
                 ) : suggestions.filter((s) => suggestionStatusFilter === "all" || s.status === suggestionStatusFilter).length === 0 ? (
@@ -1995,7 +1995,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                               </span>
 
                               {sug.category && (
-                                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#1C1C21] text-[#A855F7] border border-[rgba(255,255,255,0.08)]">
+                                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#1C1C21] text-[#F4F4F2] border border-[rgba(255,255,255,0.08)]">
                                   {sug.category}
                                 </span>
                               )}
@@ -2070,7 +2070,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
             {recentlyEditedLoading ? (
               <div className="flex flex-col items-center justify-center py-20 bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl">
-                <Loader2 className="animate-spin text-[#A855F7] mb-3" size={32} />
+                <Loader2 className="animate-spin text-[#F4F4F2] mb-3" size={32} />
                 <p className="text-sm text-[#A1A1AA]">Loading edited profiles...</p>
               </div>
             ) : recentlyEditedMentors.length === 0 ? (
@@ -2159,7 +2159,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                   mentor.last_edited_fields.map((field: string, idx: number) => (
                                     <span
                                       key={idx}
-                                      className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#1C1C21] text-[#A855F7] border border-[rgba(255,255,255,0.08)]"
+                                      className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#1C1C21] text-[#F4F4F2] border border-[rgba(255,255,255,0.08)]"
                                     >
                                       {field}
                                     </span>
@@ -2171,7 +2171,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               {proofCount > 0 ? (
-                                <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-[rgba(168,85,247,0.15)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]">
+                                <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-[rgba(255,255,255,0.15)] text-[#F4F4F2] border border-[rgba(255,255,255,0.3)]">
                                   {proofCount} {proofCount === 1 ? "proof" : "proofs"}
                                 </span>
                               ) : (
@@ -2262,7 +2262,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     {selectedEditedMentor.last_edited_fields.map((field: string, idx: number) => (
                       <span
                         key={idx}
-                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[rgba(168,85,247,0.1)] text-[#A855F7] border border-[rgba(168,85,247,0.25)]"
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[rgba(255,255,255,0.1)] text-[#F4F4F2] border border-[rgba(255,255,255,0.25)]"
                       >
                         {field}
                       </span>
@@ -2290,7 +2290,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                           href={safeHttpsUrl(value)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-sm text-[#A855F7] hover:underline break-all flex items-center gap-1.5"
+                          className="text-sm text-[#F4F4F2] hover:underline break-all flex items-center gap-1.5"
                         >
                           <ExternalLink size={13} />
                           {value}
@@ -2327,7 +2327,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                 href={safeHttpsUrl(signedUrl)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[rgba(168,85,247,0.15)] text-[#A855F7] hover:bg-[rgba(168,85,247,0.25)] border border-[rgba(168,85,247,0.3)] transition-colors flex items-center gap-1.5 shrink-0"
+                                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[rgba(255,255,255,0.15)] text-[#F4F4F2] hover:bg-[rgba(255,255,255,0.25)] border border-[rgba(255,255,255,0.3)] transition-colors flex items-center gap-1.5 shrink-0"
                               >
                                 <ExternalLink size={12} /> View
                               </a>
@@ -2419,7 +2419,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     value={sessionFormData.title}
                     onChange={(e) => setSessionFormData({ ...sessionFormData, title: e.target.value })}
                     placeholder="e.g. Breaking into Big Tech: DSA & System Design Strategy"
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                   />
                 </div>
 
@@ -2433,7 +2433,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     value={sessionFormData.description}
                     onChange={(e) => setSessionFormData({ ...sessionFormData, description: e.target.value })}
                     placeholder="Briefly describe what attendees will learn in this session..."
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl p-3 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl p-3 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                   />
                 </div>
 
@@ -2445,7 +2445,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   <select
                     value={sessionFormData.speaker_id}
                     onChange={(e) => setSessionFormData({ ...sessionFormData, speaker_id: e.target.value })}
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white outline-none transition-colors"
+                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white outline-none transition-colors"
                   >
                     <option value="">No speaker assigned</option>
                     {speakers.map((spk) => (
@@ -2468,7 +2468,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       min={editingSessionId ? undefined : todayIST()}
                       value={sessionFormData.session_date}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, session_date: e.target.value })}
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors"
                     />
                   </div>
 
@@ -2481,7 +2481,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       required
                       value={sessionFormData.start_time}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, start_time: e.target.value })}
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors"
                     />
                   </div>
 
@@ -2492,7 +2492,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     <select
                       value={sessionFormData.duration_minutes}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, duration_minutes: parseInt(e.target.value, 10) as SessionDuration })}
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors"
                     >
                       <option value={60}>60 minutes</option>
                       <option value={90}>90 minutes</option>
@@ -2502,7 +2502,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                 {/* Access Type & Pricing */}
                 <div className="space-y-3 p-4 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)]">
-                  <label className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                  <label className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F4F2]">
                     Access & Pricing Type
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2510,7 +2510,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       onClick={() => setSessionFormData({ ...sessionFormData, access_type: "free_for_all" })}
                       className={`p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-colors ${
                         sessionFormData.access_type === "free_for_all"
-                          ? "bg-[rgba(168,85,247,0.1)] border-[#A855F7] text-white"
+                          ? "bg-[rgba(255,255,255,0.1)] border-[#F4F4F2] text-white"
                           : "bg-[#141417] border-[rgba(255,255,255,0.08)] text-[#A1A1AA]"
                       }`}
                     >
@@ -2523,7 +2523,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       />
                       <div className="w-4 h-4 rounded-full border border-[rgba(255,255,255,0.3)] flex items-center justify-center shrink-0">
                         {sessionFormData.access_type === "free_for_all" && (
-                          <div className="w-2 h-2 rounded-full bg-[#A855F7]" />
+                          <div className="w-2 h-2 rounded-full bg-[#F4F4F2]" />
                         )}
                       </div>
                       <div>
@@ -2536,7 +2536,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       onClick={() => setSessionFormData({ ...sessionFormData, access_type: "nit_free_others_paid" })}
                       className={`p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-colors ${
                         sessionFormData.access_type === "nit_free_others_paid"
-                          ? "bg-[rgba(168,85,247,0.1)] border-[#A855F7] text-white"
+                          ? "bg-[rgba(255,255,255,0.1)] border-[#F4F4F2] text-white"
                           : "bg-[#141417] border-[rgba(255,255,255,0.08)] text-[#A1A1AA]"
                       }`}
                     >
@@ -2549,7 +2549,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       />
                       <div className="w-4 h-4 rounded-full border border-[rgba(255,255,255,0.3)] flex items-center justify-center shrink-0">
                         {sessionFormData.access_type === "nit_free_others_paid" && (
-                          <div className="w-2 h-2 rounded-full bg-[#A855F7]" />
+                          <div className="w-2 h-2 rounded-full bg-[#F4F4F2]" />
                         )}
                       </div>
                       <div>
@@ -2562,7 +2562,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       onClick={() => setSessionFormData({ ...sessionFormData, access_type: "paid_for_all" })}
                       className={`p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-colors ${
                         sessionFormData.access_type === "paid_for_all"
-                          ? "bg-[rgba(168,85,247,0.1)] border-[#A855F7] text-white"
+                          ? "bg-[rgba(255,255,255,0.1)] border-[#F4F4F2] text-white"
                           : "bg-[#141417] border-[rgba(255,255,255,0.08)] text-[#A1A1AA]"
                       }`}
                     >
@@ -2575,7 +2575,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       />
                       <div className="w-4 h-4 rounded-full border border-[rgba(255,255,255,0.3)] flex items-center justify-center shrink-0">
                         {sessionFormData.access_type === "paid_for_all" && (
-                          <div className="w-2 h-2 rounded-full bg-[#A855F7]" />
+                          <div className="w-2 h-2 rounded-full bg-[#F4F4F2]" />
                         )}
                       </div>
                       <div>
@@ -2589,7 +2589,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   {(sessionFormData.access_type === "nit_free_others_paid" || sessionFormData.access_type === "paid_for_all") && (
                     <div className="pt-2 space-y-1.5 animate-fade-in">
                       <label className="text-xs font-semibold text-[#A1A1AA] flex items-center gap-1">
-                        <IndianRupee size={13} className="text-[#FF9D2E]" />
+                        <IndianRupee size={13} className="text-[#FBBF24]" />
                         {sessionFormData.access_type === "paid_for_all" ? "Price (INR ₹)" : "Price for Non-NIT Attendees (INR ₹)"}
                       </label>
                       <input
@@ -2599,7 +2599,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={sessionFormData.price_inr}
                         onChange={(e) => setSessionFormData({ ...sessionFormData, price_inr: e.target.value })}
                         placeholder="e.g. 199"
-                        className="w-full bg-[#141417] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2 text-sm text-white placeholder:text-[#71717A] outline-none"
+                        className="w-full bg-[#141417] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2 text-sm text-white placeholder:text-[#71717A] outline-none"
                       />
                       <p className="text-[11px] text-[#71717A]">
                         Stored securely as paise in the database (₹{sessionFormData.price_inr || 0} = {((parseFloat(sessionFormData.price_inr) || 0) * 100)} paise)
@@ -2619,7 +2619,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         href="https://meet.google.com/new"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs font-semibold text-[#A855F7] hover:text-[#c084fc] flex items-center gap-1 transition-colors"
+                        className="text-xs font-semibold text-[#F4F4F2] hover:text-[#D4D4D8] flex items-center gap-1 transition-colors"
                       >
                         <span>Open Google Meet →</span>
                       </a>
@@ -2629,7 +2629,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       value={sessionFormData.meet_link}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, meet_link: e.target.value })}
                       placeholder="https://meet.google.com/abc-defg-hij"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                     />
                     <p className="text-[11px] text-[#71717A]">
                       Admin-only. Never exposed on the public page. Delivered via email.
@@ -2646,7 +2646,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       value={sessionFormData.capacity}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, capacity: e.target.value })}
                       placeholder="Blank for unlimited"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                     />
                   </div>
                 </div>
@@ -2672,7 +2672,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   <select
                     value={sessionFormData.status}
                     onChange={(e) => setSessionFormData({ ...sessionFormData, status: e.target.value as SessionStatus })}
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white outline-none transition-colors"
+                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white outline-none transition-colors"
                   >
                     <option value="upcoming">Upcoming (Scheduled)</option>
                     <option value="live">Live (Happening Now)</option>
@@ -2692,7 +2692,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       value={sessionFormData.recording_url}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, recording_url: e.target.value })}
                       placeholder="https://youtube.com/watch?v=... or Google Drive link"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                     />
                     <p className="text-[11px] text-[#71717A]">Shown publicly in the Resource Library. YouTube videos play on the page; other links open in a new tab.</p>
                   </div>
@@ -2711,9 +2711,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2"
+                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "#F4F4F2"
                     }}
                   >
                     {submitting && <Loader2 size={16} className="animate-spin" />}
@@ -2764,7 +2764,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
               <form onSubmit={handleSubmitSpeaker} className="space-y-6">
                 {/* Basic Information */}
                 <div className="space-y-4">
-                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F4F2]">
                     Basic Information
                   </h4>
 
@@ -2779,7 +2779,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.full_name}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, full_name: e.target.value })}
                         placeholder="e.g. Priya Sharma"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                       />
                     </div>
 
@@ -2792,7 +2792,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.headline}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, headline: e.target.value })}
                         placeholder="e.g. Senior SDE at Google | Ex-Amazon"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                       />
                     </div>
 
@@ -2803,7 +2803,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       <select
                         value={speakerFormData.speaker_type}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, speaker_type: e.target.value as SpeakerType })}
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white outline-none transition-colors"
+                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white outline-none transition-colors"
                       >
                         <option value="alumni">Alumni</option>
                         <option value="junior">Junior</option>
@@ -2820,7 +2820,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.linkedin_url}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, linkedin_url: e.target.value })}
                         placeholder="https://linkedin.com/in/username"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                       />
                     </div>
                   </div>
@@ -2840,7 +2840,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                 {/* Academic & Professional Details */}
                 <div className="space-y-4 pt-2 border-t border-[rgba(255,255,255,0.08)]">
-                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F4F2]">
                     Academic & Professional Background
                   </h4>
 
@@ -2854,7 +2854,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.batch_year}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, batch_year: e.target.value })}
                         placeholder="e.g. 2018"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                       />
                     </div>
 
@@ -2867,7 +2867,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.branch}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, branch: e.target.value })}
                         placeholder="e.g. Computer Science & Engineering"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                       />
                     </div>
 
@@ -2880,7 +2880,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.current_role}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, current_role: e.target.value })}
                         placeholder="e.g. Senior Software Engineer"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                       />
                     </div>
 
@@ -2893,7 +2893,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.current_company}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, current_company: e.target.value })}
                         placeholder="e.g. Google"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                       />
                     </div>
                   </div>
@@ -2901,7 +2901,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                 {/* Journey & Mentoring */}
                 <div className="space-y-4 pt-2 border-t border-[rgba(255,255,255,0.08)]">
-                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F4F2]">
                     Journey & Mentoring Note
                   </h4>
 
@@ -2914,7 +2914,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       value={speakerFormData.my_journey}
                       onChange={(e) => setSpeakerFormData({ ...speakerFormData, my_journey: e.target.value })}
                       placeholder="Share college experiences, preparation, transition into tech..."
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl p-3 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl p-3 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                     />
                   </div>
 
@@ -2927,7 +2927,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       value={speakerFormData.mentoring_note}
                       onChange={(e) => setSpeakerFormData({ ...speakerFormData, mentoring_note: e.target.value })}
                       placeholder="Advice or guidance for students..."
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl p-3 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl p-3 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                     />
                   </div>
                 </div>
@@ -2936,7 +2936,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 <div className="space-y-4 pt-2 border-t border-[rgba(255,255,255,0.08)]">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                      <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F4F2]">
                         Career Milestones
                       </h4>
                       <p className="text-[11px] text-[#A1A1AA]">
@@ -2946,7 +2946,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     <button
                       type="button"
                       onClick={handleAddMilestone}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1C1C21] text-[#A855F7] hover:bg-[rgba(168,85,247,0.15)] border border-[rgba(255,255,255,0.12)] transition-colors flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1C1C21] text-[#F4F4F2] hover:bg-[rgba(255,255,255,0.15)] border border-[rgba(255,255,255,0.12)] transition-colors flex items-center gap-1.5"
                     >
                       <Plus size={14} /> Add Milestone
                     </button>
@@ -2984,7 +2984,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                 value={milestone.year}
                                 onChange={(e) => handleMilestoneChange(idx, "year", e.target.value)}
                                 placeholder="e.g. 2021"
-                                className="w-full bg-[#141417] border border-[rgba(255,255,255,0.1)] focus:border-[#A855F7] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                                className="w-full bg-[#141417] border border-[rgba(255,255,255,0.1)] focus:border-[#F4F4F2] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#71717A] outline-none"
                               />
                             </div>
                             <div className="sm:col-span-3 space-y-1">
@@ -2994,7 +2994,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                 value={milestone.title}
                                 onChange={(e) => handleMilestoneChange(idx, "title", e.target.value)}
                                 placeholder="e.g. Joined Google as SDE-1"
-                                className="w-full bg-[#141417] border border-[rgba(255,255,255,0.1)] focus:border-[#A855F7] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                                className="w-full bg-[#141417] border border-[rgba(255,255,255,0.1)] focus:border-[#F4F4F2] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#71717A] outline-none"
                               />
                             </div>
                           </div>
@@ -3006,7 +3006,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                               value={milestone.description}
                               onChange={(e) => handleMilestoneChange(idx, "description", e.target.value)}
                               placeholder="e.g. Worked on Core Search distributed systems"
-                              className="w-full bg-[#141417] border border-[rgba(255,255,255,0.1)] focus:border-[#A855F7] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                              className="w-full bg-[#141417] border border-[rgba(255,255,255,0.1)] focus:border-[#F4F4F2] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#71717A] outline-none"
                             />
                           </div>
                         </div>
@@ -3017,7 +3017,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                 {/* Areas of Expertise */}
                 <div className="space-y-3 pt-2 border-t border-[rgba(255,255,255,0.08)]">
-                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F4F2]">
                     Areas of Expertise
                   </h4>
 
@@ -3029,7 +3029,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         onChange={(e) => setExpertiseInput(e.target.value)}
                         onKeyDown={handleAddExpertise}
                         placeholder="Type expertise (e.g. System Design) and press Enter"
-                        className="flex-1 bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="flex-1 bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                       />
                       <button
                         type="button"
@@ -3054,7 +3054,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         {speakerFormData.areas_of_expertise.map((chip, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[rgba(168,85,247,0.12)] border border-[rgba(168,85,247,0.3)] text-[#A855F7]"
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.3)] text-[#F4F4F2]"
                           >
                             <span>{chip}</span>
                             <button
@@ -3086,7 +3086,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       onChange={(e) => setSpeakerFormData({ ...speakerFormData, is_published: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#A855F7]"></div>
+                    <div className="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#F4F4F2]"></div>
                   </label>
                 </div>
 
@@ -3102,9 +3102,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2"
+                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "#F4F4F2"
                     }}
                   >
                     {submitting && <Loader2 size={16} className="animate-spin" />}
@@ -3233,7 +3233,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     value={pollFormData.question}
                     onChange={(e) => setPollFormData({ ...pollFormData, question: e.target.value })}
                     placeholder="e.g. Which System Design topic should we host this Saturday?"
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none"
+                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none"
                   />
                 </div>
 
@@ -3247,7 +3247,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     value={pollFormData.subtitle}
                     onChange={(e) => setPollFormData({ ...pollFormData, subtitle: e.target.value })}
                     placeholder="e.g. Led by Senior Distributed Systems Engineer at Uber"
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none"
+                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none"
                   />
                 </div>
 
@@ -3260,7 +3260,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     <button
                       type="button"
                       onClick={handleAddPollOption}
-                      className="text-xs font-bold text-[#A855F7] hover:text-[#c084fc] flex items-center gap-1"
+                      className="text-xs font-bold text-[#F4F4F2] hover:text-[#D4D4D8] flex items-center gap-1"
                     >
                       <Plus size={13} /> Add Option
                     </button>
@@ -3276,7 +3276,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                           value={opt}
                           onChange={(e) => handlePollOptionChange(idx, e.target.value)}
                           placeholder={`Option ${idx + 1}`}
-                          className="flex-1 bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3.5 py-2 text-sm text-white placeholder:text-[#71717A] outline-none"
+                          className="flex-1 bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-3.5 py-2 text-sm text-white placeholder:text-[#71717A] outline-none"
                         />
                         {pollFormData.options.length > 2 && (
                           <button
@@ -3301,7 +3301,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     <select
                       value={pollFormData.status}
                       onChange={(e) => setPollFormData({ ...pollFormData, status: e.target.value as PollStatus })}
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-3 py-2.5 text-sm text-white outline-none"
                     >
                       <option value="active">Active (Voting Open)</option>
                       <option value="draft">Draft (Admin Only)</option>
@@ -3317,7 +3317,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       type="datetime-local"
                       value={pollFormData.closes_at}
                       onChange={(e) => setPollFormData({ ...pollFormData, closes_at: e.target.value })}
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-3 py-2.5 text-sm text-white outline-none"
                     />
                   </div>
                 </div>
@@ -3328,11 +3328,11 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     type="checkbox"
                     checked={pollFormData.nit_only}
                     onChange={(e) => setPollFormData({ ...pollFormData, nit_only: e.target.checked })}
-                    className="w-4 h-4 rounded border-gray-600 text-[#A855F7] focus:ring-[#A855F7]"
+                    className="w-4 h-4 rounded border-gray-600 text-[#F4F4F2] focus:ring-[#F4F4F2]"
                   />
                   <div>
                     <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <GraduationCap size={14} className="text-[#A855F7]" />
+                      <GraduationCap size={14} className="text-[#F4F4F2]" />
                       NIT Raipur Students Only
                     </p>
                     <p className="text-[11px] text-[#71717A]">
@@ -3353,9 +3353,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex-1 py-3 px-4 rounded-xl text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                    className="flex-1 py-3 px-4 rounded-xl text-sm font-bold text-ink shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "#F4F4F2"
                     }}
                   >
                     {submitting && <Loader2 size={16} className="animate-spin" />}
@@ -3414,10 +3414,10 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   type="button"
                   disabled={deletingLoading}
                   onClick={handleExecutePollAction}
-                  className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 ${
+                  className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold text-ink transition-colors flex items-center justify-center gap-2 ${
                     actionPoll.type === "delete"
                       ? "bg-red-600 hover:bg-red-500"
-                      : "bg-[#A855F7] hover:bg-[#9333ea]"
+                      : "bg-[#F4F4F2] hover:bg-white"
                   }`}
                 >
                   {deletingLoading && <Loader2 size={16} className="animate-spin" />}

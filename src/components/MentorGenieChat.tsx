@@ -184,7 +184,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
             className="glass-card w-[400px] max-w-[calc(100vw-32px)] h-[560px] max-h-[calc(100vh-100px)] rounded-3xl shadow-2xl flex flex-col overflow-hidden mb-4 border border-outline-variant/30 bg-surface/95 dark:bg-surface-dim/95 backdrop-blur-xl"
           >
             {/* Header */}
-            <div className="kinetic-gradient p-4 flex justify-between items-center text-white shadow-md">
+            <div className="kinetic-gradient p-4 flex justify-between items-center text-ink shadow-md">
               <div className="flex items-center gap-2.5">
                 <div className="bg-white/20 p-1.5 rounded-xl backdrop-blur-sm">
                   <Bot size={20} className="text-white" />
@@ -252,7 +252,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
                                     className="w-10 h-10 rounded-full object-cover border border-white/10"
                                   />
                                 ) : (
-                                  <div className="w-10 h-10 rounded-full kinetic-gradient flex items-center justify-center text-white font-bold text-sm shadow-sm">
+                                  <div className="w-10 h-10 rounded-full kinetic-gradient flex items-center justify-center text-ink font-bold text-sm shadow-sm">
                                     {mentor.full_name.charAt(0).toUpperCase()}
                                   </div>
                                 )}
@@ -335,7 +335,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
                                   <button
                                     type="button"
                                     onClick={() => handleNavigateToProfile(mentor.id)}
-                                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg kinetic-gradient text-white text-xs font-semibold hover:scale-105 active:scale-95 transition-all shadow-sm cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg kinetic-gradient text-ink text-xs font-semibold hover:scale-105 active:scale-95 transition-all shadow-sm cursor-pointer"
                                   >
                                     <span>View Profile</span>
                                     <ArrowUpRight size={13} />
@@ -391,7 +391,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
               <button
                 type="submit"
                 disabled={!input.trim() || isLoading}
-                className="kinetic-gradient p-2.5 rounded-xl text-white hover:scale-105 active:scale-95 disabled:scale-100 disabled:opacity-50 transition-all shadow-md shrink-0 flex items-center justify-center cursor-pointer"
+                className="kinetic-gradient p-2.5 rounded-xl text-ink hover:scale-105 active:scale-95 disabled:scale-100 disabled:opacity-50 transition-all shadow-md shrink-0 flex items-center justify-center cursor-pointer"
                 aria-label="Send message"
               >
                 <Send size={16} />
@@ -406,7 +406,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
         onClick={() => setIsOpen(!isOpen)}
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.95 }}
-        className="kinetic-gradient w-14 h-14 rounded-full flex items-center justify-center text-white shadow-xl hover:shadow-primary-container/20 transition-all cursor-pointer relative"
+        className="kinetic-gradient w-14 h-14 rounded-full flex items-center justify-center text-ink shadow-xl hover:shadow-primary-container/20 transition-all cursor-pointer relative"
         aria-label="Toggle chat widget"
       >
         <AnimatePresence mode="wait">

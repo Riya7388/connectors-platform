@@ -215,7 +215,7 @@ export const Compare: React.FC = () => {
               </div>
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative">
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 hidden md:flex w-12 h-12 rounded-full kinetic-gradient items-center justify-center font-bold text-lg text-white shadow-lg border-2 border-background z-10">
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 hidden md:flex w-12 h-12 rounded-full kinetic-gradient items-center justify-center font-bold text-lg text-ink shadow-lg border-2 border-background z-10">
                 VS
               </div>
 
@@ -258,7 +258,7 @@ export const Compare: React.FC = () => {
               <button 
                 type="submit"
                 disabled={loading}
-                className="px-8 py-4 kinetic-gradient text-white font-bold rounded-full text-base neon-glow-primary hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
+                className="px-8 py-4 kinetic-gradient text-ink font-bold rounded-full text-base neon-glow-primary hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
               >
                 <Sparkles size={18} className={loading ? "animate-spin" : ""} /> {loading ? "Analyzing..." : "Generate Comparison"}
               </button>

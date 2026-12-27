@@ -97,7 +97,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
               }`}
             >
               <span>{placeholder}</span>
-              {!value && <Check size={14} className="text-[#FF9D2E]" />}
+              {!value && <Check size={14} className="text-[#F4F4F2]" />}
             </div>
           )}
           {normalizedOptions.map((opt) => {
@@ -108,12 +108,12 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                 onClick={() => handleSelect(opt.value)}
                 className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[14px] sm:text-[15px] cursor-pointer transition-colors ${
                   isSelected
-                    ? "bg-gradient-to-r from-[#FF9D2E]/20 via-[#FF2D8F]/20 to-[#A855F7]/20 text-white font-semibold border-l-2 border-[#FF9D2E]"
+                    ? "bg-white/10 text-white font-semibold border-l-2 border-[#F4F4F2]"
                     : "text-[#D4D4D8] hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
                 <span className="truncate">{opt.label}</span>
-                {isSelected && <Check size={15} className="text-[#FF9D2E] shrink-0 ml-2" />}
+                {isSelected && <Check size={15} className="text-[#F4F4F2] shrink-0 ml-2" />}
               </div>
             );
           })}

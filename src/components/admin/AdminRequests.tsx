@@ -376,12 +376,12 @@ export const AdminRequests: React.FC<{ onChanged: () => void }> = ({ onChanged }
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(255,255,255,0.08)] pb-6">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[rgba(255,45,143,0.15)] text-[#FF2D8F] border border-[rgba(255,45,143,0.3)]">
+            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[rgba(255,255,255,0.15)] text-[#D4D4D8] border border-[rgba(255,255,255,0.3)]">
               Requests & Backlog
             </span>
           </div>
           <h2 className="text-2xl font-extrabold tracking-tight mt-1 text-white flex items-center gap-2">
-            <Inbox size={24} className="text-[#FF9D2E]" /> Mentorship Requests
+            <Inbox size={24} className="text-[#FBBF24]" /> Mentorship Requests
           </h2>
           <p className="text-sm text-[#A1A1AA] mt-1">
             Monitor mentor response activity, pending backlogs, and individual session requests across the platform.
@@ -445,7 +445,7 @@ export const AdminRequests: React.FC<{ onChanged: () => void }> = ({ onChanged }
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <User size={18} className="text-[#FF9D2E]" /> Per-Mentor Summary
+              <User size={18} className="text-[#FBBF24]" /> Per-Mentor Summary
             </h3>
             <p className="text-xs text-[#A1A1AA] mt-0.5">
               Ranked by most pending requests. Rows highlighted in amber indicate mentors with pending requests who have not yet completed any session.
@@ -491,7 +491,7 @@ export const AdminRequests: React.FC<{ onChanged: () => void }> = ({ onChanged }
                           m.is_highlighted
                             ? "bg-amber-500/[0.08] hover:bg-amber-500/[0.12] border-l-4 border-l-amber-500"
                             : isSelected
-                            ? "bg-[rgba(255,45,143,0.08)] hover:bg-[rgba(255,45,143,0.12)] border-l-4 border-l-[#FF2D8F]"
+                            ? "bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.12)] border-l-4 border-l-[#D4D4D8]"
                             : "hover:bg-[#1C1C21]/40"
                         }`}
                       >
@@ -566,8 +566,8 @@ export const AdminRequests: React.FC<{ onChanged: () => void }> = ({ onChanged }
                             }
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
                               isSelected
-                                ? "bg-primary text-white border-primary"
-                                : "bg-[#1C1C21] text-white hover:bg-[#25252b] border-[rgba(255,255,255,0.12)]"
+                                ? "bg-primary text-ink border-primary"
+                                : "bg-[#1C1C21] text-ink hover:bg-[#25252b] border-[rgba(255,255,255,0.12)]"
                             }`}
                           >
                             {isSelected ? "Showing" : "View Requests"}
@@ -590,7 +590,7 @@ export const AdminRequests: React.FC<{ onChanged: () => void }> = ({ onChanged }
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <MessageSquare size={18} className="text-[#FF2D8F]" /> All Mentorship Requests ({filteredRequests.length})
+              <MessageSquare size={18} className="text-[#D4D4D8]" /> All Mentorship Requests ({filteredRequests.length})
             </h3>
             <p className="text-xs text-[#A1A1AA] mt-0.5">
               Full log of mentorship requests including student identity, timing, and messages.
@@ -641,7 +641,7 @@ export const AdminRequests: React.FC<{ onChanged: () => void }> = ({ onChanged }
           {selectedMentorId && (
             <div className="flex items-center gap-2 px-3 py-2 bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] rounded-xl text-xs text-white">
               <span>Filtered by mentor:</span>
-              <span className="font-bold text-[#FF9D2E]">
+              <span className="font-bold text-[#FBBF24]">
                 {mentorSummaries.find((m) => m.mentor_id === selectedMentorId)?.mentor_name || "Selected"}
               </span>
               <button

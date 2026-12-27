@@ -269,7 +269,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
                     {(!expired && (req.status === "accepted" || req.status === "time_confirmed" || req.status === "completed")) && (
                       <button
                         onClick={() => setActiveTab(`chat/${req.id}`)}
-                        className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary-fixed rounded-full font-bold text-sm hover:scale-105 transition-transform shadow-[0_0_15px_rgba(249,115,22,0.3)]"
+                        className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary-fixed rounded-full font-bold text-sm hover:scale-105 transition-transform shadow-[0_0_15px_rgba(255,255,255,0.3)]"
                       >
                         <MessageSquare size={16} /> {req.status !== "completed" ? "Chat" : ratedIds.has(req.id) ? "View" : "Rate"}
                       </button>
@@ -350,7 +350,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
                       <div className="flex justify-end mt-2">
                         <button
                           onClick={() => setActiveTab(`chat/${req.id}`)}
-                          className="flex items-center gap-2 px-6 py-2.5 bg-primary text-on-primary-fixed rounded-full font-bold text-sm hover:scale-105 transition-transform shadow-[0_0_15px_rgba(249,115,22,0.3)]"
+                          className="flex items-center gap-2 px-6 py-2.5 bg-primary text-on-primary-fixed rounded-full font-bold text-sm hover:scale-105 transition-transform shadow-[0_0_15px_rgba(255,255,255,0.3)]"
                         >
                           <MessageSquare size={16} /> {req.status === "completed" ? "View Session" : "Open Chat"}
                         </button>

@@ -4,7 +4,7 @@ import { supabase } from "../../supabase";
 import { safeHttpsUrl } from "../../lib/links";
 
 const EMPTY = { id: "", title: "", url: "", speaker_name: "", description: "", is_published: true };
-const INPUT = "mt-1 w-full bg-[#1C1C21] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#A855F7]";
+const INPUT = "mt-1 w-full bg-[#1C1C21] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#F4F4F2]";
 
 /** Videos for the resource library. Workshop recordings appear there by themselves. */
 export const AdminResources: React.FC = () => {
@@ -81,12 +81,12 @@ export const AdminResources: React.FC = () => {
           </label>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setForm(null)} className="px-4 py-2 text-sm font-bold text-[#A1A1AA]">Cancel</button>
-            <button type="submit" disabled={saving} className="px-5 py-2 rounded-xl text-sm font-bold bg-[#A855F7] text-white disabled:opacity-50">{saving ? "Saving..." : "Save video"}</button>
+            <button type="submit" disabled={saving} className="px-5 py-2 rounded-xl text-sm font-bold bg-[#F4F4F2] text-ink disabled:opacity-50">{saving ? "Saving..." : "Save video"}</button>
           </div>
         </form>
       )}
 
-      {loading ? <div className="py-12 flex justify-center"><Loader2 className="animate-spin text-[#A855F7]" /></div>
+      {loading ? <div className="py-12 flex justify-center"><Loader2 className="animate-spin text-[#F4F4F2]" /></div>
         : videos.length === 0 ? <p className="bg-[#141417] border border-white/10 rounded-2xl p-8 text-center text-sm text-[#A1A1AA]">No videos added yet.</p>
         : (
           <ul className="bg-[#141417] border border-white/10 rounded-2xl divide-y divide-white/5">
@@ -94,7 +94,7 @@ export const AdminResources: React.FC = () => {
               <li key={v.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="font-semibold text-white truncate">{v.title} {!v.is_published && <span className="text-xs text-amber-400">(hidden)</span>}</p>
-                  <a href={safeHttpsUrl(v.url)} target="_blank" rel="noopener noreferrer" className="text-xs text-[#C084FC] hover:underline inline-flex items-center gap-1 max-w-full"><span className="truncate">{v.url}</span> <ExternalLink size={11} className="shrink-0" /></a>
+                  <a href={safeHttpsUrl(v.url)} target="_blank" rel="noopener noreferrer" className="text-xs text-[#D4D4D8] hover:underline inline-flex items-center gap-1 max-w-full"><span className="truncate">{v.url}</span> <ExternalLink size={11} className="shrink-0" /></a>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {deletingId === v.id ? (

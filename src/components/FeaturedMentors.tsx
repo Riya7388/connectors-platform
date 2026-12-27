@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { ArrowRight, GraduationCap, Star, Users } from "lucide-react";
+import { Star } from "lucide-react";
 import { supabase } from "../supabase";
-import { getInitials, toTitleCase } from "../lib/formatters";
+import { toTitleCase } from "../lib/formatters";
 
 interface Mentor {
   id: string;
@@ -14,7 +14,7 @@ interface Mentor {
   rating: number | null;
 }
 
-/** Real, approved mentors with a photo. Shows nothing invented when there are none. */
+/** Real, approved mentors with a photo. The section stays hidden when there are none. */
 export const FeaturedMentors: React.FC<{ setActiveTab: (tab: string) => void }> = ({ setActiveTab }) => {
   const [mentors, setMentors] = useState<Mentor[]>([]);
 
@@ -30,58 +30,55 @@ export const FeaturedMentors: React.FC<{ setActiveTab: (tab: string) => void }> 
       .then(({ data }) => setMentors((data as Mentor[]) || []));
   }, []);
 
-  if (mentors.length === 0) {
-    return (
-      <div className="glass-card rounded-3xl border border-white/10 p-8 space-y-6">
-        {[
-          { icon: Users, title: "Talk to someone who has been there", text: "Seniors and professionals who recently took the path you're on." },
-          { icon: GraduationCap, title: "Every mentor is reviewed", text: "Our team checks each application and proof before a profile goes live." },
-        ].map(({ icon: Icon, title, text }) => (
-          <div key={title} className="flex gap-4">
-            <Icon className="text-primary shrink-0" size={28} />
-            <div>
-              <p className="font-bold text-on-surface">{title}</p>
-              <p className="text-sm text-on-surface-variant">{text}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
+  if (mentors.length === 0) return null;
 
   return (
-    <div className="glass-card rounded-3xl border border-white/10 p-4 sm:p-6">
-      <h2 className="px-2 pb-3 font-bold text-on-surface">Meet some of our mentors</h2>
-      <ul className="space-y-2">
-        {mentors.map((mentor) => (
-          <li key={mentor.id}>
-            <button onClick={() => setActiveTab(`mentor-profile/${mentor.id}`)}
-              className="w-full flex items-center gap-4 rounded-2xl p-3 text-left hover:bg-white/5 transition-colors group">
-              <span className="relative w-14 h-14 shrink-0 rounded-full overflow-hidden bg-primary/20 text-primary font-bold flex items-center justify-center">
-                {getInitials(mentor.full_name)}
-                <img src={mentor.profile_photo_url!} alt="" onError={(e) => { e.currentTarget.hidden = true; }}
-                  className="absolute inset-0 w-full h-full object-cover" />
+    <section className="band bg-paper text-ink">
+      <p className="label">Mentors</p>
+      <div className="mt-5 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
+        <h2 className="display-2 max-w-4xl">Meet people a few steps ahead of you.</h2>
+        <button onClick={() => setActiveTab("find-mentor")} className="btn-square shrink-0 bg-ink text-white hover:bg-ink/80">
+          See all mentors
+        </button>
+      </div>
+    <ul className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {mentors.map((mentor) => (
+        <li key={mentor.id}>
+          <button
+            onClick={() => setActiveTab(`mentor-profile/${mentor.id}`)}
+            className="group flex h-full w-full flex-col text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+          >
+            <span className="relative block aspect-[4/3] w-full overflow-hidden bg-[#dcdcd8]">
+              <span aria-hidden="true" className="absolute bottom-5 left-5 text-[10rem] font-black leading-[0.74] text-ink">
+                {mentor.full_name.trim().charAt(0).toUpperCase()}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-bold text-on-surface truncate">{toTitleCase(mentor.full_name)}</span>
-                <span className="block text-sm text-on-surface-variant truncate">
-                  {[mentor.current_organization || mentor.college_name, mentor.branch || mentor.exam_category].filter(Boolean).join(" • ")}
+              <img
+                src={mentor.profile_photo_url!}
+                alt=""
+                loading="lazy"
+                onError={(e) => { e.currentTarget.hidden = true; }}
+                className="absolute inset-0 h-full w-full object-cover object-top"
+              />
+            </span>
+            <span className="mt-4 flex w-full flex-1 items-start justify-between gap-4 bg-white p-5 text-ink">
+              <span className="min-w-0">
+                <span className="block text-2xl font-medium tracking-[-0.02em] group-hover:underline underline-offset-4">
+                  {toTitleCase(mentor.full_name)}
                 </span>
+                <span className="mt-2 block text-ink/70">{mentor.current_organization || mentor.college_name}</span>
+                <span className="block text-ink/70">{mentor.branch || mentor.exam_category}</span>
               </span>
               {mentor.rating ? (
-                <span className="flex items-center gap-1 text-sm font-bold text-primary">
-                  <Star size={14} className="fill-primary" /> {Number(mentor.rating).toFixed(1)}
+                <span className="flex shrink-0 items-center gap-1 pt-1.5 font-medium tabular-nums">
+                  <Star size={15} className="fill-ink" aria-hidden="true" />
+                  <span className="sr-only">Rated</span> {Number(mentor.rating).toFixed(1)}
                 </span>
-              ) : (
-                <ArrowRight size={16} className="text-on-surface-variant group-hover:text-primary" />
-              )}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button onClick={() => setActiveTab("find-mentor")} className="mt-2 px-3 py-2 text-sm font-bold text-primary hover:underline">
-        See all mentors
-      </button>
-    </div>
+              ) : null}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+    </section>
   );
 };

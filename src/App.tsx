@@ -21,6 +21,8 @@ import "./App.css";
 
 type Session = Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"];
 
+const PAGES = ["find-mentor", "become-mentor", "terms", "faq", "dashboard", "sessions", "polls", "resources", "admin", "mentor-profile", "speaker-profile", "chat"];
+
 function App() {
   const [activeTab, setActiveTab] = useState(() => {
     const hash = window.location.hash.replace(/^#\/?/, "");
@@ -138,6 +140,9 @@ function App() {
     if (!sessionLoading && !session && needsAccount) localStorage.setItem("auth_return_hash", `#${activeTab}`);
   }, [activeTab, session, sessionLoading, needsAccount]);
 
+  // Addresses that match nothing fall back to the landing page
+  const isHome = !PAGES.includes(activeTab.split("/")[0]);
+
   const renderActivePage = () => {
     switch (activeTab) {
       case "home":
@@ -198,6 +203,9 @@ function App() {
     activeTab.startsWith("mentor-profile/") ||
     activeTab.startsWith("speaker-profile/");
 
+  // The landing page runs edge to edge and brings its own footer; every other page keeps a centred column
+  const pageWidth = isHome ? "flex-1 w-full" : "flex-1 w-full max-w-7xl mx-auto px-0";
+
   // No session → if viewing a public route, render public shell; otherwise full-screen auth
   if (!session) {
     if (isPublicRoute) {
@@ -210,10 +218,10 @@ function App() {
             setDarkMode={setDarkMode}
             isAdmin={isAdmin}
           />
-          <div className="flex-1 w-full max-w-7xl mx-auto px-0">
+          <div className={pageWidth}>
             {renderActivePage()}
           </div>
-          <Footer setActiveTab={handleSetActiveTab} />
+          {!isHome && <Footer setActiveTab={handleSetActiveTab} />}
         </div>
       );
     }
@@ -241,12 +249,12 @@ function App() {
       />
 
       {/* Main Page Layout Wrapper */}
-      <div className="flex-1 w-full max-w-7xl mx-auto px-0">
+      <div className={pageWidth}>
         {renderActivePage()}
       </div>
 
       {/* Footer layout */}
-      <Footer setActiveTab={handleSetActiveTab} />
+      {!isHome && <Footer setActiveTab={handleSetActiveTab} />}
 
       {/* AI Assistant Chatbot */}
       <MentorGenieChat setActiveTab={handleSetActiveTab} />

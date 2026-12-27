@@ -128,7 +128,7 @@ export const AdminMentorApplications: React.FC<{ onChanged: () => void }> = ({ o
             <span className="sr-only">Search applications</span>
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#A1A1AA]" />
             <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email, phone or college"
-              className="w-full pl-9 pr-3 py-2.5 bg-[#141417] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#A855F7]" />
+              className="w-full pl-9 pr-3 py-2.5 bg-[#141417] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#F4F4F2]" />
           </label>
           <button onClick={load} aria-label="Refresh applications" className="px-3 rounded-xl bg-[#141417] border border-white/10 text-white">
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
@@ -140,7 +140,7 @@ export const AdminMentorApplications: React.FC<{ onChanged: () => void }> = ({ o
       {notice && <p role="status" className="p-3 rounded-xl bg-green-500/10 border border-green-500/20 text-sm text-green-400">{notice}</p>}
 
       {loading && mentors.length === 0 ? (
-        <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-[#A855F7]" /></div>
+        <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-[#F4F4F2]" /></div>
       ) : shown.length === 0 ? (
         <p className="bg-[#141417] border border-white/10 rounded-2xl p-10 text-center text-sm text-[#A1A1AA]">
           {query ? "No applications match your search." : filter === "pending" ? "No applications are waiting for review." : "Nothing here."}
@@ -206,7 +206,7 @@ export const AdminMentorApplications: React.FC<{ onChanged: () => void }> = ({ o
                       What should {m.full_name} fix? They'll get this by email and can apply again.
                       <textarea required autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={3}
                         placeholder="e.g. The ID photo is blurred. Please upload a clear one."
-                        className="mt-2 w-full bg-[#141417] border border-white/10 rounded-xl p-3 text-sm font-normal outline-none focus:border-[#A855F7]" />
+                        className="mt-2 w-full bg-[#141417] border border-white/10 rounded-xl p-3 text-sm font-normal outline-none focus:border-[#F4F4F2]" />
                     </label>
                     <div className="flex gap-2">
                       <button type="submit" disabled={busy || !reason.trim()} className="px-4 py-2 rounded-xl text-xs font-bold bg-red-500 text-white disabled:opacity-50">Reject and send</button>
@@ -223,7 +223,7 @@ export const AdminMentorApplications: React.FC<{ onChanged: () => void }> = ({ o
                         <div className="flex flex-wrap gap-2">
                           {documents.map((doc) => (
                             <button key={doc.label + doc.url} onClick={() => openDocument(doc)}
-                              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#1C1C21] border border-white/10 text-white hover:border-[#A855F7]">
+                              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#1C1C21] border border-white/10 text-white hover:border-[#F4F4F2]">
                               <ExternalLink size={13} /> {doc.label}
                             </button>
                           ))}
@@ -251,7 +251,7 @@ export const AdminMentorApplications: React.FC<{ onChanged: () => void }> = ({ o
                       <Fact label="How they help" value={m.help_statement} />
                       <Fact label="Last review note" value={m.review_note} />
                     </dl>
-                    {linkedIn && <a href={linkedIn} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#C084FC] hover:underline">LinkedIn profile <ExternalLink size={13} /></a>}
+                    {linkedIn && <a href={linkedIn} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#D4D4D8] hover:underline">LinkedIn profile <ExternalLink size={13} /></a>}
                   </div>
                 )}
               </li>

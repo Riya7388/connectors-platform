@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { supabase } from "../supabase";
 import { Mail, Lock, LogIn, UserPlus, Zap } from "lucide-react";
-import logoImg from "../assets/logo.png";
 
 interface AuthProps {
   setActiveTab: (tab: string) => void;
@@ -104,13 +103,8 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
         {/* Brand header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 mb-4">
-            <img
-              src={logoImg}
-              alt="Connectors Logo"
-              className="w-10 h-10 object-contain"
-            />
-            <span className="font-extrabold text-2xl text-primary tracking-tight">
-              Connectors
+            <span className="text-3xl font-black tracking-[-0.05em] text-white">
+              connectors
             </span>
           </div>
           <h1 className="text-3xl font-extrabold text-on-surface tracking-tight">
@@ -179,7 +173,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:shadow-[0_0_14px_rgba(249,115,22,0.2)] outline-none text-on-surface transition-all duration-200 placeholder:text-on-surface-variant/40"
+                    className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:shadow-[0_0_14px_rgba(255,255,255,0.2)] outline-none text-on-surface transition-all duration-200 placeholder:text-on-surface-variant/40"
                     placeholder="you@example.com"
                     required
                     autoComplete="email"
@@ -201,7 +195,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:shadow-[0_0_14px_rgba(249,115,22,0.2)] outline-none text-on-surface transition-all duration-200 placeholder:text-on-surface-variant/40"
+                    className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:shadow-[0_0_14px_rgba(255,255,255,0.2)] outline-none text-on-surface transition-all duration-200 placeholder:text-on-surface-variant/40"
                     placeholder="••••••••"
                     required
                     minLength={6}
@@ -218,7 +212,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full kinetic-gradient text-white font-bold text-sm px-8 py-3.5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2 shadow-lg shadow-primary/30 hover:shadow-primary/50 hover:shadow-xl mt-2"
+                className="w-full kinetic-gradient text-ink font-bold text-sm px-8 py-3.5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2 shadow-lg shadow-primary/30 hover:shadow-primary/50 hover:shadow-xl mt-2"
               >
                 {loading ? (
                   <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full" />

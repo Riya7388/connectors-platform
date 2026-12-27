@@ -1,26 +1,66 @@
+@import "@carrot-kpi/switzer-font/latin-400.css";
+@import "@carrot-kpi/switzer-font/latin-500.css";
+@import "@carrot-kpi/switzer-font/latin-600.css";
+@import "@carrot-kpi/switzer-font/latin-700.css";
+@import "@carrot-kpi/switzer-font/latin-800.css";
+@import "@carrot-kpi/switzer-font/latin-900.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   body {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    @apply bg-background text-on-surface antialiased overflow-x-hidden;
+    @apply font-sans bg-background text-on-surface antialiased overflow-x-hidden;
+  }
+}
+
+/* ---- Landing page type and buttons ---- */
+@layer components {
+  .display-1 {
+    @apply font-medium text-balance;
+    font-size: clamp(2.5rem, 6.7vw, 6rem);
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+  }
+  .display-2 {
+    @apply font-medium text-balance;
+    font-size: clamp(2.1rem, 4.5vw, 4rem);
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+  }
+  .label {
+    @apply text-[11px] font-medium uppercase leading-relaxed tracking-[0.14em];
+  }
+  /* A section of the landing page */
+  .band {
+    @apply px-4 py-20 sm:px-8 lg:py-28;
+  }
+  .btn-square {
+    @apply inline-flex min-h-12 items-center justify-center rounded-none px-5 py-3 text-[13px] font-medium uppercase tracking-[0.08em] transition-colors;
+  }
+  .btn-square:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -5px;
+  }
+  .field {
+    @apply w-full rounded-none border border-[#d9d9d6] bg-white px-4 py-3.5 text-[15px] text-ink placeholder:text-ink/60;
+  }
+  .field:focus-visible {
+    outline: 2px solid #0f1011;
+    outline-offset: 0;
   }
 }
 
 .kinetic-gradient {
-  background: linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%);
+  background: #f4f4f2;
 }
 
 .brand-gradient-bg {
-  background: linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%);
+  background: #f4f4f2;
 }
 
 .brand-gradient-text {
-  background: linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #fff;
 }
 
 /* Gradient outline box for Top Achievement & Booking Card */
@@ -34,7 +74,7 @@
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%);
+  background: #f4f4f2;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -43,11 +83,11 @@
 
 .brand-avatar-ring {
   padding: 3px;
-  background: linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%);
+  background: #f4f4f2;
 }
 
 .glass-card {
-  background: rgba(21, 25, 40, 0.65);
+  background: rgba(28, 28, 30, 0.75);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -55,11 +95,11 @@
 }
 
 .neon-glow-primary {
-  box-shadow: 0 0 20px rgba(255, 122, 0, 0.15);
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.08);
 }
 
 .neon-glow-secondary {
-  box-shadow: 0 0 20px rgba(111, 0, 190, 0.2);
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.08);
 }
 
 .floating {
@@ -105,7 +145,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 122, 0, 0.1),
+    rgba(255, 255, 255, 0.08),
     transparent
   );
   animation: scanning 2s infinite linear;
@@ -123,7 +163,7 @@
 }
 
 .filter-pill button {
-  @apply hover:text-white hover:bg-primary rounded-full p-0.5 transition-colors;
+  @apply hover:text-ink hover:bg-primary rounded-full p-0.5 transition-colors;
 }
 
 /* ---- Fade-in animation for dropdowns ---- */
@@ -140,19 +180,6 @@
 
 .animate-fade-in {
   animation: fade-in 0.15s ease-out;
-}
-
-@keyframes marquee-right {
-  0% { transform: translateX(-50%); }
-  100% { transform: translateX(0%); }
-}
-
-.animate-marquee-right {
-  animation: marquee-right 25s linear infinite;
-}
-
-.animate-marquee-right-slow {
-  animation: marquee-right 30s linear infinite;
 }
 
 /* ---- Speaker-hint bobbing hand ---- */

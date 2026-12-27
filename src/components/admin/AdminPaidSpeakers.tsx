@@ -472,7 +472,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <Sparkles size={18} className="text-[#A855F7]" />
+            <Sparkles size={18} className="text-[#F4F4F2]" />
             Paid Speaker-Mentors
           </h3>
           <p className="text-xs text-[#A1A1AA] mt-0.5">
@@ -482,9 +482,9 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
 
         <button
           onClick={handleOpenAdd}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           style={{
-            background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)",
+            background: "#F4F4F2",
           }}
         >
           <Plus size={15} /> Add Paid Speaker
@@ -509,7 +509,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
       {/* Table / List View */}
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl">
-          <Loader2 className="animate-spin text-[#A855F7] mb-3" size={30} />
+          <Loader2 className="animate-spin text-[#F4F4F2] mb-3" size={30} />
           <p className="text-xs text-[#A1A1AA]">Loading paid speakers...</p>
         </div>
       ) : filteredMentors.length === 0 ? (
@@ -558,7 +558,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                               className="w-9 h-9 rounded-full object-cover border border-[rgba(255,255,255,0.12)] shrink-0"
                             />
                           ) : (
-                            <div className="w-9 h-9 rounded-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] flex items-center justify-center font-bold text-[#A855F7] shrink-0">
+                            <div className="w-9 h-9 rounded-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] flex items-center justify-center font-bold text-[#F4F4F2] shrink-0">
                               {m.full_name.charAt(0)}
                             </div>
                           )}
@@ -592,7 +592,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                                 key={dur}
                                 className="px-2 py-0.5 rounded-md bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-[11px] font-medium"
                               >
-                                {dur}: <strong className="text-[#FF9D2E]">₹{price}</strong>
+                                {dur}: <strong className="text-[#FBBF24]">₹{price}</strong>
                               </span>
                             ))
                           ) : (
@@ -602,7 +602,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       </td>
 
                       <td className="px-5 py-4">
-                        <span className="px-2 py-1 rounded-md text-xs font-bold bg-[rgba(168,85,247,0.12)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]">
+                        <span className="px-2 py-1 rounded-md text-xs font-bold bg-[rgba(255,255,255,0.12)] text-[#F4F4F2] border border-[rgba(255,255,255,0.3)]">
                           {ps?.commission_percent != null ? `${ps.commission_percent}%` : "Not set"}
                         </span>
                       </td>
@@ -648,7 +648,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
             <div className="flex items-center justify-between border-b border-[rgba(255,255,255,0.08)] pb-4">
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Sparkles size={18} className="text-[#A855F7]" />
+                  <Sparkles size={18} className="text-[#F4F4F2]" />
                   {editingMentorId ? "Edit Paid Speaker-Mentor" : "Add Paid Speaker-Mentor"}
                 </h3>
                 <p className="text-xs text-[#A1A1AA] mt-0.5">
@@ -680,7 +680,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
             <form onSubmit={handleSave} className="space-y-6">
               {/* Step 1: Account Lookup (Required for Add, read-only for Edit) */}
               <div className="bg-[#1C1C21] p-4 rounded-xl border border-[rgba(255,255,255,0.08)] space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#A855F7] flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#F4F4F2] flex items-center gap-1.5">
                   <User size={13} />
                   1. Connectors Account Link
                 </h4>
@@ -696,7 +696,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                         value={accountEmail}
                         onChange={(e) => setAccountEmail(e.target.value)}
                         placeholder="speaker@example.com"
-                        className="flex-1 bg-[#141417] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                        className="flex-1 bg-[#141417] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
                       />
                       <button
                         type="button"
@@ -732,7 +732,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
 
               {/* Step 2: Public Profile Fields */}
               <div className="space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#A855F7] flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#F4F4F2] flex items-center gap-1.5">
                   <Briefcase size={13} />
                   2. Public Profile Information
                 </h4>
@@ -748,7 +748,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="e.g. Sundar Pichai"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
                     />
                   </div>
 
@@ -759,7 +759,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       value={currentOrg}
                       onChange={(e) => setCurrentOrg(e.target.value)}
                       placeholder="e.g. Google, Microsoft, Founder"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
                     />
                   </div>
 
@@ -770,7 +770,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       value={yearsExp}
                       onChange={(e) => setYearsExp(e.target.value)}
                       placeholder="e.g. 8+ years, Tech Lead"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
                     />
                   </div>
 
@@ -781,7 +781,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       value={linkedinUrl}
                       onChange={(e) => setLinkedinUrl(e.target.value)}
                       placeholder="https://linkedin.com/in/username"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
                     />
                   </div>
 
@@ -804,7 +804,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       placeholder="Brief overview of background, leadership, and technical focus..."
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl p-3 text-xs text-white placeholder:text-[#71717A] outline-none resize-none"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl p-3 text-xs text-white placeholder:text-[#71717A] outline-none resize-none"
                     />
                   </div>
 
@@ -815,7 +815,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       value={milestones}
                       onChange={(e) => setMilestones(e.target.value)}
                       placeholder="e.g. 2021: Founded TechStartup&#10;2024: Acquired by Unicorn"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl p-3 text-xs text-white placeholder:text-[#71717A] outline-none resize-none"
+                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl p-3 text-xs text-white placeholder:text-[#71717A] outline-none resize-none"
                     />
                   </div>
                 </div>
@@ -869,7 +869,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
 
               {/* Step 3: Pricing, Commission & Payout Details */}
               <div className="space-y-4 pt-4 border-t border-[rgba(255,255,255,0.08)]">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#A855F7] flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#F4F4F2] flex items-center gap-1.5">
                   <CreditCard size={13} />
                   3. Session Pricing & Payout Configuration
                 </h4>
@@ -889,7 +889,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                         key={dur}
                         className={`p-3 rounded-xl border transition-all ${
                           selectedDurations.includes(dur)
-                            ? "bg-[#1C1C21] border-[#A855F7]/40"
+                            ? "bg-[#1C1C21] border-[#F4F4F2]/40"
                             : "bg-[#141417] border-[rgba(255,255,255,0.06)] opacity-60"
                         }`}
                       >
@@ -906,7 +906,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                         </div>
                         {selectedDurations.includes(dur) && (
                           <div className="flex items-center gap-1 bg-[#141417] rounded-lg px-2.5 py-1.5 border border-[rgba(255,255,255,0.08)]">
-                            <span className="text-xs font-bold text-[#FF9D2E]">₹</span>
+                            <span className="text-xs font-bold text-[#FBBF24]">₹</span>
                             <input
                               type="number"
                               min="1"
@@ -931,7 +931,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                     Percentage of each paid booking retained by Connectors. The remaining amount will be tracked as pending payout to the mentor.
                   </p>
                   <div className="flex items-center gap-2 max-w-xs bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] rounded-xl px-3 py-2">
-                    <DollarSign size={14} className="text-[#A855F7]" />
+                    <DollarSign size={14} className="text-[#F4F4F2]" />
                     <input
                       type="number"
                       required
@@ -951,7 +951,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                 <div className="bg-[#1C1C21] p-4 rounded-xl border border-[rgba(255,255,255,0.08)] space-y-3">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                      <CreditCard size={13} className="text-[#FF9D2E]" />
+                      <CreditCard size={13} className="text-[#FBBF24]" />
                       Mentor Payout Destination (Admin Visible Only)
                     </label>
                     <span className="text-[10px] text-amber-400 font-medium">Never public</span>
@@ -1043,9 +1043,9 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-6 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl text-xs font-bold text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 flex items-center gap-2"
                   style={{
-                    background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)",
+                    background: "#F4F4F2",
                   }}
                 >
                   {submitting && <Loader2 size={14} className="animate-spin" />}
