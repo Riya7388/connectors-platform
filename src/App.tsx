@@ -132,6 +132,12 @@ function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Visitors who choose something that needs an account come back to it after signing in.
+  const needsAccount = ["become-mentor", "dashboard", "admin"].includes(activeTab);
+  useEffect(() => {
+    if (!sessionLoading && !session && needsAccount) localStorage.setItem("auth_return_hash", `#${activeTab}`);
+  }, [activeTab, session, sessionLoading, needsAccount]);
+
   const renderActivePage = () => {
     switch (activeTab) {
       case "home":
@@ -214,7 +220,10 @@ function App() {
 
     return (
       <div className="min-h-screen bg-background text-on-surface font-sans transition-colors duration-300">
-        <Auth setActiveTab={handleSetActiveTab} />
+        <Auth
+          setActiveTab={handleSetActiveTab}
+          reason={activeTab === "become-mentor" ? "Create an account or sign in to apply as a mentor." : undefined}
+        />
       </div>
     );
   }
@@ -240,7 +249,7 @@ function App() {
       <Footer setActiveTab={handleSetActiveTab} />
 
       {/* AI Assistant Chatbot */}
-      <MentorGenieChat />
+      <MentorGenieChat setActiveTab={handleSetActiveTab} />
     </div>
   );
 }

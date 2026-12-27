@@ -24,6 +24,11 @@ import { downloadCsv } from "../lib/csv";
 import { AdminPaidSpeakers } from "../components/admin/AdminPaidSpeakers";
 import { AdminPayouts } from "../components/admin/AdminPayouts";
 import { AdminRequests } from "../components/admin/AdminRequests";
+import { AdminMentorApplications } from "../components/admin/AdminMentorApplications";
+import { AdminCleanup } from "../components/admin/AdminCleanup";
+import { AdminResources } from "../components/admin/AdminResources";
+import { safeHttpsUrl } from "../lib/links";
+import { scheduleProblem, todayIST } from "../lib/schedule";
 import { 
   Plus, 
   Edit3, 
@@ -121,7 +126,6 @@ interface SessionFormData {
   cover_image_url: string;
   status: SessionStatus;
   recording_url: string;
-  resource_summary: string;
 }
 
 const initialSessionFormData: SessionFormData = {
@@ -138,7 +142,6 @@ const initialSessionFormData: SessionFormData = {
   cover_image_url: "",
   status: "upcoming",
   recording_url: "",
-  resource_summary: "",
 };
 
 // ---------------------------------------------------------------------------
@@ -162,8 +165,37 @@ const initialPollFormData: PollFormData = {
   options: ["", ""],
 };
 
+const ADMIN_MENU: { label: string; items: { id: AdminSection; label: string; icon: typeof Video }[] }[] = [
+  { label: "Mentorship", items: [
+    { id: "applications", label: "Mentor applications", icon: Check },
+    { id: "requests", label: "Session requests", icon: Inbox },
+    { id: "recently-edited", label: "Edited profiles", icon: Edit3 },
+    { id: "cleanup", label: "Clean up", icon: Archive },
+  ] },
+  { label: "Workshops and content", items: [
+    { id: "sessions", label: "Workshops", icon: Video },
+    { id: "registrations", label: "Registrations", icon: ClipboardList },
+    { id: "speakers", label: "Speakers", icon: Users },
+    { id: "resources", label: "Resource library", icon: Layers },
+    { id: "polls", label: "Polls and ideas", icon: BarChart2 },
+  ] },
+  { label: "Payments", items: [
+    { id: "paid-speakers", label: "Paid speakers", icon: Sparkles },
+    { id: "payouts", label: "Payouts", icon: IndianRupee },
+  ] },
+];
+
+type AdminSection =
+  | "applications" | "requests" | "sessions" | "registrations" | "speakers" | "resources"
+  | "polls" | "recently-edited" | "paid-speakers" | "payouts" | "cleanup";
+
+// Everything the admin table needs. meet_link is private and is loaded separately.
+const SESSION_COLUMNS = "id, title, description, speaker_id, session_date, start_time, duration_minutes, access_type, price_amount, capacity, cover_image_url, status, recording_url, created_at, updated_at";
+
 export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
-  const [adminSection, setAdminSection] = useState<"speakers" | "sessions" | "registrations" | "polls" | "recently-edited" | "paid-speakers" | "payouts" | "requests">("sessions");
+  const [adminSection, setAdminSection] = useState<AdminSection>("applications");
+  const [toDo, setToDo] = useState({ applications: 0, reviews: 0 });
+  const [registrationSearch, setRegistrationSearch] = useState("");
   
   // Paid mentors list for linking to speaker profiles
   const [paidMentorsList, setPaidMentorsList] = useState<{ id: string; full_name: string }[]>([]);
@@ -228,8 +260,18 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
       fetchPolls();
       fetchSuggestions();
       fetchRecentlyEditedMentors();
+      fetchToDo();
     }
   }, [isAdmin]);
+
+  // What is waiting for an admin, shown in the menu.
+  const fetchToDo = async () => {
+    const [applications, reviews] = await Promise.all([
+      supabase.from("mentors").select("id", { count: "exact", head: true }).eq("application_status", "pending").eq("is_archived", false),
+      supabase.from("booking_requests").select("id", { count: "exact", head: true }).eq("needs_review", true),
+    ]);
+    setToDo({ applications: applications.count || 0, reviews: reviews.count || 0 });
+  };
 
   // ---------------------------------------------------------------------------
   // Data Fetching
@@ -315,7 +357,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
       const { data, error } = await supabase
         .from("workshop_sessions")
         .select(`
-          *,
+          ${SESSION_COLUMNS},
           speaker:speakers(
             id,
             full_name,
@@ -328,7 +370,10 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         .order("start_time", { ascending: false });
 
       if (error) throw error;
-      setSessions((data as unknown as WorkshopSession[]) || []);
+      const { data: links, error: linksError } = await supabase.rpc("admin_get_workshop_links");
+      if (linksError) throw linksError;
+      const linkOf = new Map((links || []).map((l: { id: string; meet_link: string | null }) => [l.id, l.meet_link]));
+      setSessions(((data as unknown as WorkshopSession[]) || []).map((s) => ({ ...s, meet_link: linkOf.get(s.id) as string | null })));
     } catch (err: any) {
       console.error("Error fetching sessions:", err);
       setErrorMsg("Failed to load sessions.");
@@ -808,7 +853,6 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
       cover_image_url: session.cover_image_url || "",
       status: session.status || "upcoming",
       recording_url: session.recording_url || "",
-      resource_summary: session.resource_summary || "",
     });
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -831,6 +875,22 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
     if (!sessionFormData.start_time) {
       setErrorMsg("Start time is required.");
       return;
+    }
+
+    const original = sessions.find((s) => s.id === editingSessionId);
+    const moved = original?.session_date !== sessionFormData.session_date || original?.start_time?.slice(0, 5) !== sessionFormData.start_time.slice(0, 5);
+    if (sessionFormData.status === "upcoming" && moved) {
+      const problem = scheduleProblem(sessionFormData.session_date, sessionFormData.start_time);
+      if (problem) {
+        setErrorMsg(problem);
+        return;
+      }
+    }
+    for (const [label, link] of [["meeting", sessionFormData.meet_link], ["recording", sessionFormData.recording_url]]) {
+      if (link.trim() && !safeHttpsUrl(link)) {
+        setErrorMsg(`Paste the full ${label} link, starting with https://`);
+        return;
+      }
     }
 
     // Convert price to paise (rupees * 100)
@@ -860,7 +920,6 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         cover_image_url: sessionFormData.cover_image_url || null,
         status: sessionFormData.status,
         recording_url: sessionFormData.recording_url.trim() || null,
-        resource_summary: sessionFormData.resource_summary.trim() || null,
         updated_at: new Date().toISOString(),
       };
 
@@ -914,8 +973,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
   });
 
   const filteredRegistrations = registrations.filter((r) => {
-    if (selectedSessionFilter === "all") return true;
-    return r.session_id === selectedSessionFilter;
+    if (selectedSessionFilter !== "all" && r.session_id !== selectedSessionFilter) return false;
+    const query = registrationSearch.trim().toLowerCase();
+    return !query || [r.full_name, r.email, r.phone].some((v) => (v || "").toLowerCase().includes(query));
   });
 
   const nitCount = filteredRegistrations.filter((r) => r.is_nit_verified).length;
@@ -992,98 +1052,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-white">
-              Workshop Management
+              {ADMIN_MENU.flatMap((group) => group.items).find((item) => item.id === adminSection)?.label}
             </h1>
-            <p className="text-sm text-[#A1A1AA] mt-1">
-              Manage workshop sessions, schedules, speaker profiles, and live links.
-            </p>
           </div>
 
-          {/* Section Switcher & Action Button */}
+          {/* Action for the open section */}
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex bg-[#141417] p-1 rounded-xl border border-[rgba(255,255,255,0.08)]">
-              <button
-                onClick={() => setAdminSection("sessions")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "sessions"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <Video size={14} /> Sessions ({sessions.length})
-              </button>
-              <button
-                onClick={() => setAdminSection("speakers")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "speakers"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <Users size={14} /> Speakers ({speakers.length})
-              </button>
-              <button
-                onClick={() => setAdminSection("registrations")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "registrations"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <ClipboardList size={14} /> Registrations ({registrations.length})
-              </button>
-              <button
-                onClick={() => setAdminSection("polls")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "polls"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <BarChart2 size={14} /> Polls & Ideas ({polls.length})
-              </button>
-              <button
-                onClick={() => setAdminSection("recently-edited")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "recently-edited"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <Edit3 size={14} /> Recently Edited Profiles ({recentlyEditedMentors.length})
-              </button>
-              <button
-                onClick={() => setAdminSection("paid-speakers")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "paid-speakers"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <Sparkles size={14} className="text-[#FF9D2E]" /> Paid Speakers
-              </button>
-              <button
-                onClick={() => setAdminSection("payouts")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "payouts"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <IndianRupee size={14} className="text-emerald-400" /> Payouts
-              </button>
-              <button
-                onClick={() => setAdminSection("requests")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "requests"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <Inbox size={14} className="text-[#FF2D8F]" /> Requests
-              </button>
-            </div>
-
             {adminSection === "sessions" ? (
               <button
                 onClick={handleOpenCreateSession}
@@ -1154,6 +1128,34 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
             ) : null}
           </div>
         </div>
+
+        <nav aria-label="Admin sections" className="grid gap-3 md:grid-cols-3">
+          {ADMIN_MENU.map((group) => (
+            <div key={group.label} className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-3">
+              <p className="px-2 pb-2 text-xs font-semibold text-[#A1A1AA]">{group.label}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {group.items.map(({ id, label, icon: Icon }) => {
+                  const waiting = id === "applications" ? toDo.applications : id === "requests" ? toDo.reviews : 0;
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => { setErrorMsg(null); setAdminSection(id); }}
+                      aria-current={adminSection === id ? "page" : undefined}
+                      className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                        adminSection === id ? "bg-white text-black" : "text-white hover:bg-[#1C1C21]"
+                      }`}
+                    >
+                      <Icon size={14} /> {label}
+                      {waiting > 0 && (
+                        <span aria-label={`${waiting} waiting`} className="min-w-5 px-1.5 py-0.5 rounded-full bg-amber-400 text-black text-[11px] leading-none text-center">{waiting}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
 
         {/* Global Feedback Messages */}
         {errorMsg && (
@@ -1521,6 +1523,14 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   ))}
                 </select>
               </div>
+              <input
+                type="search"
+                aria-label="Search registrations"
+                placeholder="Name, email or phone"
+                value={registrationSearch}
+                onChange={(e) => setRegistrationSearch(e.target.value)}
+                className="px-3.5 py-2 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-xs outline-none focus:border-[#A855F7]"
+              />
 
               <div className="flex items-center gap-3">
                 <button
@@ -2277,7 +2287,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       <p className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider mb-1">{label}</p>
                       {label === "LinkedIn URL" ? (
                         <a
-                          href={value}
+                          href={safeHttpsUrl(value)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-sm text-[#A855F7] hover:underline break-all flex items-center gap-1.5"
@@ -2314,7 +2324,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                             </div>
                             {signedUrl ? (
                               <a
-                                href={signedUrl}
+                                href={safeHttpsUrl(signedUrl)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[rgba(168,85,247,0.15)] text-[#A855F7] hover:bg-[rgba(168,85,247,0.25)] border border-[rgba(168,85,247,0.3)] transition-colors flex items-center gap-1.5 shrink-0"
@@ -2354,8 +2364,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         {/* REQUESTS SECTION */}
         {/* ========================================================================= */}
         {adminSection === "requests" && (
-          <AdminRequests />
+          <AdminRequests onChanged={fetchToDo} />
         )}
+
+        {adminSection === "applications" && <AdminMentorApplications onChanged={fetchToDo} />}
+        {adminSection === "cleanup" && <AdminCleanup />}
+        {adminSection === "resources" && <AdminResources />}
 
         {/* ========================================================================= */}
         {/* CREATE / EDIT SESSION MODAL */}
@@ -2451,6 +2465,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     <input
                       type="date"
                       required
+                      min={editingSessionId ? undefined : todayIST()}
                       value={sessionFormData.session_date}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, session_date: e.target.value })}
                       className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors"
@@ -2668,10 +2683,10 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                 {/* ── Post-Session Resources ────────────────────────────── */}
                 <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 space-y-4 bg-[#0F0F12]">
-                  <p className="text-xs font-bold uppercase tracking-widest text-[#71717A]">Post-Session Resources (Optional)</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-[#71717A]">After the session (optional)</p>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">Recording URL</label>
+                    <label className="text-xs font-semibold text-[#A1A1AA]">Recording link</label>
                     <input
                       type="url"
                       value={sessionFormData.recording_url}
@@ -2679,20 +2694,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       placeholder="https://youtube.com/watch?v=... or Google Drive link"
                       className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
                     />
-                    <p className="text-[11px] text-[#71717A]">YouTube, Google Drive, Loom, etc. Shown publicly on the Resource Library page.</p>
+                    <p className="text-[11px] text-[#71717A]">Shown publicly in the Resource Library. YouTube videos play on the page; other links open in a new tab.</p>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">Key Takeaways / Summary</label>
-                    <textarea
-                      rows={4}
-                      value={sessionFormData.resource_summary}
-                      onChange={(e) => setSessionFormData({ ...sessionFormData, resource_summary: e.target.value })}
-                      placeholder="• Tip 1&#10;• Tip 2&#10;• Tip 3"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors resize-none"
-                    />
-                    <p className="text-[11px] text-[#71717A]">Plain text bullet points or a short summary. Shown under the session card on the Resource Library page.</p>
-                  </div>
                 </div>
 
                 {/* Form Buttons */}

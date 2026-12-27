@@ -51,7 +51,7 @@ export const AdminFollowUps: React.FC = () => {
   const fetchFollowUps = async () => {
     setErrorMsg(null);
     try {
-      const { data, error } = await supabase.rpc("get_admin_followups");
+      const { data, error } = await supabase.rpc("admin_list_followups");
       if (error) throw error;
       setFollowUps((data as FollowUp[]) || []);
     } catch (err: any) {
@@ -76,7 +76,7 @@ export const AdminFollowUps: React.FC = () => {
   const handleMarkReminded = async (requestId: string) => {
     setMarkingId(requestId);
     try {
-      const { error } = await supabase.rpc("mark_request_reminded", { p_request_id: requestId });
+      const { error } = await supabase.rpc("admin_mark_reminded", { p_id: requestId });
       if (error) throw error;
       await fetchFollowUps();
     } catch (err: any) {

@@ -1000,7 +1000,9 @@ export const BecomeMentor: React.FC = () => {
         achievement_proof_urls: achievementProofUrls.filter(u => u && u.trim() !== ""),
         profile_updated_at: new Date().toISOString(),
         last_edited_fields: changedFields,
-        application_status: existingMentor?.application_status || 'pending'
+        // A rejected applicant who fixes the problem goes back into the review queue.
+        application_status: existingMentor && existingMentor.application_status !== 'rejected'
+          ? existingMentor.application_status : 'pending'
       };
 
       // Locked identity fields: do not send them in update payload if approved
@@ -1163,6 +1165,19 @@ export const BecomeMentor: React.FC = () => {
                       <X size={16} />
                     </button>
                   </div>
+                )}
+
+                {initialMentorData?.application_status === 'rejected' && (
+                  <div className="bg-amber-500/10 border border-amber-500/30 p-4 rounded-xl text-sm space-y-1">
+                    <p className="font-bold text-on-surface">Your application needs changes</p>
+                    {initialMentorData.review_note && <p className="text-on-surface">{initialMentorData.review_note}</p>}
+                    <p className="text-on-surface-variant">Update your details below and save to send it for review again.</p>
+                  </div>
+                )}
+                {initialMentorData?.application_status === 'pending' && (
+                  <p className="bg-primary/10 border border-primary/30 p-4 rounded-xl text-sm text-on-surface">
+                    Your application is being reviewed. We'll email you when there's a decision. You can still edit it.
+                  </p>
                 )}
 
                 {/* Draft Restored Banner (Only for new applicants) */}

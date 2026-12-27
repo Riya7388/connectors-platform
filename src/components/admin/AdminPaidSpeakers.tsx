@@ -236,7 +236,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
     setVerifiedUserId(null);
 
     try {
-      const { data: userId, error } = await supabase.rpc("admin_find_user_by_email", {
+      const { data: userId, error } = await supabase.rpc("admin_lookup_user_id", {
         p_email: accountEmail.trim(),
       });
 

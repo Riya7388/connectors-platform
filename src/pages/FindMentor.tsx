@@ -470,6 +470,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
             top_achievement,
             journey_tags
           `)
+          .eq("is_archived", false)
           .order("id", { ascending: true }),
         supabase.from("branches").select("name").order("name", { ascending: true }),
         supabase.from("colleges").select("name").order("name", { ascending: true }),

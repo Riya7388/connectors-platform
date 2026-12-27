@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import type { WorkshopSession, SessionRegistration } from "../types/workshop";
 import { isNitEmail } from "../lib/nitEmail";
+import { safeHttpsUrl } from "../lib/links";
+import { sessionEnd } from "../lib/schedule";
 
 // ---------------------------------------------------------------------------
 // Razorpay global type (loaded via <script> in index.html)
@@ -15,7 +17,6 @@ declare global {
   }
 }
 
-const FREE_MODE = import.meta.env.VITE_FREE_MODE === "true";
 const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID as string;
 import { 
   Calendar, 
@@ -31,13 +32,11 @@ import {
   Phone,
   User,
   HelpCircle,
-  GraduationCap,
-  Share2,
-  Check
+  Share2
 } from "lucide-react";
 
-// Admin: replace with the live Google Form URL
-export const BECOME_A_SPEAKER_FORM_URL = "https://forms.gle/REPLACE_ME";
+// The section is hidden until VITE_SPEAKER_FORM_URL is set.
+const SPEAKER_FORM_URL = safeHttpsUrl(import.meta.env.VITE_SPEAKER_FORM_URL);
 
 interface SessionsProps {
   setActiveTab: (tab: string) => void;
@@ -209,16 +208,11 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
       }
 
       // 4. Fetch total registration counts per session (for capacity checking)
-      const { data: countData } = await supabase
-        .from("session_registrations")
-        .select("session_id");
-
+      const { data: countData } = await supabase.rpc("workshop_registration_counts");
       if (countData) {
-        const counts: Record<string, number> = {};
-        countData.forEach((r: { session_id: string }) => {
-          counts[r.session_id] = (counts[r.session_id] || 0) + 1;
-        });
-        setRegistrationCounts(counts);
+        setRegistrationCounts(Object.fromEntries(
+          countData.map((r: { session_id: string; registered: number }) => [r.session_id, Number(r.registered)])
+        ));
       }
     } catch (err: any) {
       console.error("Error fetching workshop sessions:", err);
@@ -273,60 +267,39 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
     setSubmitting(true);
     setFormError(null);
 
-    const isNit = isNitEmail(currentUser.email);
-    // FREE_MODE makes everyone free regardless of email (useful for testing)
-    const isFree = FREE_MODE || selectedSession.access_type === "free_for_all" || isNit;
-
-    if (!isFree) {
-      // Non-NIT user on a paid session — hand off to paid flow
-      setSubmitting(false);
-      await handlePaidRegister();
-      return;
-    }
-
     try {
-      const { data, error: insertError } = await supabase
-        .from("session_registrations")
-        .insert({
-          session_id: selectedSession.id,
-          user_id: currentUser.id,
-          full_name: regName.trim(),
-          email: currentUser.email,
-          phone: regPhone.trim(),
-          year_or_class: null,
-          question_for_speaker: regQuestion.trim() || null,
-          is_nit_verified: isNit,
-          payment_status: "not_required",
-          amount_paid: 0,
-        })
-        .select()
-        .single();
+      // An unpaid registration from an earlier attempt can still be paid for.
+      let registration: SessionRegistration | undefined = userRegistrations[selectedSession.id];
+      if (!registration) {
+        const { data, error: insertError } = await supabase
+          .from("session_registrations")
+          .insert({
+            session_id: selectedSession.id,
+            user_id: currentUser.id,
+            full_name: regName.trim(),
+            email: currentUser.email,
+            phone: regPhone.trim(),
+            question_for_speaker: regQuestion.trim() || null,
+          })
+          .select()
+          .single();
 
-      if (insertError) {
-        // Handle duplicate key error gracefully
-        if (
-          insertError.code === "23505" ||
-          insertError.message?.toLowerCase().includes("unique") ||
-          insertError.message?.toLowerCase().includes("duplicate")
-        ) {
-          setFormError("You're already registered for this session.");
-        } else {
-          setFormError(insertError.message || "Failed to complete registration.");
+        if (insertError) {
+          setFormError(insertError.code === "23505"
+            ? "You're already registered for this session. Please refresh the page."
+            : insertError.message || "Failed to complete registration.");
+          return;
         }
-        setSubmitting(false);
-        return;
+        registration = data as SessionRegistration;
+        setUserRegistrations((prev) => ({ ...prev, [selectedSession.id]: data as SessionRegistration }));
+        setRegistrationCounts((prev) => ({ ...prev, [selectedSession.id]: (prev[selectedSession.id] || 0) + 1 }));
       }
 
-      // Successful registration
-      const newReg = data as SessionRegistration;
-      setUserRegistrations((prev) => ({
-        ...prev,
-        [selectedSession.id]: newReg,
-      }));
-      setRegistrationCounts((prev) => ({
-        ...prev,
-        [selectedSession.id]: (prev[selectedSession.id] || 0) + 1,
-      }));
+      // The database decides who has to pay.
+      if (registration.payment_status === "pending") {
+        await payForRegistration(registration);
+        return;
+      }
 
       setToastMessage(`Registered successfully for "${selectedSession.title}"!`);
       setTimeout(() => setToastMessage(null), 5000);
@@ -339,65 +312,31 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
     }
   };
 
+  /** Frees the seat held by an unpaid registration. */
+  const releaseSeat = async (registration: SessionRegistration) => {
+    const { data } = await supabase
+      .from("session_registrations")
+      .delete()
+      .eq("id", registration.id)
+      .eq("payment_status", "pending")
+      .select("id");
+    if (!data?.length) return;
+    setUserRegistrations(({ [registration.session_id]: _, ...rest }) => rest);
+    setRegistrationCounts((prev) => ({ ...prev, [registration.session_id]: Math.max(0, (prev[registration.session_id] || 1) - 1) }));
+  };
+
   // ---------------------------------------------------------------------------
-  // Paid Registration (Razorpay) — non-NIT users on nit_free_others_paid sessions
+  // Payment (Razorpay) for a registration that is waiting for it
   // ---------------------------------------------------------------------------
-  const handlePaidRegister = async () => {
+  const payForRegistration = async (registration: SessionRegistration) => {
     if (!selectedSession || !currentUser) return;
 
     setPaymentProcessing(true);
     setFormError(null);
-
-    let pendingRegId: string | null = null;
+    // Once Razorpay reports success the seat must be kept, whatever happens next.
+    let charged = false;
 
     try {
-      // Step 1: Validate form fields before inserting
-      const cleanedPhone = regPhone.replace(/\D/g, "");
-      if (!regName.trim()) {
-        setFormError("Please enter your full name.");
-        setPaymentProcessing(false);
-        return;
-      }
-      if (cleanedPhone.length < 10) {
-        setFormError("Please enter a valid 10-digit phone number.");
-        setPaymentProcessing(false);
-        return;
-      }
-
-      // Step 2: Insert a 'pending' registration row to hold the seat
-      const { data: pendingReg, error: insertError } = await supabase
-        .from("session_registrations")
-        .insert({
-          session_id: selectedSession.id,
-          user_id: currentUser.id,
-          full_name: regName.trim(),
-          email: currentUser.email,
-          phone: regPhone.trim(),
-          year_or_class: null,
-          question_for_speaker: regQuestion.trim() || null,
-          is_nit_verified: isNitUser,
-          payment_status: "pending",
-          amount_paid: 0,
-        })
-        .select()
-        .single();
-
-      if (insertError) {
-        if (
-          insertError.code === "23505" ||
-          insertError.message?.toLowerCase().includes("unique") ||
-          insertError.message?.toLowerCase().includes("duplicate")
-        ) {
-          setFormError("You already have a registration (pending or active) for this session.");
-        } else {
-          setFormError(insertError.message || "Failed to start registration.");
-        }
-        setPaymentProcessing(false);
-        return;
-      }
-
-      pendingRegId = (pendingReg as SessionRegistration).id;
-
       // Step 3: Call create-razorpay-order edge function
       const { data: { session: authSession } } = await supabase.auth.getSession();
       const accessToken = authSession?.access_token;
@@ -414,7 +353,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
           body: JSON.stringify({
             kind: "workshop_session",
             session_id: selectedSession.id,
-            registration_id: pendingRegId,
+            registration_id: registration.id,
           }),
         }
       );
@@ -443,17 +382,12 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
           modal: {
             ondismiss: async () => {
               // User closed modal without paying — delete the pending row to free the seat
-              if (pendingRegId) {
-                await supabase
-                  .from("session_registrations")
-                  .delete()
-                  .eq("id", pendingRegId)
-                  .eq("payment_status", "pending");
-              }
+              if (!charged) await releaseSeat(registration);
               resolve(); // stop spinner without showing an error
             },
           },
           handler: async (response: Record<string, string>) => {
+            charged = true;
             try {
               // Step 5: Verify payment server-side via edge function
               const verifyRes = await fetch(
@@ -467,7 +401,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                   },
                   body: JSON.stringify({
                     kind: "workshop_session",
-                    registration_id: pendingRegId,
+                    registration_id: registration.id,
                     razorpay_order_id: response.razorpay_order_id,
                     razorpay_payment_id: response.razorpay_payment_id,
                     razorpay_signature: response.razorpay_signature,
@@ -478,13 +412,13 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
               const verifyData = await verifyRes.json();
 
               if (!verifyRes.ok || !verifyData.success) {
-                reject(new Error(verifyData.error || "Payment verification failed."));
+                reject(new Error(verifyData.error || "We could not confirm your payment. Your seat is kept: please contact support."));
                 return;
               }
 
               // Step 6: Update local state — mark registration as paid
               const paidReg: SessionRegistration = {
-                ...(pendingReg as SessionRegistration),
+                ...registration,
                 payment_status: "paid",
                 razorpay_payment_id: response.razorpay_payment_id,
                 amount_paid: selectedSession.price_amount || 0,
@@ -494,11 +428,6 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                 ...prev,
                 [selectedSession.id]: paidReg,
               }));
-              setRegistrationCounts((prev) => ({
-                ...prev,
-                [selectedSession.id]: (prev[selectedSession.id] || 0) + 1,
-              }));
-
               setToastMessage(`Payment successful! You're registered for "${selectedSession.title}".`);
               setTimeout(() => setToastMessage(null), 6000);
               handleCloseRegisterModal();
@@ -509,22 +438,17 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
           },
         });
 
+        // Razorpay lets people try another method in the same window, so a failed
+        // attempt must not give the seat away. Closing the window does that.
         rzp.on("payment.failed", (resp: any) => {
-          reject(new Error((resp as any)?.error?.description || "Payment failed. Please try again."));
+          setFormError(resp?.error?.description || "Payment failed. Please try again.");
         });
 
         rzp.open();
       });
     } catch (err: any) {
       console.error("Paid registration error:", err);
-      // Try to delete the pending row if something went wrong
-      if (pendingRegId) {
-        await supabase
-          .from("session_registrations")
-          .delete()
-          .eq("id", pendingRegId)
-          .eq("payment_status", "pending");
-      }
+      if (!charged) await releaseSeat(registration);
       setFormError(err.message || "Payment could not be completed. Please try again.");
     } finally {
       setPaymentProcessing(false);
@@ -537,13 +461,15 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
     setCancelError(null);
 
     try {
-      const { error: delError } = await supabase
+      const { data: removed, error: delError } = await supabase
         .from("session_registrations")
         .delete()
         .eq("session_id", cancellingSession.id)
-        .eq("user_id", currentUser.id);
+        .eq("user_id", currentUser.id)
+        .select("id");
 
       if (delError) throw delError;
+      if (!removed?.length) throw new Error("This registration can't be cancelled here. Please contact support.");
 
       // Update local state without full reload
       setUserRegistrations((prev) => {
@@ -596,9 +522,8 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
 
   const isPast = (session: WorkshopSession) => {
     if (session.status === "completed" || session.status === "cancelled") return true;
-    const now = new Date();
-    const sessionDateTime = new Date(`${session.session_date}T${session.start_time}`);
-    return sessionDateTime < now;
+    const end = sessionEnd(session.session_date, session.start_time, session.duration_minutes);
+    return end !== null && end.getTime() < Date.now();
   };
 
   const upcomingSessions = sessions.filter((s) => !isPast(s));
@@ -787,19 +712,38 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
             >
               <span>Closed</span>
             </button>
+          ) : userRegistrations[session.id]?.payment_status === "pending" ? (
+            <div className="space-y-2 w-full">
+              <button
+                type="button"
+                onClick={() => handleOpenRegisterModal(session)}
+                className="w-full py-3 px-4 rounded-xl text-sm font-bold text-black bg-amber-400 hover:bg-amber-300 transition-colors"
+              >
+                Complete payment
+              </button>
+              <button
+                type="button"
+                onClick={() => setCancellingSession(session)}
+                className="w-full text-center text-xs text-[#A1A1AA] hover:text-red-400 underline underline-offset-2"
+              >
+                Cancel registration
+              </button>
+            </div>
           ) : isRegistered ? (
             <div className="space-y-2 w-full">
               <div className="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center gap-2">
                 <CheckCircle2 size={16} />
                 <span>✓ Registered</span>
               </div>
-              <button
+              {userRegistrations[session.id].payment_status === "paid" ? (
+                <p className="text-center text-xs text-[#A1A1AA]">Paid. Contact support to cancel.</p>
+              ) : <button
                 type="button"
                 onClick={() => setCancellingSession(session)}
                 className="w-full text-center text-xs text-[#71717A] hover:text-red-400 transition-colors py-0.5 cursor-pointer underline underline-offset-2"
               >
                 Cancel registration
-              </button>
+              </button>}
             </div>
           ) : isFull ? (
             <button
@@ -923,6 +867,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
             )}
 
             {/* 4. "Become a Speaker" CTA Card */}
+            {SPEAKER_FORM_URL && (
             <div className="relative rounded-2xl p-6 sm:p-10 overflow-hidden bg-[#141417] border border-[rgba(255,255,255,0.08)]">
               {/* Brand gradient subtle backdrop */}
               <div className="absolute top-0 right-0 w-96 h-96 bg-[linear-gradient(135deg,#FF9D2E_0%,#FF2D8F_38%,#A855F7_70%,#4F46E5_100%)] opacity-10 blur-3xl pointer-events-none rounded-full" />
@@ -951,7 +896,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                 </div>
 
                 <a
-                  href={BECOME_A_SPEAKER_FORM_URL}
+                  href={SPEAKER_FORM_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] shrink-0"
@@ -964,6 +909,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                 </a>
               </div>
             </div>
+            )}
           </>
         )}
       </div>
@@ -1123,9 +1069,8 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                 ) : (
                   <div className="space-y-3">
                     <button
-                      type="button"
+                      type="submit"
                       disabled={paymentProcessing || submitting}
-                      onClick={handlePaidRegister}
                       className="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
                       style={{
                         background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
