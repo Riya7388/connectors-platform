@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Sun, Moon, Menu, X, LogOut, User, ChevronDown, LayoutDashboard, ShieldAlert } from "lucide-react";
 import { supabase } from "../supabase";
-import logoImg from "../assets/logo.png";
 
 interface NavbarProps {
   activeTab: string;
@@ -29,6 +28,22 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [mentorApplicationStatus, setMentorApplicationStatus] = useState<string | null>(null);
   const [noticePopupOpen, setNoticePopupOpen] = useState(false);
   const [pendingRequestsCount, setPendingRequestsCount] = useState<number>(0);
+  const [hidden, setHidden] = useState(false);
+
+  // The header slides away while reading down and returns on the way up
+  useEffect(() => {
+    let last = window.scrollY;
+    let moved = 0;
+    const onScroll = () => {
+      const y = window.scrollY;
+      moved = Math.sign(y - last) === Math.sign(moved) ? moved + y - last : y - last;
+      last = y;
+      if (y < 100 || moved < -40) setHidden(false);
+      else if (moved > 40) setHidden(true);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     // Get initial session
@@ -227,46 +242,30 @@ export const Navbar: React.FC<NavbarProps> = ({
   const avatarLetter = displayName.charAt(0).toUpperCase();
 
   return (
-    <nav className="bg-surface/95 backdrop-blur-md dark:bg-surface-dim/95 w-full sticky top-0 z-50 border-b border-outline-variant/20 dark:border-outline/10 transition-all duration-300">
-      <div className="flex justify-between items-center w-full px-6 max-w-7xl mx-auto h-20">
+    <>
+    <nav className={`sticky top-0 z-50 w-full border-b border-[#e8e8e8] bg-white text-ink transition-transform duration-300 ease-out focus-within:translate-y-0 motion-reduce:transition-none ${hidden && !mobileMenuOpen && !profileOpen ? "-translate-y-full" : ""}`}>
+      <div className="flex h-[68px] w-full items-center justify-between px-4 sm:px-6">
         {/* Logo */}
-        <div
-          className="flex items-center gap-2 cursor-pointer group"
-          onClick={() => setActiveTab("home")}
-        >
-          <img
-            alt="Connectors Logo"
-            className="h-10 w-10 object-contain group-hover:scale-105 transition-transform duration-300"
-            src={logoImg}
-          />
-          <span className="font-extrabold text-2xl text-primary dark:text-primary-fixed-dim tracking-tight">
-            Connectors
-          </span>
-        </div>
+        <button onClick={() => setActiveTab("home")} aria-label="Connectors home" className="text-xl font-black tracking-[-0.05em]">
+          connectors
+        </button>
 
         {/* Desktop Navigation Links */}
-        <div className="hidden lg:flex gap-8 items-center">
+        <div className="ml-auto mr-5 hidden items-center gap-5 lg:flex xl:mr-7 xl:gap-7">
           {navLinks.map((link) => {
             const isActive = activeTab === link.id;
             return (
               <button
                 key={link.id}
                 onClick={() => handleNavClick(link.id)}
-                className={`font-semibold text-sm transition-all duration-200 pb-1 border-b-2 relative group flex items-center gap-1.5 ${
-                  isActive
-                    ? "text-primary border-primary"
-                    : "text-on-surface-variant dark:text-on-surface-variant/80 border-transparent hover:text-primary hover:border-primary/40"
-                }`}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex items-center gap-1.5 whitespace-nowrap py-2 text-xs font-medium uppercase tracking-[0.08em] underline-offset-8 decoration-2 hover:underline ${isActive ? "underline" : ""}`}
               >
                 <span>{link.label}</span>
                 {link.id === "dashboard" && isMentor && pendingRequestsCount > 0 && (
                   <span className="bg-amber-500 text-black text-[10px] font-extrabold px-1.5 py-0.2 rounded-full leading-tight">
                     {pendingRequestsCount}
                   </span>
-                )}
-                {/* Subtle glow underline on hover */}
-                {!isActive && (
-                  <span className="absolute inset-x-0 -bottom-px h-px bg-primary/0 group-hover:bg-primary/40 transition-all duration-200" />
                 )}
               </button>
             );
@@ -278,7 +277,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Dark mode toggle */}
           <button
             onClick={() => setDarkMode(!darkMode)}
-            className="p-2 rounded-full hover:bg-surface-container-high dark:hover:bg-surface-container text-on-surface-variant hover:text-primary transition-all duration-200 hover:shadow-[0_0_10px_rgba(249,115,22,0.2)]"
+            className="p-2 text-ink hover:bg-paper"
             aria-label="Toggle dark mode"
           >
             {darkMode ? <Sun size={20} /> : <Moon size={20} />}
@@ -286,9 +285,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Mentor Availability Toggle (Desktop/Tablet) */}
           {user && isMentor && mentorProfile && (
-            <div className="hidden lg:flex items-center gap-2 bg-surface-container-low dark:bg-surface-container/50 px-3 py-1.5 rounded-full border border-outline-variant/20 dark:border-outline/10 text-xs font-semibold shadow-sm transition-all duration-200">
-              <span className={`w-2 h-2 rounded-full ${mentorProfile.is_online ? 'bg-green-500 animate-pulse' : 'bg-on-surface-variant/40'}`}></span>
-              <span className="text-on-surface select-none hidden lg:inline-block">
+            <div className="hidden items-center gap-2 border border-[#e8e8e8] px-3 py-1.5 text-xs font-medium lg:flex">
+              <span className={`w-2 h-2 rounded-full ${mentorProfile.is_online ? 'bg-green-500 animate-pulse' : 'bg-ink/40'}`}></span>
+              <span className="hidden select-none xl:inline-block">
                 {mentorProfile.is_online ? "Available" : "Offline"}
               </span>
               <label className="relative inline-flex items-center cursor-pointer ml-1">
@@ -298,7 +297,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onChange={(e) => handleToggleOnline(e.target.checked)}
                   className="sr-only peer" 
                 />
-                <div className="w-9 h-5 bg-surface-container-high rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-green-500"></div>
+                <div className="w-9 h-5 bg-ink/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-green-500"></div>
               </label>
             </div>
           )}
@@ -309,23 +308,23 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setProfileOpen((v) => !v)}
-                className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full border border-outline-variant/30 bg-surface-container-low hover:border-primary/40 hover:shadow-[0_0_14px_rgba(249,115,22,0.15)] transition-all duration-200 group"
+                className="group flex items-center gap-2 border border-[#e8e8e8] py-1 pl-1 pr-3 hover:border-ink"
               >
                 {/* Avatar circle */}
-                <div className="w-8 h-8 rounded-full kinetic-gradient flex items-center justify-center text-white font-bold text-sm shadow-sm relative">
+                <div className="relative flex h-8 w-8 items-center justify-center bg-ink text-sm font-semibold text-white">
                   {avatarLetter}
                   {unreadCount > 0 && (
-                    <div className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-surface flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
+                    <div className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-white flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </div>
                   )}
                 </div>
-                <span className="text-sm font-semibold text-on-surface truncate max-w-[100px]">
+                <span className="text-sm font-semibold text-ink truncate max-w-[100px]">
                   {displayName}
                 </span>
                 <ChevronDown
                   size={14}
-                  className={`text-on-surface-variant transition-transform duration-200 ${
+                  className={`text-ink/70 transition-transform duration-200 ${
                     profileOpen ? "rotate-180" : ""
                   }`}
                 />
@@ -333,13 +332,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               {/* Dropdown */}
               {profileOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-surface-container-low border border-outline-variant/20 rounded-2xl shadow-2xl overflow-hidden z-50 animate-fade-in">
+                <div className="absolute right-0 mt-2 w-60 border border-ink bg-white overflow-hidden z-50 animate-fade-in">
                   {/* User info header */}
-                  <div className="px-4 py-3 border-b border-outline-variant/15">
-                    <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant/60">
+                  <div className="px-4 py-3 border-b border-[#e8e8e8]">
+                    <p className="label text-ink/70">
                       Signed in as
                     </p>
-                    <p className="text-sm font-semibold text-on-surface truncate mt-0.5">
+                    <p className="text-sm font-semibold text-ink truncate mt-0.5">
                       {user.email}
                     </p>
                   </div>
@@ -352,9 +351,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                           setProfileOpen(false);
                           setNoticePopupOpen(true);
                         }}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-primary/10 hover:text-primary transition-colors duration-150 text-left group font-semibold"
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink hover:bg-paper transition-colors duration-150 text-left group font-semibold"
                       >
-                        <User size={15} className="text-on-surface-variant group-hover:text-primary transition-colors" />
+                        <User size={15} className="text-ink/70 transition-colors" />
                         Edit Profile
                       </button>
                     ) : (
@@ -363,9 +362,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                           setActiveTab("home");
                           setProfileOpen(false);
                         }}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-primary/10 hover:text-primary transition-colors duration-150 text-left group"
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink hover:bg-paper transition-colors duration-150 text-left group"
                       >
-                        <User size={15} className="text-on-surface-variant group-hover:text-primary transition-colors" />
+                        <User size={15} className="text-ink/70 transition-colors" />
                         My Profile
                       </button>
                     )}
@@ -375,10 +374,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setActiveTab("dashboard");
                         setProfileOpen(false);
                       }}
-                      className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-on-surface hover:bg-primary/10 hover:text-primary transition-colors duration-150 text-left group"
+                      className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-ink hover:bg-paper transition-colors duration-150 text-left group"
                     >
                       <div className="flex items-center gap-3">
-                        <LayoutDashboard size={15} className="text-on-surface-variant group-hover:text-primary transition-colors" />
+                        <LayoutDashboard size={15} className="text-ink/70 transition-colors" />
                         Dashboard
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -401,9 +400,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                           setActiveTab("become-mentor");
                           setProfileOpen(false);
                         }}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-primary/10 hover:text-primary transition-colors duration-150 text-left group"
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink hover:bg-paper transition-colors duration-150 text-left group"
                       >
-                        <LayoutDashboard size={15} className="text-on-surface-variant group-hover:text-primary transition-colors" />
+                        <LayoutDashboard size={15} className="text-ink/70 transition-colors" />
                         Become Mentor
                       </button>
                     )}
@@ -414,18 +413,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                           setActiveTab("admin");
                           setProfileOpen(false);
                         }}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-[#A855F7] hover:bg-[#A855F7]/10 transition-colors duration-150 text-left group font-semibold"
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink hover:bg-paper transition-colors duration-150 text-left group font-semibold"
                       >
-                        <ShieldAlert size={15} className="text-[#A855F7] group-hover:scale-110 transition-transform" />
+                        <ShieldAlert size={15} className="text-ink" />
                         Admin Console
                       </button>
                     )}
                   </div>
 
-                  <div className="border-t border-outline-variant/15 py-1.5">
+                  <div className="border-t border-[#e8e8e8] py-1.5">
                     <button
                       onClick={handleSignOut}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 transition-colors duration-150 text-left"
+                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-700 hover:bg-red-50 transition-colors duration-150 text-left"
                     >
                       <LogOut size={15} />
                       Sign Out
@@ -437,17 +436,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           ) : (
             /* ---- Unauthenticated: Login / Sign-up ---- */
             <>
-              <button
-                onClick={() => setActiveTab("auth")}
-                className="hidden lg:block text-sm font-semibold text-on-surface hover:text-primary transition-colors duration-200"
-              >
+              <button onClick={() => setActiveTab("auth")} className="hidden px-2 py-2 text-xs font-medium uppercase tracking-[0.08em] underline-offset-8 decoration-2 hover:underline lg:block">
                 Login
               </button>
-
-              <button
-                onClick={() => setActiveTab("auth")}
-                className="bg-primary text-on-primary-fixed hover:scale-105 active:scale-95 px-5 py-2 rounded-full font-semibold text-sm transition-all duration-200 hidden lg:block hover:shadow-[0_0_18px_rgba(249,115,22,0.45)] shadow-md shadow-primary/20"
-              >
+              <button onClick={() => setActiveTab("auth")} className="btn-square hidden min-h-11 bg-ink py-2 text-white hover:bg-ink/80 lg:inline-flex">
                 Sign up
               </button>
             </>
@@ -456,17 +448,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 rounded-full text-on-surface hover:text-primary transition-colors duration-200"
+            className="flex h-10 w-10 items-center justify-center bg-ink text-white lg:hidden"
             aria-label="Toggle menu"
+            aria-expanded={mobileMenuOpen}
           >
-            {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </div>
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden absolute top-20 left-0 w-full bg-surface dark:bg-surface-dim border-b border-outline-variant/20 dark:border-outline/10 flex flex-col p-6 space-y-4 animate-fade-in-down z-40">
+        <div className="absolute left-0 top-[68px] z-40 flex max-h-[calc(100dvh-68px)] w-full flex-col gap-1 overflow-y-auto border-b border-[#e8e8e8] bg-white p-4 lg:hidden">
           {navLinks.map((link) => {
             const isActive = activeTab === link.id;
             return (
@@ -476,11 +469,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setMobileMenuOpen(false);
                   handleNavClick(link.id);
                 }}
-                className={`text-left font-semibold text-base py-2 transition-all duration-200 flex items-center justify-between ${
-                  isActive
-                    ? "text-primary pl-2 border-l-4 border-primary"
-                    : "text-on-surface-variant dark:text-on-surface-variant/80 pl-0 hover:text-primary hover:pl-1"
-                }`}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex items-center justify-between py-2 text-left text-3xl font-medium tracking-[-0.04em] ${isActive ? "underline decoration-2 underline-offset-4" : ""}`}
               >
                 <span>{link.label}</span>
                 {link.id === "dashboard" && isMentor && pendingRequestsCount > 0 && (
@@ -492,28 +482,28 @@ export const Navbar: React.FC<NavbarProps> = ({
             );
           })}
 
-          <hr className="border-outline-variant/20 dark:border-outline/10 my-2" />
+          <hr className="my-3 border-[#e8e8e8]" />
 
           <div className="flex flex-col gap-3 pt-1">
             {user ? (
               <>
                 {/* Mobile: user info */}
-                <div className="flex items-center gap-3 px-3 py-2.5 bg-surface-container-low rounded-xl border border-outline-variant/20">
-                  <div className="w-9 h-9 rounded-full kinetic-gradient flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                <div className="flex items-center gap-3 px-3 py-2.5 border border-[#e8e8e8]">
+                  <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center bg-ink text-sm font-semibold text-white">
                     {avatarLetter}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-on-surface truncate">{displayName}</p>
-                    <p className="text-xs text-on-surface-variant truncate">{user.email}</p>
+                    <p className="text-sm font-semibold text-ink truncate">{displayName}</p>
+                    <p className="text-xs text-ink/70 truncate">{user.email}</p>
                   </div>
                 </div>
 
                 {/* Mobile availability toggle */}
                 {isMentor && mentorProfile && (
-                  <div className="flex items-center justify-between px-3 py-2.5 bg-surface-container-low rounded-xl border border-outline-variant/20">
+                  <div className="flex items-center justify-between px-3 py-2.5 border border-[#e8e8e8]">
                     <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${mentorProfile.is_online ? 'bg-green-500 animate-pulse' : 'bg-on-surface-variant/40'}`}></span>
-                      <span className="text-sm font-semibold text-on-surface">
+                      <span className={`w-2 h-2 rounded-full ${mentorProfile.is_online ? 'bg-green-500 animate-pulse' : 'bg-ink/40'}`}></span>
+                      <span className="text-sm font-semibold text-ink">
                         {mentorProfile.is_online ? "I'm Available Now" : "I'm Offline"}
                       </span>
                     </div>
@@ -524,7 +514,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         onChange={(e) => handleToggleOnline(e.target.checked)}
                         className="sr-only peer" 
                       />
-                      <div className="w-9 h-5 bg-surface-container rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-green-500"></div>
+                      <div className="w-9 h-5 bg-ink/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-green-500"></div>
                     </label>
                   </div>
                 )}
@@ -535,9 +525,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setMobileMenuOpen(false);
                       setNoticePopupOpen(true);
                     }}
-                    className="flex items-center gap-2 text-sm font-semibold text-on-surface hover:text-primary py-2 transition-colors duration-200"
+                    className="flex items-center gap-2 text-sm font-semibold text-ink py-2 transition-colors duration-200"
                   >
-                    <User size={16} className="text-on-surface-variant" />
+                    <User size={16} className="text-ink/70" />
                     Edit Profile
                   </button>
                 ) : (
@@ -546,16 +536,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setActiveTab("become-mentor");
                       setMobileMenuOpen(false);
                     }}
-                    className="flex items-center gap-2 text-sm font-semibold text-on-surface hover:text-primary py-2 transition-colors duration-200"
+                    className="flex items-center gap-2 text-sm font-semibold text-ink py-2 transition-colors duration-200"
                   >
-                    <LayoutDashboard size={16} className="text-on-surface-variant" />
+                    <LayoutDashboard size={16} className="text-ink/70" />
                     Become Mentor
                   </button>
                 )}
 
                 <button
                   onClick={handleSignOut}
-                  className="bg-red-500/10 text-red-400 w-full text-center py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 hover:bg-red-500/20"
+                  className="btn-square w-full gap-2 bg-red-50 text-red-700 hover:bg-red-100"
                 >
                   <LogOut size={16} /> Sign Out
                 </button>
@@ -567,7 +557,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setActiveTab("auth");
                     setMobileMenuOpen(false);
                   }}
-                  className="text-sm font-semibold text-on-surface hover:text-primary transition-colors duration-200 text-center w-full py-2 border border-outline-variant/20 rounded-full"
+                  className="btn-square w-full border border-ink hover:bg-paper"
                 >
                   Login
                 </button>
@@ -576,7 +566,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setActiveTab("auth");
                     setMobileMenuOpen(false);
                   }}
-                  className="bg-primary text-on-primary-fixed w-full text-center py-2.5 rounded-full font-semibold text-sm transition-all duration-200 hover:shadow-[0_0_18px_rgba(249,115,22,0.4)] shadow-md shadow-primary/20"
+                  className="btn-square w-full bg-ink text-white hover:bg-ink/80"
                 >
                   Sign up
                 </button>
@@ -585,6 +575,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       )}
+    </nav>
 
       {/* Notice Popup: Before you edit */}
       {noticePopupOpen && (
@@ -613,7 +604,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setNoticePopupOpen(false);
                   setActiveTab("become-mentor");
                 }}
-                className="w-full brand-gradient-bg py-2.5 px-6 rounded-xl font-bold text-sm text-white hover:scale-[1.02] active:scale-[0.98] transition-all shadow-md shadow-primary/20"
+                className="w-full brand-gradient-bg py-2.5 px-6 rounded-xl font-bold text-sm text-ink hover:scale-[1.02] active:scale-[0.98] transition-all shadow-md shadow-primary/20"
               >
                 OK
               </button>
@@ -622,6 +613,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       )}
 
-    </nav>
+    </>
   );
 };

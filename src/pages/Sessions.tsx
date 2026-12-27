@@ -378,7 +378,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
             email: currentUser.email,
             contact: regPhone.trim(),
           },
-          theme: { color: "#A855F7" },
+          theme: { color: "#F4F4F2" },
           modal: {
             ondismiss: async () => {
               // User closed modal without paying — delete the pending row to free the seat
@@ -561,10 +561,10 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
               <div 
                 className="w-full h-full flex flex-col items-center justify-center p-6 text-center"
                 style={{
-                  background: "linear-gradient(135deg, rgba(255,157,46,0.15) 0%, rgba(255,45,143,0.2) 38%, rgba(168,85,247,0.2) 70%, rgba(79,70,229,0.2) 100%)"
+                  background: "linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.2) 38%, rgba(255,255,255,0.2) 70%, rgba(255,255,255,0.2) 100%)"
                 }}
               >
-                <div className="w-12 h-12 rounded-xl bg-[#141417]/80 backdrop-blur-md border border-[rgba(255,255,255,0.12)] flex items-center justify-center text-[#A855F7] mb-2">
+                <div className="w-12 h-12 rounded-xl bg-[#141417]/80 backdrop-blur-md border border-[rgba(255,255,255,0.12)] flex items-center justify-center text-[#F4F4F2] mb-2">
                   <Mic2 size={24} />
                 </div>
                 <span className="text-xs font-semibold text-[#A1A1AA] uppercase tracking-wider">
@@ -580,7 +580,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                   FREE
                 </span>
               ) : (
-                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#141417]/90 text-[#FF9D2E] border border-[#FF9D2E]/30 backdrop-blur-md shadow-md">
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#141417]/90 text-[#F4F4F2] border border-[#F4F4F2]/30 backdrop-blur-md shadow-md">
                   ₹{priceInRupees}
                 </span>
               )}
@@ -610,11 +610,11 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
             {/* Date & Time Info */}
             <div className="flex flex-wrap items-center gap-y-2 gap-x-4 text-xs font-medium text-[#A1A1AA]">
               <div className="flex items-center gap-1.5">
-                <Calendar size={14} className="text-[#FF9D2E]" />
+                <Calendar size={14} className="text-[#F4F4F2]" />
                 <span>{formatSessionDate(session.session_date)}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <Clock size={14} className="text-[#FF2D8F]" />
+                <Clock size={14} className="text-[#D4D4D8]" />
                 <span>{formatSessionTime(session.start_time)} ({session.duration_minutes}m)</span>
               </div>
             </div>
@@ -629,7 +629,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                   <div 
                     className="w-10 h-10 rounded-full p-[1.5px] shrink-0"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "#F4F4F2"
                     }}
                   >
                     <div className="w-full h-full rounded-full overflow-hidden bg-[#141417] flex items-center justify-center">
@@ -640,7 +640,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <span className="text-xs font-bold text-[#A855F7]">
+                        <span className="text-xs font-bold text-[#F4F4F2]">
                           {session.speaker.full_name.charAt(0).toUpperCase()}
                         </span>
                       )}
@@ -649,7 +649,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <h4 className="text-sm font-bold text-white truncate group-hover:text-[#A855F7] transition-colors">
+                      <h4 className="text-sm font-bold text-white truncate group-hover:text-[#F4F4F2] transition-colors">
                         {session.speaker.full_name}
                       </h4>
                     </div>
@@ -685,7 +685,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                     >
                       👆
                     </span>
-                    <span className="text-sm font-semibold text-white group-hover:text-[#A855F7] transition-colors leading-tight">
+                    <span className="text-sm font-semibold text-white group-hover:text-[#F4F4F2] transition-colors leading-tight">
                       See speaker profile
                     </span>
                   </button>
@@ -757,9 +757,9 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
             <button
               type="button"
               onClick={() => handleOpenRegisterModal(session)}
-              className="w-full py-3 px-4 rounded-xl text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 px-4 rounded-xl text-sm font-bold text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
               style={{
-                background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                background: "#F4F4F2"
               }}
             >
               <span>Register for Session</span>
@@ -794,7 +794,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
 
         {/* 1. Page Header */}
         <div className="text-center sm:text-left space-y-2 border-b border-[rgba(255,255,255,0.08)] pb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-[0.08em] bg-[rgba(168,85,247,0.12)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-[0.08em] bg-[rgba(255,255,255,0.12)] text-[#F4F4F2] border border-[rgba(255,255,255,0.3)]">
             <Sparkles size={14} />
             Live Workshops & Masterclasses
           </div>
@@ -809,7 +809,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
         {/* Loading state */}
         {loading ? (
           <div className="py-24 flex flex-col items-center justify-center gap-3">
-            <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
+            <Loader2 className="w-8 h-8 animate-spin text-[#F4F4F2]" />
             <p className="text-sm text-[#A1A1AA]">Loading sessions...</p>
           </div>
         ) : error ? (
@@ -828,14 +828,14 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-                  <CalendarDays size={20} className="text-[#FF9D2E]" />
+                  <CalendarDays size={20} className="text-[#F4F4F2]" />
                   <span>Upcoming Sessions ({upcomingSessions.length})</span>
                 </h2>
               </div>
 
               {upcomingSessions.length === 0 ? (
                 <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-10 text-center space-y-3">
-                  <div className="w-14 h-14 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#A855F7] mx-auto">
+                  <div className="w-14 h-14 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#F4F4F2] mx-auto">
                     <Calendar size={28} />
                   </div>
                   <h3 className="text-base font-bold text-white">No upcoming sessions right now</h3>
@@ -870,18 +870,18 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
             {SPEAKER_FORM_URL && (
             <div className="relative rounded-2xl p-6 sm:p-10 overflow-hidden bg-[#141417] border border-[rgba(255,255,255,0.08)]">
               {/* Brand gradient subtle backdrop */}
-              <div className="absolute top-0 right-0 w-96 h-96 bg-[linear-gradient(135deg,#FF9D2E_0%,#FF2D8F_38%,#A855F7_70%,#4F46E5_100%)] opacity-10 blur-3xl pointer-events-none rounded-full" />
+              <div className="absolute top-0 right-0 w-96 h-96 bg-white opacity-10 blur-3xl pointer-events-none rounded-full" />
 
               <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div className="flex items-start gap-4">
                   <div 
                     className="w-12 h-12 rounded-xl p-[2px] shrink-0 shadow-lg"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "#F4F4F2"
                     }}
                   >
                     <div className="w-full h-full rounded-[10px] bg-[#141417] flex items-center justify-center text-white">
-                      <Mic2 size={22} className="text-[#FF2D8F]" />
+                      <Mic2 size={22} className="text-[#D4D4D8]" />
                     </div>
                   </div>
 
@@ -899,9 +899,9 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                   href={SPEAKER_FORM_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm text-ink shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] shrink-0"
                   style={{
-                    background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                    background: "#F4F4F2"
                   }}
                 >
                   <span>Share Your Journey</span>
@@ -941,7 +941,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                     FREE
                   </span>
                 ) : (
-                  <span className="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-[#FF9D2E] border border-amber-500/30">
+                  <span className="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-[#F4F4F2] border border-amber-500/30">
                     ₹{Math.round((selectedSession.price_amount || 0) / 100)}
                   </span>
                 )}
@@ -963,7 +963,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                 <div className="truncate font-semibold text-white">
                   {selectedSession.title}
                 </div>
-                <div className="shrink-0 text-[#FF9D2E] font-medium">
+                <div className="shrink-0 text-[#F4F4F2] font-medium">
                   {formatSessionDate(selectedSession.session_date)}
                 </div>
               </div>
@@ -981,7 +981,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
               {/* 1. Full Name */}
               <div>
                 <label className="block text-xs font-semibold text-[#A1A1AA] mb-1.5 flex items-center gap-1.5">
-                  <User size={13} className="text-[#A855F7]" />
+                  <User size={13} className="text-[#F4F4F2]" />
                   <span>Full Name <span className="text-red-400">*</span></span>
                 </label>
                 <input
@@ -990,7 +990,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                   value={regName}
                   onChange={(e) => setRegName(e.target.value)}
                   placeholder="e.g. Rahul Sharma"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-sm focus:outline-none focus:border-[#A855F7]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-sm focus:outline-none focus:border-[#F4F4F2]"
                 />
               </div>
 
@@ -1018,7 +1018,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
               {/* 3. Phone */}
               <div>
                 <label className="block text-xs font-semibold text-[#A1A1AA] mb-1.5 flex items-center gap-1.5">
-                  <Phone size={13} className="text-[#FF9D2E]" />
+                  <Phone size={13} className="text-[#F4F4F2]" />
                   <span>WhatsApp / Phone <span className="text-red-400">*</span></span>
                 </label>
                 <input
@@ -1027,14 +1027,14 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                   value={regPhone}
                   onChange={(e) => setRegPhone(e.target.value)}
                   placeholder="10-digit mobile number"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-sm focus:outline-none focus:border-[#A855F7]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-sm focus:outline-none focus:border-[#F4F4F2]"
                 />
               </div>
 
               {/* 4. Question for Speaker */}
               <div>
                 <label className="block text-xs font-semibold text-[#A1A1AA] mb-1.5 flex items-center gap-1.5">
-                  <HelpCircle size={13} className="text-[#4F46E5]" />
+                  <HelpCircle size={13} className="text-[#D4D4D8]" />
                   <span>Question for Speaker <span className="text-[#71717A] font-normal">(optional)</span></span>
                 </label>
                 <textarea
@@ -1042,7 +1042,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                   value={regQuestion}
                   onChange={(e) => setRegQuestion(e.target.value)}
                   placeholder="Anything specific you'd like the speaker to answer?"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-sm focus:outline-none focus:border-[#A855F7] resize-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-sm focus:outline-none focus:border-[#F4F4F2] resize-none"
                 />
               </div>
 
@@ -1052,9 +1052,9 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-ink shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "#F4F4F2"
                     }}
                   >
                     {submitting ? (
@@ -1071,9 +1071,9 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
                     <button
                       type="submit"
                       disabled={paymentProcessing || submitting}
-                      className="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-ink shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
                       style={{
-                        background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                        background: "#F4F4F2"
                       }}
                     >
                       {paymentProcessing ? (

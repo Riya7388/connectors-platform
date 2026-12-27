@@ -1,210 +1,262 @@
-import React from "react";
-import { ExternalLink, Plus } from "lucide-react";
-import PricingSection from "../components/PricingSection";
+import React, { useEffect, useState } from "react";
+import { ArrowUpRight, ChevronDown, Minus, Plus } from "lucide-react";
+import Lenis from "lenis";
 import { FeaturedMentors } from "../components/FeaturedMentors";
-import { LinkedRings } from "../components/LinkedRings";
+import { Footer } from "../components/Footer";
+import { MotionTile } from "../components/MotionTile";
+import { OpeningReveal } from "../components/OpeningReveal";
+import { PlatformShowcase } from "../components/PlatformShowcase";
+import PricingSection from "../components/PricingSection";
+import { QuestionForm } from "../components/QuestionForm";
 import { FAQ_DATA } from "../lib/faqData";
 import { FREE_MODE } from "../lib/config";
+import openingVideo from "../assets/home/opening.mp4";
+import openingVideoSmall from "../assets/home/opening-small.mp4";
+import openingPoster from "../assets/home/opening.webp";
+import waterVideo from "../assets/home/water.mp4";
+import waterPoster from "../assets/home/water.webp";
+import stoneVideo from "../assets/home/stone.mp4";
+import stonePoster from "../assets/home/stone.webp";
+import figureGlass from "../assets/home/figure-glass.webp";
+import figureSequence from "../assets/home/figure-sequence.webp";
+import figureLight from "../assets/home/figure-light.webp";
+import figureSeated from "../assets/home/figure-seated.webp";
 
 interface HomeProps {
   setActiveTab: (tab: string) => void;
 }
 
+const FIELDS = ["JEE", "NEET", "CUET", "CAT", "UPSC", "CLAT", "CA"];
+
 const REASONS = [
   {
     title: "Every mentor is checked",
-    text: "Our team reviews each application and the proof behind it before a profile goes live.",
-    className: "bg-white lg:col-span-5 lg:min-h-[21rem]",
+    text: "Our team reads each application and the proof behind it before a profile goes live.",
+    className: "bg-white lg:col-span-5 lg:min-h-[17.5rem]",
   },
   {
     title: "It's just the two of you",
     text: "Chat first, agree on a time, then meet on a private video call.",
-    className: "bg-white lg:col-span-3 lg:mt-28 lg:min-h-[21rem]",
+    className: "bg-white lg:col-span-3 lg:mt-[7.5rem]",
   },
   {
     title: "Try before you commit",
     text: "Many mentors offer a free first session, so you can find out if they're the right fit.",
-    className: "bg-black text-white lg:col-span-4 lg:mt-10 lg:min-h-[21rem]",
+    className: "bg-black text-white lg:col-span-4 lg:mt-10 lg:min-h-[17.5rem]",
   },
 ];
+
+const PATHS = {
+  student: {
+    label: "I'm a student", action: "Find a mentor", tab: "find-mentor",
+    steps: [
+      { where: "Mentors", title: "Choose", text: "Look through mentors and pick someone who has done what you're aiming for.", tags: "Exam · College · Skill" },
+      { where: "Chat", title: "Agree on a time", text: "Send a request, say what you need and settle on a time that works for both of you.", tags: "Request · Message · Confirm" },
+      { where: "Video call", title: "Meet", text: "Join from your dashboard and ask the things you couldn't find anywhere else.", tags: "One to one · Private" },
+      { where: "Dashboard", title: "Leave a rating", text: "Tell us how it went. Your rating helps the next student choose.", tags: "Confirm · Rate" },
+    ],
+  },
+  mentor: {
+    label: "I'm a mentor", action: "Apply as a mentor", tab: "become-mentor",
+    steps: [
+      { where: "Form", title: "Apply", text: "Tell us about your background and add proof of what you've done.", tags: "Profile · Documents" },
+      { where: "Email", title: "Get reviewed", text: "Our team checks your application and emails you the result.", tags: "Check · Decision" },
+      { where: "Dashboard", title: "Accept requests", text: "See who is asking and why, then take the ones you can help with.", tags: "Your topics · Your hours" },
+      { where: "Video call", title: "Start helping", text: "Meet the student, share what worked for you and build your rating.", tags: "One to one · Rated" },
+    ],
+  },
+};
 
 const TOPICS = [
-  { title: "Competitive exams", text: "Study plans, mock tests and what to do when a subject won't click.", ask: "How did you split your last three months?" },
-  { title: "Colleges and branches", text: "What a campus and a branch are really like, from people studying there.", ask: "Would you choose the same branch again?" },
-  { title: "Careers and skills", text: "Internships, first jobs, switching fields and starting something of your own.", ask: "What got you your first interview?" },
+  { title: "Competitive exams", text: "Study plans, mock tests and what to do when a subject won't click.", covers: "Preparation · Mock tests · Revision", ask: "How did you split your last three months?" },
+  { title: "Colleges and branches", text: "What a campus and a branch are really like, from people studying there.", covers: "Campus life · Branches · Admissions", ask: "Would you choose the same branch again?" },
+  { title: "Careers and skills", text: "Internships, first jobs, switching fields and starting something of your own.", covers: "Internships · First job · Startups", ask: "What got you your first interview?" },
 ];
 
-const PATHS = [
-  {
-    title: "For students", action: "Find a mentor", tab: "find-mentor",
-    steps: [
-      { title: "Choose", text: "Pick a mentor by exam, college or skill." },
-      { title: "Agree on a time", text: "Send a request and settle the details in chat." },
-      { title: "Meet", text: "Talk on a video call, then leave a rating." },
-    ],
-  },
-  {
-    title: "For mentors", action: "Become a mentor", tab: "become-mentor",
-    steps: [
-      { title: "Apply", text: "Tell us about your background and add proof." },
-      { title: "Get reviewed", text: "Our team checks it and emails you the result." },
-      { title: "Start helping", text: "Accept requests and choose times that suit you." },
-    ],
-  },
+const PRINCIPLES = [
+  { quote: "A profile goes live only after a person on our team has read the proof behind it.", title: "Checked by people", about: "How mentors join" },
+  { quote: "You talk to your mentor in chat before you meet, so the call starts with your question.", title: "No cold calls", about: "How sessions begin" },
+  { quote: "If something feels wrong, report it. We can restrict or remove an account.", title: "Safe to speak up", about: "How we look after you" },
 ];
 
 // "Is Connectors free?" says everything is free, so it only belongs next to free pricing
-const HOME_FAQ = FAQ_DATA.filter((item) => [
-  "What is Connectors?",
-  ...(FREE_MODE ? ["Is Connectors free?"] : []),
-  "Who can become a mentor?",
-  "Are mentors verified?",
-  "What if a mentor does not attend a session?",
-  "Can I report inappropriate behaviour?",
-].includes(item.question));
+const HOME_FAQ = FAQ_DATA.filter((item) => FREE_MODE || item.question !== "Is Connectors free?");
 
-export const Home: React.FC<HomeProps> = ({ setActiveTab }) => (
-  <main className="font-display overflow-x-clip">
-    {/* Hero */}
-    <section className="relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_70%_40%,#3a1458_0%,#1a0b33_45%,#08050f_100%)] text-white">
-      <LinkedRings className="absolute inset-0 -z-10 h-full w-full" />
-      {/* Darkens the beads behind the headline */}
-      <div aria-hidden="true" className="absolute inset-0 -z-10 hidden bg-[linear-gradient(to_top_right,#0b0616_25%,rgba(11,6,22,0.8)_42%,transparent_58%)] lg:block" />
-      <div className="mx-auto flex min-h-[calc(100svh-5rem)] max-w-7xl flex-col justify-end px-6 pb-12 pt-[38svh] lg:pb-16 lg:pt-24">
-        <h1 className="display-1 max-w-4xl"><span className="block">Find the right mentor.</span> <span className="block">Build the right path.</span></h1>
-        <p className="mt-6 max-w-lg text-lg text-white/85 sm:text-xl">
-          Talk one to one with people who recently sat your exam, went to your college or started the career you want.
-        </p>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <button onClick={() => setActiveTab("find-mentor")} className="btn-square bg-white text-ink hover:bg-white/85">
-            Find a mentor
-          </button>
-          <button onClick={() => setActiveTab("become-mentor")} className="btn-square bg-black text-white hover:bg-black/60">
-            Become a mentor
-          </button>
-        </div>
-      </div>
-    </section>
+export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
+  const [side, setSide] = useState<keyof typeof PATHS>("student");
+  const path = PATHS[side];
 
-    {/* Why */}
-    <section className="bg-paper text-ink">
-      <div className="mx-auto max-w-7xl px-6 py-20 lg:py-28">
-        <h2 className="display-2 max-w-3xl lg:ml-[16.6%]">Skip the brochure. Ask someone who lived it.</h2>
-        <div className="mt-14 grid items-start gap-6 lg:grid-cols-12">
-          {REASONS.map((reason) => (
-            <div key={reason.title} className={`flex flex-col justify-end p-6 pt-20 sm:p-8 sm:pt-24 ${reason.className}`}>
-              <h3 className="text-2xl font-medium leading-tight tracking-[-0.02em]">{reason.title}</h3>
-              <p className="mt-3 max-w-sm leading-relaxed opacity-75">{reason.text}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
+  // Softens mouse-wheel scrolling so the opening zoom glides. Touch and trackpads keep their own feel.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const lenis = new Lenis({ duration: 1.2, autoRaf: true, allowNestedScroll: true });
+    return () => lenis.destroy();
+  }, []);
 
-    {/* Mentors */}
-    <section className="bg-black text-white">
-      <div className="mx-auto max-w-7xl px-6 py-20 lg:py-28">
-        <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
-          <h2 className="display-2 max-w-3xl">Meet people a few steps ahead of you.</h2>
-          <button onClick={() => setActiveTab("find-mentor")} className="btn-square shrink-0 bg-white text-ink hover:bg-white/85">
-            See all mentors
-          </button>
-        </div>
-        <FeaturedMentors setActiveTab={setActiveTab} />
-      </div>
-    </section>
+  return (
+    <main className="relative -mt-[69px] overflow-x-clip bg-white">
+      <OpeningReveal word="connectors" video={openingVideo} smallVideo={openingVideoSmall} poster={openingPoster} />
 
-    {/* How it works, for each side */}
-    <section id="how-it-works" className="bg-white text-ink">
-      <div className="mx-auto max-w-7xl px-6 py-20 lg:py-28">
-        <h2 className="display-2 max-w-3xl">Three steps, whichever side you're on.</h2>
-        <div className="mt-14 space-y-14 lg:space-y-6">
-          {PATHS.map((path) => (
-            <div key={path.tab} className="grid gap-6 lg:grid-cols-4">
-              <div className="flex flex-col items-start justify-between gap-5 lg:py-6">
-                <h3 className="text-3xl font-medium tracking-[-0.03em]">{path.title}</h3>
-                <button onClick={() => setActiveTab(path.tab)} className="btn-square bg-ink text-white hover:bg-ink/80">
-                  {path.action}
-                </button>
+      <div className="relative z-10 mx-auto flex w-[95%] max-w-[1920px] flex-col gap-4 motion-reduce:-mt-[100lvh] lg:gap-8">
+        <section className="flex min-h-svh flex-col justify-end pb-8 pt-28 text-white lg:pb-10">
+          <h1 className="display-1 max-w-5xl [text-shadow:0_2px_28px_rgba(0,12,32,0.55)]"><span className="block">Find the right mentor.</span> <span className="block">Build the right path.</span></h1>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button onClick={() => setActiveTab("find-mentor")} className="btn-square bg-ink text-white hover:bg-black">Find a mentor</button>
+            <button onClick={() => setActiveTab("become-mentor")} className="btn-square bg-white text-ink hover:bg-paper">Become a mentor</button>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-5 bg-white px-4 py-7 text-ink sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:py-8">
+          <p className="label">Mentors for the path you're on</p>
+          <ul className="flex flex-wrap gap-x-7 gap-y-2 text-xl font-extrabold tracking-[-0.03em] text-ink/70">
+            {FIELDS.map((field) => <li key={field}>{field}</li>)}
+          </ul>
+        </section>
+
+        {/* Why */}
+        <section className="band bg-paper text-ink">
+          <div className="grid gap-6 lg:grid-cols-12">
+            <p className="label lg:col-span-2">Why Connectors</p>
+            <h2 className="display-2 lg:col-span-9">Skip the brochure. Ask someone who lived it.</h2>
+          </div>
+          <div className="mt-10 grid items-start gap-4 lg:mt-16 lg:grid-cols-12 lg:gap-6">
+            {REASONS.map((reason, i) => (
+              <div key={reason.title} className={`p-6 ${reason.className}`}>
+                <div className="flex items-start justify-between">
+                  <span className="text-[2.75rem] font-medium leading-none tracking-[-0.05em] tabular-nums">0{i + 1}</span>
+                  <ArrowUpRight size={20} strokeWidth={1.5} aria-hidden="true" />
+                </div>
+                <h3 className="mt-12 text-2xl font-medium leading-tight tracking-[-0.02em]">{reason.title}</h3>
+                <p className="mt-3 max-w-sm leading-relaxed opacity-75">{reason.text}</p>
               </div>
-              <ol className="grid gap-3 sm:grid-cols-3 sm:gap-6 lg:col-span-3">
-                {path.steps.map((step, i) => (
-                  <li key={step.title} className="border border-ink/15 p-6">
-                    <span aria-hidden="true" className="block text-5xl font-medium tracking-[-0.05em] tabular-nums sm:text-6xl">{i + 1}</span>
-                    <h4 className="mt-6 text-2xl font-medium leading-tight tracking-[-0.02em] sm:mt-10">{step.title}</h4>
-                    <p className="mt-2 leading-relaxed text-ink/70">{step.text}</p>
-                  </li>
-                ))}
-              </ol>
+            ))}
+            <img src={figureGlass} alt="" loading="lazy" className="h-60 w-full object-cover lg:col-span-7 lg:h-[22.5rem]" />
+            <MotionTile video={waterVideo} poster={waterPoster} className="h-60 lg:col-span-5 lg:h-[22.5rem]" />
+          </div>
+        </section>
+
+        <PlatformShowcase setActiveTab={setActiveTab} />
+
+        <FeaturedMentors setActiveTab={setActiveTab} />
+
+        {/* How it works */}
+        <section id="how-it-works" className="band bg-white text-ink">
+          <p className="label">How it works</p>
+          <h2 className="display-2 mt-5 max-w-4xl">Four steps, whichever side you're on.</h2>
+          <div role="group" aria-label="Show the steps for" className="mt-8 inline-flex border border-ink">
+            {(Object.keys(PATHS) as (keyof typeof PATHS)[]).map((key) => (
+              <button key={key} aria-pressed={side === key} onClick={() => setSide(key)} className={`btn-square ${side === key ? "bg-ink text-white" : "bg-white text-ink hover:bg-paper"}`}>
+                {PATHS[key].label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-10 grid gap-4 md:grid-cols-2 lg:mt-14 lg:grid-cols-3 lg:gap-6">
+            <img src={figureSequence} alt="" loading="lazy" className="h-60 w-full object-cover md:h-full md:min-h-[21rem]" />
+            <ol className="contents">
+              {path.steps.map((step, i) => (
+                <li key={step.title} className="flex flex-col border border-[#e8e8e8] p-6 lg:min-h-[21rem]">
+                  <div className="flex items-start justify-between">
+                    <span aria-hidden="true" className="text-[2.75rem] font-medium leading-none tracking-[-0.05em] tabular-nums">0{i + 1}</span>
+                    <span className="label">{step.where}</span>
+                  </div>
+                  <h3 className="mt-8 text-2xl font-medium leading-tight tracking-[-0.02em]">{step.title}</h3>
+                  <p className="mb-8 mt-3 leading-relaxed text-ink/70">{step.text}</p>
+                  <p className="label mt-auto text-ink/70">{step.tags}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="flex items-end">
+              <button onClick={() => setActiveTab(path.tab)} className="btn-square bg-ink text-white hover:bg-ink/80">{path.action}</button>
             </div>
-          ))}
-        </div>
-      </div>
-    </section>
+          </div>
+        </section>
 
-    {/* Topics */}
-    <section className="bg-ink text-white">
-      <div className="mx-auto max-w-7xl px-6 py-20 lg:py-28">
-        <h2 className="display-2 max-w-3xl">Bring the question you can't search for.</h2>
-        <dl className="mt-14 border-b border-white/25">
-          {TOPICS.map((topic) => (
-            <div key={topic.title} className="grid gap-3 border-t border-white/25 py-8 lg:grid-cols-12 lg:gap-6 lg:py-10">
-              <dt className="text-2xl font-medium tracking-[-0.02em] lg:col-span-4">{topic.title}</dt>
-              <dd className="leading-relaxed text-white/70 lg:col-span-4">{topic.text}</dd>
-              <dd className="text-xl leading-snug tracking-[-0.01em] lg:col-span-4">“{topic.ask}”</dd>
+        {/* Topics */}
+        <section className="band bg-ink text-white">
+          <p className="label">What to ask</p>
+          <h2 className="display-2 mt-5 max-w-4xl">Bring the question you can't search for.</h2>
+          <p className="mt-5 max-w-2xl text-lg leading-snug lg:text-xl">Pick one thing for a session, or start wide and let your mentor narrow it down.</p>
+          <ul className="group/rows mt-12 max-w-5xl border-b border-white/60 lg:mt-16">
+            {TOPICS.map((topic, i) => (
+              <li key={topic.title} className="grid gap-x-10 gap-y-4 border-t border-white/60 py-8 transition-opacity duration-300 lg:grid-cols-[4rem_1fr_1fr] [@media(hover:hover)]:opacity-60 [@media(hover:hover)]:hover:opacity-100">
+                <span aria-hidden="true" className="label pt-2">0{i + 1}</span>
+                <div>
+                  <h3 className="text-2xl font-medium tracking-[-0.02em]">{topic.title}</h3>
+                  <p className="mt-3 leading-relaxed">{topic.text}</p>
+                </div>
+                <div className="leading-relaxed">
+                  <p>{topic.covers}</p>
+                  <p className="mt-3">“{topic.ask}”</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <img src={figureLight} alt="" loading="lazy" className="mt-12 h-64 w-full object-cover lg:mt-16 lg:h-[26rem]" />
+        </section>
+
+        <PricingSection setActiveTab={setActiveTab} />
+
+        {/* Principles */}
+        <section className="band bg-paper text-ink">
+          <div className="grid items-start gap-6 lg:grid-cols-12">
+            <div className="lg:sticky lg:top-24 lg:col-span-4">
+              <p className="label">How we work</p>
+              <h2 className="display-2 mt-5">Good advice starts with trust.</h2>
+              <p className="mt-5 max-w-sm text-lg leading-snug lg:text-xl">Three things we hold to, for students and mentors alike.</p>
             </div>
-          ))}
-        </dl>
-      </div>
-    </section>
+            <MotionTile video={stoneVideo} poster={stonePoster} className="h-72 lg:sticky lg:top-24 lg:col-span-3 lg:h-[26rem]" />
+            <ul className="grid gap-4 lg:col-span-5 lg:gap-6">
+              {PRINCIPLES.map((item) => (
+                <li key={item.title} className="border border-[#e8e8e8] bg-white p-7">
+                  <p className="label">Our promise</p>
+                  <p className="mt-10 text-2xl font-medium leading-tight tracking-[-0.02em]">{item.quote}</p>
+                  <p className="mt-10 text-sm font-medium">{item.title}</p>
+                  <p className="mt-1 text-sm text-ink/70">{item.about}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
-    <PricingSection setActiveTab={setActiveTab} />
+        {/* FAQ */}
+        <section id="faq" className="band relative bg-ink text-white">
+          <div className="grid gap-12 lg:grid-cols-12 lg:gap-6">
+            <div className="flex flex-col lg:col-span-4">
+              <p className="label">Questions, answered</p>
+              <h2 className="display-2 mt-5">Good to know before you start.</h2>
+              <p className="mt-5 max-w-sm text-lg leading-snug lg:text-xl">Something else on your mind? Send it to us below.</p>
+              <span aria-hidden="true" className="mt-auto hidden pt-16 text-[12rem] font-medium leading-[0.8] tracking-[-0.06em] text-white/30 lg:block">0{HOME_FAQ.length}</span>
+            </div>
+            <div className="self-start bg-white p-2 text-ink sm:p-4 lg:col-span-8">
+              {HOME_FAQ.map((item) => (
+                <details key={item.id} className="group border-t border-[#e8e8e8] first:border-t-0">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-4 py-6 text-xl font-medium leading-snug tracking-[-0.02em] transition-colors hover:bg-black hover:text-white sm:text-2xl [&::-webkit-details-marker]:hidden">
+                    {item.question}
+                    <Plus size={20} strokeWidth={1.5} aria-hidden="true" className="shrink-0 group-open:hidden" />
+                    <Minus size={20} strokeWidth={1.5} aria-hidden="true" className="hidden shrink-0 group-open:block" />
+                  </summary>
+                  <p className="max-w-2xl px-4 pb-7 pt-1 leading-relaxed text-ink/75">{item.answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
 
-    {/* FAQ */}
-    <section className="bg-ink text-white">
-      <div className="mx-auto grid max-w-7xl gap-12 px-6 py-20 lg:grid-cols-12 lg:py-28">
-        <div className="lg:col-span-4">
-          <h2 className="display-2">Good to know before you start.</h2>
-          <button onClick={() => setActiveTab("faq")} className="mt-8 text-lg underline underline-offset-4 hover:no-underline">
-            View all questions
-          </button>
-        </div>
-        <div className="bg-white px-5 text-ink sm:px-8 lg:col-span-8">
-          {HOME_FAQ.map((item) => (
-            <details key={item.id} className="group border-b border-ink/15 last:border-b-0">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-6 text-xl font-medium leading-snug tracking-[-0.02em] sm:text-2xl [&::-webkit-details-marker]:hidden">
-                {item.question}
-                <Plus size={22} strokeWidth={1.5} aria-hidden="true" className="shrink-0 transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none" />
-              </summary>
-              <p className="max-w-2xl pb-7 text-lg leading-relaxed text-ink/75">{item.answer}</p>
-            </details>
-          ))}
-        </div>
-      </div>
-    </section>
+        {/* Question */}
+        <section className="band bg-paper text-ink">
+          <div className="grid gap-10 lg:grid-cols-12 lg:gap-6">
+            <div className="lg:col-span-4">
+              <img src={figureSeated} alt="" loading="lazy" className="h-60 w-full object-cover lg:h-[18.75rem]" />
+              <p className="label mt-6">Ask us</p>
+              <h2 className="display-2 mt-5">Not sure who to talk to?</h2>
+              <p className="mt-5 max-w-sm text-lg leading-snug lg:text-xl">Tell us where you are and where you want to get to. We'll read it and write back.</p>
+            </div>
+            <QuestionForm className="lg:col-span-8 lg:p-8" icon={<ChevronDown size={18} strokeWidth={1.5} aria-hidden="true" />} />
+          </div>
+        </section>
 
-    {/* Closing */}
-    <section className="bg-paper text-ink">
-      <div className="mx-auto max-w-7xl px-6 py-20 lg:py-28">
-        <h2 className="display-2 max-w-4xl">Already been through it? Someone is where you were.</h2>
-        <p className="mt-6 max-w-xl text-lg text-ink/75 sm:text-xl">
-          Help a junior aiming for the path you took. You choose your topics and when you're available.
-        </p>
-        <button onClick={() => setActiveTab("become-mentor")} className="btn-square mt-8 bg-ink text-white hover:bg-ink/80">
-          Become a mentor
-        </button>
-        <div className="mt-20 flex flex-col items-start justify-between gap-4 border-t border-ink/20 pt-6 sm:flex-row sm:items-center">
-          <p className="text-ink/75">Used Connectors already? Tell us what to fix. It takes two minutes and we read every response.</p>
-          <a
-            href="https://docs.google.com/forms/d/e/1FAIpQLSdBPsSL8NW7jvUWrzpD9-BSDsOLNjLKucc9Z5fTUDmUbkl6oA/viewform"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-2 font-medium underline underline-offset-4 hover:no-underline"
-          >
-            Share your feedback <ExternalLink size={16} aria-hidden="true" />
-          </a>
-        </div>
+        <Footer setActiveTab={setActiveTab} callToAction />
       </div>
-    </section>
-  </main>
-);
+    </main>
+  );
+};

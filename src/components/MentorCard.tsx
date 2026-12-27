@@ -104,11 +104,11 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
       style={{
         border: "1.5px solid transparent",
         backgroundImage:
-          "linear-gradient(#141417, #141417), linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)",
+          "linear-gradient(#141417, #141417), linear-gradient(#3A3B3D, #3A3B3D)",
         backgroundOrigin: "border-box",
         backgroundClip: "padding-box, border-box",
       }}
-      className="group relative flex flex-col justify-between rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1 shadow-[0_0_15px_rgba(255,45,143,0.2),0_0_30px_rgba(168,85,247,0.15)] hover:shadow-[0_0_22px_rgba(255,45,143,0.38),0_0_42px_rgba(168,85,247,0.28)] cursor-pointer"
+      className="group relative flex flex-col justify-between rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1 cursor-pointer"
     >
       {/* Main Content Area */}
       <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
@@ -117,7 +117,7 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
           <div className="flex items-start justify-between">
             {/* 2. Avatar (92px) with gradient ring */}
             <div className="relative">
-              <div className="h-[92px] w-[92px] rounded-full p-[3px] bg-gradient-to-tr from-[#FF9D2E] via-[#FF2D8F] to-[#4F46E5] shadow-xl">
+              <div className="h-[92px] w-[92px] rounded-full p-[3px] bg-[#F4F4F2] shadow-xl">
                 <div className="h-full w-full rounded-full overflow-hidden bg-[#1C1C21] flex items-center justify-center">
                   {mentor.profile_photo_url ? (
                     <img
@@ -174,14 +174,14 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
           </div>
         </div>
 
-        {/* 4. Top Achievement box (trophy icon, small uppercase label "TOP ACHIEVEMENT" in #FF9D2E, white text) */}
+        {/* 4. Top Achievement box (trophy icon, small uppercase label "TOP ACHIEVEMENT" in #F4F4F2, white text) */}
         {mentor.top_achievement && mentor.top_achievement.trim() !== "" && (
           <div className="gradient-border-box rounded-xl p-3 flex items-start gap-2.5">
-            <div className="p-1 rounded-md bg-[#FF9D2E]/15 text-[#FF9D2E] shrink-0 mt-0.5">
+            <div className="p-1 rounded-md bg-[#F4F4F2]/15 text-[#F4F4F2] shrink-0 mt-0.5">
               <Trophy size={14} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#FF9D2E]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#F4F4F2]">
                 Top Achievement
               </p>
               <p className="text-xs font-medium text-[#FFFFFF] leading-snug mt-0.5 break-words">
@@ -208,7 +208,7 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
 
           {/* New Mentor pill */}
           {isNewMentor && (
-            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#C4A0FF] bg-[rgba(168,85,247,0.14)] border border-[rgba(168,85,247,0.4)]">
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#D4D4D8] bg-[rgba(255,255,255,0.14)] border border-[rgba(255,255,255,0.4)]">
               New Mentor
             </span>
           )}
@@ -270,7 +270,7 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
 
           <button
             type="button"
-            className="brand-gradient-bg px-4 py-2 rounded-full text-xs font-semibold text-white shadow-md hover:scale-105 active:scale-95 transition-all shrink-0"
+            className="brand-gradient-bg px-4 py-2 rounded-full text-xs font-semibold text-ink shadow-md hover:scale-105 active:scale-95 transition-all shrink-0"
           >
             View Profile
           </button>

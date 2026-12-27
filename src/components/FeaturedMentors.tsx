@@ -14,7 +14,7 @@ interface Mentor {
   rating: number | null;
 }
 
-/** Real, approved mentors with a photo. Shows nothing invented when there are none. */
+/** Real, approved mentors with a photo. The section stays hidden when there are none. */
 export const FeaturedMentors: React.FC<{ setActiveTab: (tab: string) => void }> = ({ setActiveTab }) => {
   const [mentors, setMentors] = useState<Mentor[]>([]);
 
@@ -33,15 +33,23 @@ export const FeaturedMentors: React.FC<{ setActiveTab: (tab: string) => void }> 
   if (mentors.length === 0) return null;
 
   return (
+    <section className="band bg-paper text-ink">
+      <p className="label">Mentors</p>
+      <div className="mt-5 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
+        <h2 className="display-2 max-w-4xl">Meet people a few steps ahead of you.</h2>
+        <button onClick={() => setActiveTab("find-mentor")} className="btn-square shrink-0 bg-ink text-white hover:bg-ink/80">
+          See all mentors
+        </button>
+      </div>
     <ul className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {mentors.map((mentor) => (
         <li key={mentor.id}>
           <button
             onClick={() => setActiveTab(`mentor-profile/${mentor.id}`)}
-            className="group flex h-full w-full flex-col text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            className="group flex h-full w-full flex-col text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
-            <span className="relative block aspect-[4/3] w-full overflow-hidden brand-gradient-bg">
-              <span aria-hidden="true" className="absolute bottom-0 left-5 text-[10rem] font-bold leading-[0.85] text-black/70">
+            <span className="relative block aspect-[4/3] w-full overflow-hidden bg-[#dcdcd8]">
+              <span aria-hidden="true" className="absolute bottom-5 left-5 text-[10rem] font-black leading-[0.74] text-ink">
                 {mentor.full_name.trim().charAt(0).toUpperCase()}
               </span>
               <img
@@ -71,5 +79,6 @@ export const FeaturedMentors: React.FC<{ setActiveTab: (tab: string) => void }> 
         </li>
       ))}
     </ul>
+    </section>
   );
 };

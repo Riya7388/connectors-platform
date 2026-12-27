@@ -21,7 +21,7 @@ export const Terms: React.FC<TermsProps> = ({ setActiveTab }) => {
 
         {/* Header */}
         <div className="mb-10">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface bg-gradient-to-r from-orange-400 via-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface text-white mb-2">
             Terms &amp; Conditions
           </h1>
           <p className="text-sm font-medium text-on-surface-variant/70">

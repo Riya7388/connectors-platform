@@ -26,7 +26,7 @@ export const FAQ: React.FC<FAQProps> = ({ setActiveTab }) => {
             <HelpCircle size={14} />
             Got questions?
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface bg-gradient-to-r from-orange-400 via-pink-400 to-purple-400 bg-clip-text text-transparent mb-3">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface text-white mb-3">
             Frequently Asked Questions
           </h1>
           <p className="text-sm sm:text-base text-on-surface-variant/80 max-w-xl">

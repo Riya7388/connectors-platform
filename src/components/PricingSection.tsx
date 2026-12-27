@@ -17,12 +17,12 @@ const TIERS = [
 ];
 
 const PricingSection: FC<{ setActiveTab: (tab: string) => void }> = ({ setActiveTab }) => (
-  <section className="bg-paper text-ink">
-    <div className="mx-auto max-w-7xl px-6 py-20 lg:py-28">
-      <h2 className="display-2 max-w-3xl">
+  <section className="band bg-white text-ink">
+      <p className="label">Pricing</p>
+      <h2 className="display-2 mt-5 max-w-4xl">
         {FREE_MODE ? "Completely free for students." : "Pay for the session, nothing else."}
       </h2>
-      <p className="mt-6 max-w-2xl text-lg text-ink/75 sm:text-xl">
+      <p className="mt-5 max-w-2xl text-lg leading-snug lg:text-xl">
         {FREE_MODE
           ? "No subscriptions, no hidden fees and no payments."
           : "No subscriptions and no hidden fees. Each mentor sets a price, and many offer a free first session."}
@@ -48,7 +48,6 @@ const PricingSection: FC<{ setActiveTab: (tab: string) => void }> = ({ setActive
       <button onClick={() => setActiveTab("find-mentor")} className="btn-square mt-10 bg-ink text-white hover:bg-ink/80">
         Compare mentors
       </button>
-    </div>
   </section>
 );
 

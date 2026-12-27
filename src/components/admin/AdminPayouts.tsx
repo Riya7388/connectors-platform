@@ -418,7 +418,7 @@ export const AdminPayouts: React.FC = () => {
             <span className="text-xs font-bold uppercase tracking-wider text-[#A1A1AA]">
               Total Disbursed (Paid)
             </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-[#A855F7]">
+            <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-[#F4F4F2]">
               <Clock size={16} />
             </div>
           </div>
@@ -466,7 +466,7 @@ export const AdminPayouts: React.FC = () => {
                     {/* Header */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-full overflow-hidden bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] shrink-0 flex items-center justify-center font-bold text-[#A855F7]">
+                        <div className="w-12 h-12 rounded-full overflow-hidden bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] shrink-0 flex items-center justify-center font-bold text-[#F4F4F2]">
                           {group.photoUrl ? (
                             <img src={group.photoUrl} alt="" className="w-full h-full object-cover" />
                           ) : (
@@ -507,7 +507,7 @@ export const AdminPayouts: React.FC = () => {
                     <div className="bg-[#1C1C21] p-3 rounded-xl border border-[rgba(255,255,255,0.06)] text-xs space-y-1.5">
                       <div className="flex items-center justify-between text-[#71717A] text-[11px] font-bold uppercase tracking-wider">
                         <span>Payment Destination</span>
-                        <span className="text-[#A855F7]">
+                        <span className="text-[#F4F4F2]">
                           {settings?.payout_type === "bank" ? "Bank Transfer" : "UPI"}
                         </span>
                       </div>
@@ -554,7 +554,7 @@ export const AdminPayouts: React.FC = () => {
                       ) : (
                         <div className="flex items-center justify-between text-white pt-0.5">
                           <span className="text-[#A1A1AA]">UPI ID:</span>
-                          <div className="flex items-center gap-1.5 font-mono font-semibold text-[#A855F7]">
+                          <div className="flex items-center gap-1.5 font-mono font-semibold text-[#F4F4F2]">
                             <span>{settings?.upi_id || "Not configured"}</span>
                             {settings?.upi_id && (
                               <button
@@ -642,14 +642,14 @@ export const AdminPayouts: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by mentor name, UPI ID, account number, or payout reference..."
-            className="w-full bg-[#141417] border border-[rgba(255,255,255,0.08)] focus:border-[#A855F7] rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder:text-[#71717A] outline-none transition-colors"
+            className="w-full bg-[#141417] border border-[rgba(255,255,255,0.08)] focus:border-[#F4F4F2] rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder:text-[#71717A] outline-none transition-colors"
           />
         </div>
 
         {/* Table / List */}
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3 bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl">
-            <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
+            <Loader2 className="w-8 h-8 animate-spin text-[#F4F4F2]" />
             <p className="text-sm text-[#A1A1AA]">Loading payout records...</p>
           </div>
         ) : filteredBookings.length === 0 ? (
@@ -691,7 +691,7 @@ export const AdminPayouts: React.FC = () => {
                         {/* Mentor Info */}
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] shrink-0 flex items-center justify-center font-bold text-[#A855F7] text-xs">
+                            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] shrink-0 flex items-center justify-center font-bold text-[#F4F4F2] text-xs">
                               {b.mentor?.profile_photo_url ? (
                                 <img src={b.mentor.profile_photo_url} alt="" className="w-full h-full object-cover" />
                               ) : (
@@ -879,7 +879,7 @@ export const AdminPayouts: React.FC = () => {
             <div className="bg-[#1C1C21] rounded-xl p-4 border border-[rgba(255,255,255,0.08)] space-y-2">
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
                 <span>Transfer Details</span>
-                <span className="text-[#A855F7]">
+                <span className="text-[#F4F4F2]">
                   {payoutModalBooking.payout_settings?.payout_type === "bank" ? "Bank Details" : "UPI ID"}
                 </span>
               </div>
@@ -924,7 +924,7 @@ export const AdminPayouts: React.FC = () => {
               ) : (
                 <div className="flex items-center justify-between text-xs text-white pt-1">
                   <span className="text-[#A1A1AA]">UPI ID:</span>
-                  <div className="flex items-center gap-2 font-mono font-bold text-[#A855F7]">
+                  <div className="flex items-center gap-2 font-mono font-bold text-[#F4F4F2]">
                     <span>{payoutModalBooking.payout_settings?.upi_id || "Not configured"}</span>
                     {payoutModalBooking.payout_settings?.upi_id && (
                       <button
@@ -952,7 +952,7 @@ export const AdminPayouts: React.FC = () => {
                   value={payoutReference}
                   onChange={(e) => setPayoutReference(e.target.value)}
                   placeholder="e.g. UPI-34982749823 or HDFC-UTR-982348"
-                  className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none transition-colors"
+                  className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none transition-colors"
                 />
                 <p className="text-[11px] text-[#71717A]">
                   This reference number will be saved on the booking record for audit and tracking.
@@ -1046,7 +1046,7 @@ export const AdminPayouts: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="flex justify-between text-white font-mono font-bold text-[#A855F7]">
+                <div className="flex justify-between text-white font-mono font-bold text-[#F4F4F2]">
                   <span className="text-[#A1A1AA]">UPI ID:</span>
                   <span>{batchMentorGroup.payoutSettings?.upi_id || "Not configured"}</span>
                 </div>
@@ -1065,7 +1065,7 @@ export const AdminPayouts: React.FC = () => {
                   value={batchReference}
                   onChange={(e) => setBatchReference(e.target.value)}
                   placeholder="e.g. UPI-BATCH-4982349 or NEFT-UTR-12893"
-                  className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none transition-colors"
+                  className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none transition-colors"
                 />
                 <p className="text-[11px] text-[#71717A]">
                   This reference will be applied to all {batchMentorGroup.completedPendingCount} completed bookings.

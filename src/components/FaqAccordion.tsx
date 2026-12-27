@@ -48,7 +48,7 @@ export const FaqAccordion: React.FC<FaqAccordionProps> = ({
               <div
                 className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-transform duration-300 motion-reduce:transition-none ${
                   isOpen
-                    ? "bg-primary text-white rotate-180"
+                    ? "bg-primary text-ink rotate-180"
                     : "bg-white/5 text-on-surface-variant hover:bg-white/10"
                 }`}
               >

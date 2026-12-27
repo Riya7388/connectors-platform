@@ -389,7 +389,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
           email: currentUser.email,
         },
         theme: {
-          color: "#4F46E5"
+          color: "#71717A"
         }
       };
       

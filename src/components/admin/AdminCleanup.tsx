@@ -72,7 +72,7 @@ export const AdminCleanup: React.FC = () => {
     load();
   };
 
-  if (loading) return <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-[#A855F7]" /></div>;
+  if (loading) return <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-[#F4F4F2]" /></div>;
   const allSelected = bookings.length > 0 && selected.size === bookings.length;
 
   return (

@@ -151,7 +151,7 @@ export const ResourceLibrary: React.FC<ResourceLibraryProps> = ({ setActiveTab }
                 <BookOpen className="w-10 h-10 text-purple-400 mx-auto" />
                 <h2 className="text-xl font-bold">Recordings will appear here</h2>
                 <p className="text-sm text-[#A1A1AA]">We publish them after each session. Join the next one live in the meantime.</p>
-                <button onClick={() => setActiveTab("sessions")} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-bold">
+                <button onClick={() => setActiveTab("sessions")} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-ink hover:bg-white/85 text-sm font-bold">
                   See upcoming sessions <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
