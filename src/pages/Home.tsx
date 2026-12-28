@@ -32,12 +32,12 @@ const REASONS = [
   {
     title: "Every mentor is checked",
     text: "Our team reads each application and the proof behind it before a profile goes live.",
-    className: "bg-white lg:col-span-5 lg:min-h-[17.5rem]",
+    className: "bg-card lg:col-span-5 lg:min-h-[17.5rem]",
   },
   {
     title: "It's just the two of you",
     text: "Chat first, agree on a time, then meet on a private video call.",
-    className: "bg-white lg:col-span-3 lg:mt-[7.5rem]",
+    className: "bg-card lg:col-span-3 lg:mt-[7.5rem]",
   },
   {
     title: "Try before you commit",
@@ -94,7 +94,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
   }, []);
 
   return (
-    <main className="relative -mt-[69px] overflow-x-clip bg-white">
+    <main className="relative -mt-[69px] overflow-x-clip bg-card">
       <OpeningReveal word="connectors" question="Foggy about what's next?" beads={brainBeads} still={brainStill} stillTall={brainStillTall} />
       {/* Room to scroll while the fog clears */}
       <div className="h-lvh motion-reduce:hidden" />
@@ -108,15 +108,15 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
           </div>
         </section>
 
-        <section className="flex flex-col gap-5 bg-white px-4 py-7 text-ink sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:py-8">
+        <section className="flex flex-col gap-5 bg-card px-4 py-7 text-fg sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:py-8">
           <p className="label">Mentors for the path you're on</p>
-          <ul className="flex flex-wrap gap-x-7 gap-y-2 text-xl font-extrabold tracking-[-0.03em] text-ink/70">
+          <ul className="flex flex-wrap gap-x-7 gap-y-2 text-xl font-extrabold tracking-[-0.03em] text-fg/70">
             {FIELDS.map((field) => <li key={field}>{field}</li>)}
           </ul>
         </section>
 
         {/* Why */}
-        <section className="band bg-paper text-ink">
+        <section className="band bg-background text-fg">
           <div className="grid gap-6 lg:grid-cols-12">
             <p className="label lg:col-span-2">Why Connectors</p>
             <h2 className="display-2 lg:col-span-9">Skip the brochure. Ask someone who lived it.</h2>
@@ -142,12 +142,12 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
         <FeaturedMentors setActiveTab={setActiveTab} />
 
         {/* How it works */}
-        <section id="how-it-works" className="band bg-white text-ink">
+        <section id="how-it-works" className="band bg-card text-fg">
           <p className="label">How it works</p>
           <h2 className="display-2 mt-5 max-w-4xl">Four steps, whichever side you're on.</h2>
-          <div role="group" aria-label="Show the steps for" className="mt-8 inline-flex border border-ink">
+          <div role="group" aria-label="Show the steps for" className="mt-8 inline-flex border border-fg">
             {(Object.keys(PATHS) as (keyof typeof PATHS)[]).map((key) => (
-              <button key={key} aria-pressed={side === key} onClick={() => setSide(key)} className={`btn-square ${side === key ? "bg-ink text-white" : "bg-white text-ink hover:bg-paper"}`}>
+              <button key={key} aria-pressed={side === key} onClick={() => setSide(key)} className={`btn-square ${side === key ? "bg-fg text-on-fg" : "bg-card text-fg hover:bg-background"}`}>
                 {PATHS[key].label}
               </button>
             ))}
@@ -156,19 +156,19 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
             <img src={figureSequence} alt="" loading="lazy" className="h-60 w-full object-cover md:h-full md:min-h-[21rem]" />
             <ol className="contents">
               {path.steps.map((step, i) => (
-                <li key={step.title} className="flex flex-col border border-[#e8e8e8] p-6 lg:min-h-[21rem]">
+                <li key={step.title} className="flex flex-col border border-line p-6 lg:min-h-[21rem]">
                   <div className="flex items-start justify-between">
                     <span aria-hidden="true" className="text-[2.75rem] font-medium leading-none tracking-[-0.05em] tabular-nums">0{i + 1}</span>
                     <span className="label">{step.where}</span>
                   </div>
                   <h3 className="mt-8 text-2xl font-medium leading-tight tracking-[-0.02em]">{step.title}</h3>
-                  <p className="mb-8 mt-3 leading-relaxed text-ink/70">{step.text}</p>
-                  <p className="label mt-auto text-ink/70">{step.tags}</p>
+                  <p className="mb-8 mt-3 leading-relaxed text-fg/70">{step.text}</p>
+                  <p className="label mt-auto text-fg/70">{step.tags}</p>
                 </li>
               ))}
             </ol>
             <div className="flex items-end">
-              <button onClick={() => setActiveTab(path.tab)} className="btn-square bg-ink text-white hover:bg-ink/80">{path.action}</button>
+              <button onClick={() => setActiveTab(path.tab)} className="btn-square bg-fg text-on-fg hover:bg-fg/80">{path.action}</button>
             </div>
           </div>
         </section>
@@ -199,7 +199,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
         <PricingSection setActiveTab={setActiveTab} />
 
         {/* Principles */}
-        <section className="band bg-paper text-ink">
+        <section className="band bg-background text-fg">
           <div className="grid items-start gap-6 lg:grid-cols-12">
             <div className="lg:sticky lg:top-24 lg:col-span-4">
               <p className="label">How we work</p>
@@ -209,11 +209,11 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
             <MotionTile video={stoneVideo} poster={stonePoster} className="h-72 lg:sticky lg:top-24 lg:col-span-3 lg:h-[26rem]" />
             <ul className="grid gap-4 lg:col-span-5 lg:gap-6">
               {PRINCIPLES.map((item) => (
-                <li key={item.title} className="border border-[#e8e8e8] bg-white p-7">
+                <li key={item.title} className="border border-line bg-card p-7">
                   <p className="label">Our promise</p>
                   <p className="mt-10 text-2xl font-medium leading-tight tracking-[-0.02em]">{item.quote}</p>
                   <p className="mt-10 text-sm font-medium">{item.title}</p>
-                  <p className="mt-1 text-sm text-ink/70">{item.about}</p>
+                  <p className="mt-1 text-sm text-fg/70">{item.about}</p>
                 </li>
               ))}
             </ul>
@@ -229,15 +229,15 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
               <p className="mt-5 max-w-sm text-lg leading-snug lg:text-xl">Something else on your mind? Send it to us below.</p>
               <span aria-hidden="true" className="mt-auto hidden pt-16 text-[12rem] font-medium leading-[0.8] tracking-[-0.06em] text-white/30 lg:block">0{HOME_FAQ.length}</span>
             </div>
-            <div className="self-start bg-white p-2 text-ink sm:p-4 lg:col-span-8">
+            <div className="self-start bg-card p-2 text-fg sm:p-4 lg:col-span-8">
               {HOME_FAQ.map((item) => (
-                <details key={item.id} className="group border-t border-[#e8e8e8] first:border-t-0">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-4 py-6 text-xl font-medium leading-snug tracking-[-0.02em] transition-colors hover:bg-black hover:text-white sm:text-2xl [&::-webkit-details-marker]:hidden">
+                <details key={item.id} className="group border-t border-line first:border-t-0">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-4 py-6 text-xl font-medium leading-snug tracking-[-0.02em] transition-colors hover:bg-fg hover:text-on-fg sm:text-2xl [&::-webkit-details-marker]:hidden">
                     {item.question}
                     <Plus size={20} strokeWidth={1.5} aria-hidden="true" className="shrink-0 group-open:hidden" />
                     <Minus size={20} strokeWidth={1.5} aria-hidden="true" className="hidden shrink-0 group-open:block" />
                   </summary>
-                  <p className="max-w-2xl px-4 pb-7 pt-1 leading-relaxed text-ink/75">{item.answer}</p>
+                  <p className="max-w-2xl px-4 pb-7 pt-1 leading-relaxed text-fg/75">{item.answer}</p>
                 </details>
               ))}
             </div>
@@ -245,7 +245,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
         </section>
 
         {/* Question */}
-        <section className="band bg-paper text-ink">
+        <section className="band bg-background text-fg">
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-6">
             <div className="lg:col-span-4">
               <img src={figureSeated} alt="" loading="lazy" className="h-60 w-full object-cover lg:h-[18.75rem]" />

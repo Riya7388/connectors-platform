@@ -107,28 +107,28 @@ export const FileUpload: React.FC<FileUploadProps> = ({
 
   return (
     <div className="space-y-2">
-      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+      <label className="label-soft">
         {label}
       </label>
       
       {!fileUrl ? (
         <div
           onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors cursor-pointer bg-surface-container-low/20 
-            ${(error || localError) ? 'border-red-500/50 hover:border-red-500' : 'border-outline-variant/30 hover:border-primary/50'}
+          className={`border-2 border-dashed rounded-3xl p-6 text-center transition-colors cursor-pointer bg-surface-container-low/20 
+            ${(error || localError) ? 'border-red-500/50 hover:border-red-500' : 'border-line hover:border-fg'}
             ${isUploading ? 'opacity-50 pointer-events-none' : ''}`}
         >
           {isUploading ? (
             <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-2"></div>
           ) : (
-            capture === 'user' ? <Camera className="mx-auto text-on-surface-variant/50 mb-2" size={32} /> : <Upload className="mx-auto text-on-surface-variant/50 mb-2" size={32} />
+            capture === 'user' ? <Camera className="mx-auto text-faint mb-2" size={32} /> : <Upload className="mx-auto text-faint mb-2" size={32} />
           )}
           
           <p className="text-sm font-semibold text-on-surface">
             {isUploading ? 'Uploading...' : `Click to Upload`}
           </p>
           {helperText && (
-            <p className="text-xs text-on-surface-variant/70 mt-1">{helperText}</p>
+            <p className="text-xs text-faint mt-1">{helperText}</p>
           )}
           <input
             type="file"

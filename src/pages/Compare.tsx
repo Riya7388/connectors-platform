@@ -46,9 +46,9 @@ export const Compare: React.FC = () => {
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-[120px] pointer-events-none"></div>
         <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-secondary-container/10 rounded-full blur-[120px] pointer-events-none"></div>
 
-        <div className="relative z-10 max-w-xl w-full text-center glass-card p-10 md:p-14 rounded-3xl border border-white/10 shadow-2xl space-y-6">
+        <div className="relative z-10 max-w-xl w-full text-center glass-card p-10 md:p-14 rounded-3xl border border-fg/10 shadow-2xl space-y-6">
           <div className="w-20 h-20 mx-auto rounded-2xl kinetic-gradient flex items-center justify-center shadow-lg shadow-primary/20 neon-glow-primary">
-            <BrainCircuit size={40} className="text-white animate-pulse" />
+            <BrainCircuit size={40} className="text-fg animate-pulse" />
           </div>
           
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-xs font-semibold text-primary">
@@ -64,10 +64,10 @@ export const Compare: React.FC = () => {
             We're building something exciting! Our AI-powered college comparison and deep data synthesis engine will be launching shortly. Check back soon!
           </p>
 
-          <div className="pt-4 border-t border-white/5 flex justify-center">
+          <div className="pt-4 border-t border-fg/5 flex justify-center">
             <a
               href="/"
-              className="px-6 py-3 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-sm font-semibold transition-all duration-200 border border-white/10 hover:border-white/20"
+              className="px-6 py-3 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-sm font-semibold transition-all duration-200 border border-fg/10 hover:border-fg/20"
             >
               Return to Home
             </a>
@@ -208,14 +208,14 @@ export const Compare: React.FC = () => {
         </section>
 
         <section className="mb-12">
-          <form onSubmit={handleCompare} className="glass-card p-8 rounded-2xl relative border border-white/10">
+          <form onSubmit={handleCompare} className="glass-card p-8 rounded-2xl relative border border-fg/10">
             {error && (
               <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-center font-medium">
                 {error}
               </div>
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative">
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 hidden md:flex w-12 h-12 rounded-full kinetic-gradient items-center justify-center font-bold text-lg text-ink shadow-lg border-2 border-background z-10">
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 hidden md:flex w-12 h-12 rounded-full kinetic-gradient items-center justify-center font-bold text-lg text-on-fg shadow-lg border-2 border-background z-10">
                 VS
               </div>
 
@@ -258,7 +258,7 @@ export const Compare: React.FC = () => {
               <button 
                 type="submit"
                 disabled={loading}
-                className="px-8 py-4 kinetic-gradient text-ink font-bold rounded-full text-base neon-glow-primary hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
+                className="px-8 py-4 kinetic-gradient text-on-fg font-bold rounded-full text-base neon-glow-primary hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
               >
                 <Sparkles size={18} className={loading ? "animate-spin" : ""} /> {loading ? "Analyzing..." : "Generate Comparison"}
               </button>
@@ -289,7 +289,7 @@ export const Compare: React.FC = () => {
         {showReport && college1Data && college2Data && (
           <div ref={reportRef} className="p-4 rounded-xl">
             <section className="space-y-8 animate-fade-in">
-              <div className="flex flex-col md:flex-row gap-6 items-center glass-card p-6 rounded-2xl border border-white/10">
+              <div className="flex flex-col md:flex-row gap-6 items-center glass-card p-6 rounded-2xl border border-fg/10">
                 <div className="p-4 bg-primary/10 rounded-full text-primary">
                   <BarChart3 size={32} />
                 </div>
@@ -307,7 +307,7 @@ export const Compare: React.FC = () => {
                 </div>
               </div>
 
-              <div className="glass-card rounded-2xl overflow-hidden border border-white/10">
+              <div className="glass-card rounded-2xl overflow-hidden border border-fg/10">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
@@ -319,7 +319,7 @@ export const Compare: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-outline-variant/10 text-sm">
-                      <tr className="hover:bg-white/5 transition-colors">
+                      <tr className="hover:bg-fg/5 transition-colors">
                         <td className="p-4 font-semibold text-on-surface flex items-center gap-2">
                           <Star size={16} className="text-yellow-400" /> NIRF Engineering Rank
                         </td>
@@ -330,7 +330,7 @@ export const Compare: React.FC = () => {
                             college1Data.nirf_rank < college2Data.nirf_rank ? college1Data.name : college2Data.name}
                         </td>
                       </tr>
-                      <tr className="hover:bg-white/5 transition-colors bg-white/[0.01]">
+                      <tr className="hover:bg-fg/5 transition-colors bg-fg/[0.01]">
                         <td className="p-4 font-semibold text-on-surface flex items-center gap-2">
                           <Flame size={16} className="text-orange-500" /> Avg Placement Package
                         </td>
@@ -347,7 +347,7 @@ export const Compare: React.FC = () => {
                             college1Data.avg_placement_package_lpa > college2Data.avg_placement_package_lpa ? college1Data.name : college2Data.name}
                         </td>
                       </tr>
-                      <tr className="hover:bg-white/5 transition-colors">
+                      <tr className="hover:bg-fg/5 transition-colors">
                         <td className="p-4 font-semibold text-on-surface flex items-center gap-2">
                           <IndianRupee size={16} className="text-green-400" /> Fees (4 Yrs, No Hostel)
                         </td>
@@ -378,7 +378,7 @@ export const Compare: React.FC = () => {
                             college1Data.total_fees_4_years_inr < college2Data.total_fees_4_years_inr ? college1Data.name : college2Data.name}
                         </td>
                       </tr>
-                      <tr className="hover:bg-white/5 transition-colors bg-white/[0.01]">
+                      <tr className="hover:bg-fg/5 transition-colors bg-fg/[0.01]">
                         <td className="p-4 font-semibold text-on-surface flex items-center gap-2">
                           <MapPin size={16} className="text-blue-400" /> Location
                         </td>
@@ -386,7 +386,7 @@ export const Compare: React.FC = () => {
                         <td className="p-4">{college2Data.city}, {college2Data.state}</td>
                         <td className="p-4 text-on-surface-variant italic">Informational</td>
                       </tr>
-                      <tr className="hover:bg-white/5 transition-colors">
+                      <tr className="hover:bg-fg/5 transition-colors">
                         <td className="p-4 font-semibold text-on-surface flex items-center gap-2">
                           <Users size={16} className="text-purple-400" /> Available Mentors
                         </td>

@@ -171,13 +171,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
         );
       case "declined":
         return (
-          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface-container-high text-on-surface-variant border border-white/10">
+          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface-container-high text-on-surface-variant border border-fg/10">
             <XCircle size={14} /> Declined
           </span>
         );
       case "not_held":
         return (
-          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface-container-high text-on-surface-variant border border-white/10">
+          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface-container-high text-on-surface-variant border border-fg/10">
             <XCircle size={14} /> Did not take place
           </span>
         );
@@ -225,7 +225,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
           My Sent Requests
         </h2>
         {myRequests.length === 0 ? (
-          <div className="glass-card p-10 rounded-3xl text-center border border-white/5">
+          <div className="glass-card p-10 rounded-3xl text-center border border-fg/5">
             <p className="text-on-surface-variant mb-4">You haven't sent any mentorship requests yet.</p>
             <button 
               onClick={() => setActiveTab("find-mentor")}
@@ -239,7 +239,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
             {myRequests.map((req) => {
               const expired = isExpired(req);
               return (
-                <div key={req.id} className="bg-surface-container-low border border-white/5 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:border-white/10">
+                <div key={req.id} className="bg-surface-container-low border border-fg/5 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:border-fg/10">
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-surface-container">
                       {req.mentors?.profile_photo_url ? (
@@ -260,7 +260,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
                     <div className="flex items-center gap-3 flex-wrap">
                       {renderStatusBadge(req.status, expired)}
                       {(!expired && (req.status === "time_confirmed" || req.status === "completed") && req.confirmed_date && req.confirmed_time) && (
-                        <span className="text-xs text-on-surface-variant font-medium flex items-center gap-1.5 whitespace-nowrap bg-surface-container-high px-2 py-1 rounded-md border border-white/5">
+                        <span className="text-xs text-on-surface-variant font-medium flex items-center gap-1.5 whitespace-nowrap bg-surface-container-high px-2 py-1 rounded-md border border-fg/5">
                           📅 {formatSlot(req.confirmed_date, req.confirmed_time)}
                         </span>
                       )}
@@ -269,7 +269,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
                     {(!expired && (req.status === "accepted" || req.status === "time_confirmed" || req.status === "completed")) && (
                       <button
                         onClick={() => setActiveTab(`chat/${req.id}`)}
-                        className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary-fixed rounded-full font-bold text-sm hover:scale-105 transition-transform shadow-[0_0_15px_rgba(255,255,255,0.3)]"
+                        className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary-fixed rounded-full font-bold text-sm hover:scale-105 transition-transform shadow-[0_0_15px_rgb(var(--fg)/0.3)]"
                       >
                         <MessageSquare size={16} /> {req.status !== "completed" ? "Chat" : ratedIds.has(req.id) ? "View" : "Rate"}
                       </button>
@@ -293,12 +293,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
 
       {/* Mentor: Incoming Requests */}
       {isMentor && (
-        <div className="space-y-6 pt-8 border-t border-white/10">
+        <div className="space-y-6 pt-8 border-t border-fg/10">
           <h2 className="text-2xl font-bold text-on-surface flex items-center gap-2">
             Incoming Mentorship Requests
           </h2>
           {incomingRequests.length === 0 ? (
-            <div className="bg-surface-container-low p-10 rounded-3xl text-center border border-white/5">
+            <div className="bg-surface-container-low p-10 rounded-3xl text-center border border-fg/5">
               <p className="text-on-surface-variant">You have no incoming requests right now.</p>
             </div>
           ) : (
@@ -306,7 +306,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
               {incomingRequests.map((req) => {
                 const expired = isExpired(req);
                 return (
-                  <div key={req.id} className="bg-surface-container border border-white/5 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 transition-all hover:border-white/10">
+                  <div key={req.id} className="bg-surface-container border border-fg/5 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 transition-all hover:border-fg/10">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>
                         {/* Cannot fetch user metadata directly on client, display Student UUID */}
@@ -316,7 +316,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
                       <div className="flex items-center gap-3 flex-wrap justify-end sm:justify-start">
                         {renderStatusBadge(req.status, expired)}
                         {(!expired && (req.status === "time_confirmed" || req.status === "completed") && req.confirmed_date && req.confirmed_time) && (
-                          <span className="text-xs text-on-surface-variant font-medium flex items-center gap-1.5 whitespace-nowrap bg-surface-container-high px-2 py-1 rounded-md border border-white/5">
+                          <span className="text-xs text-on-surface-variant font-medium flex items-center gap-1.5 whitespace-nowrap bg-surface-container-high px-2 py-1 rounded-md border border-fg/5">
                             📅 {formatSlot(req.confirmed_date, req.confirmed_time)}
                           </span>
                         )}
@@ -324,7 +324,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
                     </div>
 
                     {req.initial_message && (
-                      <div className="bg-surface-container-low p-4 rounded-xl text-sm text-on-surface-variant border border-white/5 italic">
+                      <div className="bg-surface-container-low p-4 rounded-xl text-sm text-on-surface-variant border border-fg/5 italic">
                         "{req.initial_message}"
                       </div>
                     )}
@@ -350,7 +350,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
                       <div className="flex justify-end mt-2">
                         <button
                           onClick={() => setActiveTab(`chat/${req.id}`)}
-                          className="flex items-center gap-2 px-6 py-2.5 bg-primary text-on-primary-fixed rounded-full font-bold text-sm hover:scale-105 transition-transform shadow-[0_0_15px_rgba(255,255,255,0.3)]"
+                          className="flex items-center gap-2 px-6 py-2.5 bg-primary text-on-primary-fixed rounded-full font-bold text-sm hover:scale-105 transition-transform shadow-[0_0_15px_rgb(var(--fg)/0.3)]"
                         >
                           <MessageSquare size={16} /> {req.status === "completed" ? "View Session" : "Open Chat"}
                         </button>

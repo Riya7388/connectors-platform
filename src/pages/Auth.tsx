@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { supabase } from "../supabase";
-import { Mail, Lock, LogIn, UserPlus, Zap } from "lucide-react";
+import { Mail, Lock, LogIn, UserPlus } from "lucide-react";
+import { PageGlow, Panel } from "../components/PageShell";
 
 interface AuthProps {
   setActiveTab: (tab: string) => void;
@@ -95,15 +96,13 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-12 relative overflow-hidden">
-      {/* Ambient background glows */}
-      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] bg-secondary-container/10 rounded-full blur-[100px] pointer-events-none" />
+      <PageGlow />
 
       <div className="w-full max-w-md relative z-10">
         {/* Brand header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 mb-4">
-            <span className="text-3xl font-black tracking-[-0.05em] text-white">
+            <span className="text-3xl font-black tracking-[-0.05em] text-fg">
               connectors
             </span>
           </div>
@@ -118,11 +117,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
         </div>
 
         {/* Card */}
-        <div className="glass-card p-8 rounded-3xl border border-white/10 shadow-2xl relative overflow-hidden">
-          {/* Card inner glow */}
-          <div className="absolute -top-16 -right-16 w-36 h-36 bg-primary/20 rounded-full blur-2xl pointer-events-none" />
-          <div className="absolute -bottom-16 -left-16 w-36 h-36 bg-secondary-container/20 rounded-full blur-2xl pointer-events-none" />
-
+        <Panel className="p-8">
           <div className="relative z-10 space-y-5">
             {/* Status message */}
             {message && (
@@ -142,7 +137,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
               type="button"
               onClick={handleGoogleSignIn}
               disabled={googleLoading}
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 hover:border-white/30 text-sm font-semibold text-on-surface transition-all duration-200 hover:shadow-[0_0_20px_rgba(255,255,255,0.08)] disabled:opacity-50 disabled:cursor-not-allowed group"
+              className="btn-soft w-full"
             >
               {googleLoading ? (
                 <div className="w-5 h-5 border-2 border-on-surface-variant border-t-transparent rounded-full animate-spin" />
@@ -155,7 +150,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
             {/* Divider */}
             <div className="flex items-center gap-3">
               <div className="flex-1 h-px bg-outline-variant/20" />
-              <span className="text-xs text-on-surface-variant/50 font-medium uppercase tracking-wider">
+              <span className="text-xs text-faint font-medium uppercase tracking-wider">
                 or
               </span>
               <div className="flex-1 h-px bg-outline-variant/20" />
@@ -165,7 +160,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
             <form onSubmit={handleAuth} className="space-y-4">
               {/* Email */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+                <label className="label-soft">
                   Email
                 </label>
                 <div className="relative">
@@ -173,7 +168,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:shadow-[0_0_14px_rgba(255,255,255,0.2)] outline-none text-on-surface transition-all duration-200 placeholder:text-on-surface-variant/40"
+                    className="input-soft pl-11"
                     placeholder="you@example.com"
                     required
                     autoComplete="email"
@@ -187,7 +182,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
 
               {/* Password */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+                <label className="label-soft">
                   Password
                 </label>
                 <div className="relative">
@@ -195,7 +190,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:shadow-[0_0_14px_rgba(255,255,255,0.2)] outline-none text-on-surface transition-all duration-200 placeholder:text-on-surface-variant/40"
+                    className="input-soft pl-11"
                     placeholder="••••••••"
                     required
                     minLength={6}
@@ -212,10 +207,10 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full kinetic-gradient text-ink font-bold text-sm px-8 py-3.5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2 shadow-lg shadow-primary/30 hover:shadow-primary/50 hover:shadow-xl mt-2"
+                className="btn-main mt-2 w-full"
               >
                 {loading ? (
-                  <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
+                  <div className="animate-spin w-5 h-5 border-2 border-on-fg border-t-transparent rounded-full" />
                 ) : isLogin ? (
                   <>
                     <LogIn size={17} /> Sign In
@@ -245,9 +240,9 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
               </p>
             </div>
           </div>
-        </div>
+        </Panel>
 
-        <p className="text-center text-xs text-on-surface-variant/40 mt-6">
+        <p className="text-center text-xs text-faint mt-6">
           By continuing, you agree to Connectors' Terms of Service and Privacy Policy.
         </p>
       </div>

@@ -68,7 +68,7 @@ export const SessionFollowUp: React.FC<SessionFollowUpProps> = ({ booking, isMen
   }
   if (!asks && !canRate) {
     return booking.status === "time_confirmed" && answered ? (
-      <p className="rounded-xl border border-white/10 bg-surface-container p-4 text-sm text-on-surface-variant">
+      <p className="rounded-xl border border-fg/10 bg-surface-container p-4 text-sm text-on-surface-variant">
         Thanks for confirming. We're waiting for {otherName} to confirm too.
       </p>
     ) : null;
@@ -95,7 +95,7 @@ export const SessionFollowUp: React.FC<SessionFollowUpProps> = ({ booking, isMen
             <div className="flex flex-col sm:flex-row gap-3">
               <textarea value={review} onChange={(e) => setReview(e.target.value)} maxLength={2000} rows={2}
                 aria-label="Written review (optional)" placeholder="What helped? (optional)"
-                className="flex-1 bg-surface-container border border-white/10 rounded-xl p-3 text-sm text-on-surface outline-none focus:border-primary/50" />
+                className="flex-1 bg-surface-container border border-fg/10 rounded-xl p-3 text-sm text-on-surface outline-none focus:border-primary/50" />
               <button type="submit" disabled={saving}
                 className="sm:self-end px-6 py-3 bg-primary text-on-primary-fixed rounded-xl font-bold text-sm disabled:opacity-50 flex items-center justify-center gap-2">
                 {saving && <Loader2 size={16} className="animate-spin" />} Submit rating
@@ -118,7 +118,7 @@ export const SessionFollowUp: React.FC<SessionFollowUpProps> = ({ booking, isMen
               <CheckCircle2 size={16} /> Yes, it did
             </button>
             <button type="button" disabled={saving} onClick={() => answer(false)}
-              className="flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container text-on-surface border border-white/10 text-sm font-bold disabled:opacity-50">
+              className="flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container text-on-surface border border-fg/10 text-sm font-bold disabled:opacity-50">
               <XCircle size={16} /> No
             </button>
           </div>

@@ -72,7 +72,7 @@ export const AdminCleanup: React.FC = () => {
     load();
   };
 
-  if (loading) return <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-[#F4F4F2]" /></div>;
+  if (loading) return <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-fg" /></div>;
   const allSelected = bookings.length > 0 && selected.size === bookings.length;
 
   return (
@@ -83,14 +83,14 @@ export const AdminCleanup: React.FC = () => {
       <section className="space-y-4" aria-labelledby="old-sessions">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <h2 id="old-sessions" className="text-lg font-bold text-white">Old unfinished sessions ({bookings.length})</h2>
-            <p className="text-sm text-[#A1A1AA]">Anything with a payment, a rating or a report is never listed here.</p>
+            <h2 id="old-sessions" className="text-lg font-bold text-fg">Old unfinished sessions ({bookings.length})</h2>
+            <p className="text-sm text-muted">Anything with a payment, a rating or a report is never listed here.</p>
           </div>
           {selected.size > 0 && (confirming ? (
             <div className="flex items-center gap-2">
-              <span className="text-sm text-white">Remove {selected.size} with their chats? This can't be undone.</span>
+              <span className="text-sm text-fg">Remove {selected.size} with their chats? This can't be undone.</span>
               <button disabled={busy} onClick={remove} className="px-4 py-2 rounded-xl text-xs font-bold bg-red-500 text-white disabled:opacity-50">Remove</button>
-              <button onClick={() => setConfirming(false)} className="px-3 py-2 text-xs font-bold text-[#A1A1AA]">Cancel</button>
+              <button onClick={() => setConfirming(false)} className="px-3 py-2 text-xs font-bold text-muted">Cancel</button>
             </div>
           ) : (
             <button onClick={() => setConfirming(true)} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-red-500/10 text-red-400 border border-red-500/30">
@@ -99,25 +99,25 @@ export const AdminCleanup: React.FC = () => {
           ))}
         </div>
         {bookings.length === 0 ? (
-          <p className="bg-[#141417] border border-white/10 rounded-2xl p-8 text-center text-sm text-[#A1A1AA]">Nothing to clean up.</p>
+          <p className="bg-card border border-fg/10 rounded-2xl p-8 text-center text-sm text-muted">Nothing to clean up.</p>
         ) : (
-          <div className="bg-[#141417] border border-white/10 rounded-2xl overflow-x-auto">
+          <div className="bg-card border border-fg/10 rounded-2xl overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="text-xs text-[#A1A1AA] border-b border-white/10">
+              <thead className="text-xs text-muted border-b border-fg/10">
                 <tr>
                   <th className="p-4 w-10"><input type="checkbox" aria-label="Select all" checked={allSelected}
                     onChange={() => { setConfirming(false); setSelected(allSelected ? new Set() : new Set(bookings.map((b) => b.id))); }} /></th>
                   <th className="p-4">Student</th><th className="p-4">Mentor</th><th className="p-4">Why it's here</th><th className="p-4">Requested</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-fg/5">
                 {bookings.map((b) => (
                   <tr key={b.id}>
                     <td className="p-4"><input type="checkbox" aria-label={`Select request from ${b.student_name}`} checked={selected.has(b.id)} onChange={() => toggle(b.id)} /></td>
-                    <td className="p-4 text-white">{b.student_name || "Student"}</td>
-                    <td className="p-4 text-white">{b.mentor_name || "Unknown"}</td>
-                    <td className="p-4 text-[#A1A1AA]">{WHY[b.status] || b.status}</td>
-                    <td className="p-4 text-[#A1A1AA] whitespace-nowrap">{day(b.created_at)}</td>
+                    <td className="p-4 text-fg">{b.student_name || "Student"}</td>
+                    <td className="p-4 text-fg">{b.mentor_name || "Unknown"}</td>
+                    <td className="p-4 text-muted">{WHY[b.status] || b.status}</td>
+                    <td className="p-4 text-muted whitespace-nowrap">{day(b.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -129,30 +129,30 @@ export const AdminCleanup: React.FC = () => {
       <section className="space-y-4" aria-labelledby="inactive-mentors">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <h2 id="inactive-mentors" className="text-lg font-bold text-white">Inactive mentors</h2>
-            <p className="text-sm text-[#A1A1AA]">Hiding a mentor keeps their account and past sessions. You can restore them at any time.</p>
+            <h2 id="inactive-mentors" className="text-lg font-bold text-fg">Inactive mentors</h2>
+            <p className="text-sm text-muted">Hiding a mentor keeps their account and past sessions. You can restore them at any time.</p>
           </div>
-          <label className="text-sm text-[#A1A1AA]">
+          <label className="text-sm text-muted">
             Not active for{" "}
-            <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="bg-[#1C1C21] border border-white/10 rounded-lg px-2 py-1.5 text-white">
+            <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="bg-inset border border-fg/10 rounded-lg px-2 py-1.5 text-fg">
               {[30, 60, 90, 180].map((n) => <option key={n} value={n}>{n} days</option>)}
             </select>
           </label>
         </div>
         {mentors.length === 0 ? (
-          <p className="bg-[#141417] border border-white/10 rounded-2xl p-8 text-center text-sm text-[#A1A1AA]">Every mentor has been active recently.</p>
+          <p className="bg-card border border-fg/10 rounded-2xl p-8 text-center text-sm text-muted">Every mentor has been active recently.</p>
         ) : (
-          <ul className="bg-[#141417] border border-white/10 rounded-2xl divide-y divide-white/5">
+          <ul className="bg-card border border-fg/10 rounded-2xl divide-y divide-fg/5">
             {mentors.map((m) => (
               <li key={m.mentor_id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="font-semibold text-white">{m.full_name} {m.is_archived && <span className="text-xs text-[#A1A1AA]">(hidden)</span>}</p>
-                  <p className="text-xs text-[#A1A1AA]">
+                  <p className="font-semibold text-fg">{m.full_name} {m.is_archived && <span className="text-xs text-muted">(hidden)</span>}</p>
+                  <p className="text-xs text-muted">
                     Last active: {day(m.last_active_at)} · {m.completed_sessions} completed · {m.open_bookings} open
                   </p>
                 </div>
                 <button disabled={busy} onClick={() => setArchived(m, !m.is_archived)}
-                  className="shrink-0 px-4 py-2 rounded-xl text-xs font-bold bg-[#1C1C21] text-white border border-white/10 disabled:opacity-50">
+                  className="shrink-0 px-4 py-2 rounded-xl text-xs font-bold bg-inset text-fg border border-fg/10 disabled:opacity-50">
                   {m.is_archived ? "Restore" : "Hide"}
                 </button>
               </li>

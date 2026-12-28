@@ -38,19 +38,19 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, callToAction = fal
 
   return (
     <>
-      <footer className="w-full bg-white text-ink">
+      <footer className="w-full bg-card text-fg">
         {callToAction && (
           <div className="px-4 pt-20 sm:px-8 lg:pt-24">
             <p className="label">Been through it already?</p>
             <h2 className="display-2 mt-7 max-w-5xl">Someone is standing where you stood. Show them the way.</h2>
-            <button onClick={() => setActiveTab("become-mentor")} className="btn-square mt-7 bg-ink text-white hover:bg-ink/80">
+            <button onClick={() => setActiveTab("become-mentor")} className="btn-square mt-7 bg-fg text-on-fg hover:bg-fg/80">
               Become a mentor
             </button>
           </div>
         )}
         <div className={`px-4 pb-8 sm:px-8 ${callToAction ? "pt-16 lg:pt-20" : "pt-8"}`}>
-          <div className={`flex flex-col justify-between gap-5 text-sm lg:flex-row lg:items-center ${callToAction ? "border-t border-[#e8e8e8] pt-7" : ""}`}>
-            <p className="text-ink/70">© 2026 Connectors. Built for students chasing their next big goal.</p>
+          <div className={`flex flex-col justify-between gap-5 text-sm lg:flex-row lg:items-center ${callToAction ? "border-t border-line pt-7" : ""}`}>
+            <p className="text-fg/70">© 2026 Connectors. Built for students chasing their next big goal.</p>
             <ul className="flex flex-wrap gap-x-6 gap-y-3 font-medium">
               {[["Find mentors", "find-mentor"], ["Become a mentor", "become-mentor"], ["FAQ", "faq"], ["Terms", "terms"]].map(([label, tab]) => (
                 <li key={tab}>
@@ -79,7 +79,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, callToAction = fal
           aria-modal="true"
           aria-labelledby="contact-modal-title"
         >
-          <div className="glass-card w-full max-w-md p-6 sm:p-7 rounded-3xl border border-white/15 bg-surface-container-low/95 shadow-2xl relative overflow-hidden">
+          <div className="glass-card w-full max-w-md p-6 sm:p-7 rounded-3xl border border-fg/15 bg-surface-container-low/95 shadow-2xl relative overflow-hidden">
 
             {/* Modal Header */}
             <div className="flex items-center justify-between mb-4 relative z-10">
@@ -94,7 +94,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, callToAction = fal
               <button
                 type="button"
                 onClick={() => setContactModalOpen(false)}
-                className="p-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-fg/10 transition-colors"
                 aria-label="Close modal"
               >
                 <X size={18} />
@@ -108,7 +108,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, callToAction = fal
               </p>
 
               {/* Email Address Display */}
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container-lowest border border-white/10 text-on-surface text-sm font-medium">
+              <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container-lowest border border-fg/10 text-on-surface text-sm font-medium">
                 <span className="truncate mr-2 font-mono text-xs sm:text-sm text-primary">
                   {SUPPORT_EMAIL}
                 </span>
@@ -122,7 +122,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, callToAction = fal
                 {/* 1. Send email */}
                 <a
                   href={`mailto:${SUPPORT_EMAIL}?subject=Connectors%20-%20Question`}
-                  className="w-full kinetic-gradient text-ink font-semibold text-sm px-4 py-3 rounded-xl hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 shadow-lg shadow-primary/25"
+                  className="w-full kinetic-gradient text-on-fg font-semibold text-sm px-4 py-3 rounded-xl hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 shadow-lg shadow-primary/25"
                 >
                   <Mail size={16} />
                   Send email
@@ -135,7 +135,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, callToAction = fal
                   )}&su=Connectors%20-%20Question`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full border border-white/15 bg-white/5 hover:bg-white/10 hover:border-white/25 text-on-surface font-semibold text-sm px-4 py-3 rounded-xl transition-all duration-200 flex items-center justify-center gap-2"
+                  className="w-full border border-fg/15 bg-fg/5 hover:bg-fg/10 hover:border-fg/25 text-on-surface font-semibold text-sm px-4 py-3 rounded-xl transition-all duration-200 flex items-center justify-center gap-2"
                 >
                   <ExternalLink size={16} className="text-primary" />
                   Open in Gmail
@@ -145,7 +145,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, callToAction = fal
                 <button
                   type="button"
                   onClick={handleCopyEmail}
-                  className="w-full border border-white/10 bg-transparent hover:bg-white/5 text-on-surface-variant hover:text-on-surface font-medium text-sm px-4 py-2.5 rounded-xl transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full border border-fg/10 bg-transparent hover:bg-fg/5 text-on-surface-variant hover:text-on-surface font-medium text-sm px-4 py-2.5 rounded-xl transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {copied ? (
                     <>

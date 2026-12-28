@@ -158,7 +158,7 @@ export const OpeningReveal: React.FC<OpeningRevealProps> = ({ word, question, be
   }, [live, beads]);
 
   return (
-    <div ref={rootRef} className="sticky top-0 h-lvh overflow-hidden bg-white">
+    <div ref={rootRef} className="sticky top-0 h-lvh overflow-hidden bg-card">
       <div ref={layerRef} aria-hidden="true" className="absolute inset-0 bg-[#4C6B7B] [mask-repeat:no-repeat]" style={{ visibility: "hidden" }}>
         {live ? (
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />

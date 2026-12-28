@@ -523,10 +523,10 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
         <ArrowLeft size={16} /> Back to Dashboard
       </button>
 
-      <div className="glass-card flex-1 rounded-3xl border border-white/10 flex flex-col overflow-hidden shadow-2xl relative">
+      <div className="glass-card flex-1 rounded-3xl border border-fg/10 flex flex-col overflow-hidden shadow-2xl relative">
         
         {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-white/5 flex items-center justify-between bg-surface-container/50">
+        <div className="p-4 sm:p-6 border-b border-fg/5 flex items-center justify-between bg-surface-container/50">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-primary/20">
               {isMentorView ? (
@@ -564,7 +564,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
 
         {/* Status / Confirmation Banner */}
         {showSessionBlock && (
-          <div className="bg-surface-container-low border-b border-white/5 p-4 flex flex-col gap-4">
+          <div className="bg-surface-container-low border-b border-fg/5 p-4 flex flex-col gap-4">
             
             {/* Time Info */}
             <div className="flex items-center gap-3">
@@ -594,7 +594,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
               {isMentorView && isTimeConfirmed && !request.needs_review && !request.student_outcome && !request.mentor_outcome && (
                 <button
                   onClick={handleRescheduleClick}
-                  className="px-3 py-1.5 bg-surface-container hover:bg-surface-container-highest text-on-surface rounded-full text-xs font-bold border border-white/10 transition-colors flex items-center gap-1.5"
+                  className="px-3 py-1.5 bg-surface-container hover:bg-surface-container-highest text-on-surface rounded-full text-xs font-bold border border-fg/10 transition-colors flex items-center gap-1.5"
                 >
                   <CalendarIcon size={14} /> Reschedule
                 </button>
@@ -617,7 +617,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
             />
 
             {needsPayment && isMentorView && (
-              <p className="bg-surface-container-high rounded-xl p-4 border border-white/10 text-sm text-on-surface-variant flex items-center gap-2">
+              <p className="bg-surface-container-high rounded-xl p-4 border border-fg/10 text-sm text-on-surface-variant flex items-center gap-2">
                 <Hourglass size={16} className="shrink-0" />
                 Waiting for the student to pay. The slot is released{request.payment_due_at ? ` on ${formatDateTime(request.payment_due_at)}` : ""} if they don't.
               </p>
@@ -661,7 +661,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
 
             {/* Meet Link Section */}
             {isPaidOrFree && (
-              <div className="bg-surface-container-high rounded-xl p-4 border border-white/10">
+              <div className="bg-surface-container-high rounded-xl p-4 border border-fg/10">
                 {request.meet_link ? (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
@@ -686,7 +686,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
                 ) : (
                   isMentorView ? (
                     <div className="flex flex-col gap-4">
-                      <div className="bg-surface-container-low p-4 rounded-xl border border-white/5">
+                      <div className="bg-surface-container-low p-4 rounded-xl border border-fg/5">
                         <div className="flex items-start gap-3">
                           <div className="mt-1 shrink-0">
                             <Video size={20} className="text-primary" />
@@ -696,7 +696,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
                               📹 Add Your Session Link
                               <div className="group relative cursor-help">
                                 <span className="text-on-surface-variant hover:text-primary transition-colors text-[10px] inline-flex items-center justify-center w-4 h-4 rounded-full border border-current font-bold">i</span>
-                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-3 bg-surface-container-highest border border-white/10 rounded-xl text-xs text-on-surface shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-10 pointer-events-none">
+                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-3 bg-surface-container-highest border border-fg/10 rounded-xl text-xs text-on-surface shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-10 pointer-events-none">
                                   Don't have a Google Meet link yet? Click 'Create Google Meet', sign in with your Google account if asked, then copy the link from your browser's address bar and paste it below.
                                 </div>
                               </div>
@@ -724,7 +724,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
                               placeholder="Paste your Meet link here..." 
                               value={meetLinkInput} 
                               onChange={e => { setMeetLinkInput(e.target.value); if (meetLinkError) setMeetLinkError(""); }}
-                              className="w-full bg-surface-container border border-white/10 rounded-xl pl-10 pr-3 py-2 text-sm text-on-surface focus:border-primary/50 outline-none" 
+                              className="w-full bg-surface-container border border-fg/10 rounded-xl pl-10 pr-3 py-2 text-sm text-on-surface focus:border-primary/50 outline-none" 
                             />
                           </div>
                           {meetLinkError && (
@@ -757,22 +757,22 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
 
         {/* Confirm Form Overlay */}
         {showConfirmForm && (
-          <div className="absolute top-[80px] left-0 w-full z-10 bg-surface-container-high border-b border-white/10 p-6 shadow-2xl animate-fade-in-down">
+          <div className="absolute top-[80px] left-0 w-full z-10 bg-surface-container-high border-b border-fg/10 p-6 shadow-2xl animate-fade-in-down">
             <h3 className="text-lg font-bold text-on-surface mb-4">{isRescheduling ? "Reschedule Session" : "Confirm Session Details"}</h3>
             <form onSubmit={isRescheduling ? handleRescheduleSession : handleConfirmSession} className="flex flex-col sm:flex-row gap-4 items-end">
               <div className="w-full sm:w-auto flex-1">
                 <label htmlFor="confirm-date" className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">Date</label>
-                <input id="confirm-date" type="date" required min={todayIST()} value={confirmDate} onChange={e => { setConfirmDate(e.target.value); setScheduleError(""); }} className="w-full bg-surface-container border border-white/10 rounded-xl p-3 text-on-surface focus:border-primary/50 outline-none" />
+                <input id="confirm-date" type="date" required min={todayIST()} value={confirmDate} onChange={e => { setConfirmDate(e.target.value); setScheduleError(""); }} className="w-full bg-surface-container border border-fg/10 rounded-xl p-3 text-on-surface focus:border-primary/50 outline-none" />
               </div>
               <div className="w-full sm:w-auto flex-1">
                 <label htmlFor="confirm-time" className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">Time (IST)</label>
-                <input id="confirm-time" type="time" required value={confirmTime} onChange={e => { setConfirmTime(e.target.value); setScheduleError(""); }} className="w-full bg-surface-container border border-white/10 rounded-xl p-3 text-on-surface focus:border-primary/50 outline-none" />
+                <input id="confirm-time" type="time" required value={confirmTime} onChange={e => { setConfirmTime(e.target.value); setScheduleError(""); }} className="w-full bg-surface-container border border-fg/10 rounded-xl p-3 text-on-surface focus:border-primary/50 outline-none" />
               </div>
               <div className="w-full sm:w-auto flex-1">
                 <label className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">
                   Duration (Requested by Student)
                 </label>
-                <div className="w-full bg-surface-container/70 border border-white/10 rounded-xl p-3 text-on-surface text-sm font-semibold flex items-center justify-between opacity-90 cursor-not-allowed">
+                <div className="w-full bg-surface-container/70 border border-fg/10 rounded-xl p-3 text-on-surface text-sm font-semibold flex items-center justify-between opacity-90 cursor-not-allowed">
                   <span>
                     {(() => {
                       const mins = parseInt(confirmDuration || "30");
@@ -801,7 +801,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
         <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
           {request.initial_message && (
             <div className="flex justify-center mb-8">
-              <div className="bg-surface-container-low border border-white/5 rounded-2xl p-4 max-w-lg text-center text-sm text-on-surface-variant italic">
+              <div className="bg-surface-container-low border border-fg/5 rounded-2xl p-4 max-w-lg text-center text-sm text-on-surface-variant italic">
                 <p className="font-bold text-on-surface not-italic mb-1 text-xs uppercase tracking-wider">Initial Request Message</p>
                 "{request.initial_message}"
               </div>
@@ -810,7 +810,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
 
           {request.status === "accepted" && (
             <div className="flex justify-center my-4 w-full">
-              <p className="bg-surface-container-high/50 border border-white/5 rounded-2xl p-4 max-w-md text-center text-sm text-on-surface-variant font-medium">
+              <p className="bg-surface-container-high/50 border border-fg/5 rounded-2xl p-4 max-w-md text-center text-sm text-on-surface-variant font-medium">
                 Agree on a time here, then your mentor confirms it. You have 10 messages, so please use them wisely.
               </p>
             </div>
@@ -827,7 +827,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
             if (msg.is_system) {
               return (
                 <div key={msg.id} className="flex justify-center my-4 w-full">
-                  <div className="bg-surface-container-high/50 border border-white/5 rounded-2xl p-4 max-w-md text-center text-sm text-on-surface-variant font-medium">
+                  <div className="bg-surface-container-high/50 border border-fg/5 rounded-2xl p-4 max-w-md text-center text-sm text-on-surface-variant font-medium">
                     {msg.message}
                   </div>
                 </div>
@@ -840,7 +840,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
                 <div className={`max-w-[85%] sm:max-w-[70%] p-4 rounded-2xl ${
                   isMe 
                     ? 'bg-primary text-on-primary-fixed rounded-tr-sm' 
-                    : 'bg-surface-container text-on-surface rounded-tl-sm border border-white/5'
+                    : 'bg-surface-container text-on-surface rounded-tl-sm border border-fg/5'
                 }`}>
                   <p className="whitespace-pre-wrap leading-relaxed text-sm sm:text-base">{msg.message}</p>
                 </div>
@@ -860,7 +860,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
 
         {/* Input Area */}
         {isClosed && !isCompleted && (
-          <div className="p-4 sm:p-6 bg-surface-container-low border-t border-white/5 text-center text-sm text-on-surface-variant">
+          <div className="p-4 sm:p-6 bg-surface-container-low border-t border-fg/5 text-center text-sm text-on-surface-variant">
             {request.status === "expired" && "This request has expired. "}
             {request.status === "declined" && "This request was declined. "}
             {request.status === "not_held" && "This session did not take place. "}
@@ -870,7 +870,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
           </div>
         )}
         {!isClosed && request.status !== "pending" && (
-          <div className="p-4 sm:p-6 bg-surface-container-low border-t border-white/5">
+          <div className="p-4 sm:p-6 bg-surface-container-low border-t border-fg/5">
             <div className="flex items-center justify-between mb-3 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
               <span>Messages Used: <span className={messageLimitReached ? 'text-red-500' : 'text-primary'}>{usedMessages}/{messageLimit}</span></span>
               {isMentorView && !isTimeConfirmed && (
@@ -891,7 +891,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
                   placeholder="Type your message..."
-                  className="flex-1 bg-surface-container border border-white/10 rounded-full px-6 py-3 sm:py-4 text-on-surface focus:outline-none focus:border-primary/50 transition-colors"
+                  className="flex-1 bg-surface-container border border-fg/10 rounded-full px-6 py-3 sm:py-4 text-on-surface focus:outline-none focus:border-primary/50 transition-colors"
                   disabled={sending}
                 />
                 <button
@@ -909,7 +909,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
         {/* Report Modal */}
         {showReportModal && (
           <div className="absolute inset-0 z-20 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-            <div className="bg-surface-container-high rounded-3xl p-6 w-full max-w-md border border-white/10 shadow-2xl">
+            <div className="bg-surface-container-high rounded-3xl p-6 w-full max-w-md border border-fg/10 shadow-2xl">
               <div className="flex items-center gap-3 text-red-500 mb-4">
                 <AlertTriangle size={24} />
                 <h3 className="text-xl font-bold text-on-surface">Report an Issue</h3>
@@ -919,7 +919,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
               <form onSubmit={handleSubmitReport} className="flex flex-col gap-4">
                 <div>
                   <label className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">Reason</label>
-                  <select value={reportReason} onChange={e => setReportReason(e.target.value)} className="w-full bg-surface-container border border-white/10 rounded-xl p-3 text-on-surface focus:border-primary/50 outline-none">
+                  <select value={reportReason} onChange={e => setReportReason(e.target.value)} className="w-full bg-surface-container border border-fg/10 rounded-xl p-3 text-on-surface focus:border-primary/50 outline-none">
                     <option value="mentor_no_show">Mentor did not show up</option>
                     <option value="mentor_late">Mentor was significantly late</option>
                     <option value="technical_issue">Technical Issues</option>
@@ -932,7 +932,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
                     value={reportDetails} 
                     onChange={e => setReportDetails(e.target.value)} 
                     placeholder="Provide any additional context..."
-                    className="w-full bg-surface-container border border-white/10 rounded-xl p-3 text-on-surface focus:border-primary/50 outline-none resize-none h-24" 
+                    className="w-full bg-surface-container border border-fg/10 rounded-xl p-3 text-on-surface focus:border-primary/50 outline-none resize-none h-24" 
                   />
                 </div>
                 <div className="flex gap-2 mt-2">

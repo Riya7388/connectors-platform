@@ -95,24 +95,24 @@ export const PlatformShowcase: React.FC<{ setActiveTab: (tab: string) => void }>
           <ul ref={clipRef} className="relative mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto [scrollbar-width:none] lg:snap-none lg:gap-8 [&::-webkit-scrollbar]:hidden">
             {ITEMS.map((item) => (
               <li key={item.tab} className="w-[84%] shrink-0 snap-start sm:w-[60%] lg:w-[min(47.5rem,62%)]">
-                <button onClick={() => setActiveTab(item.tab)} className="group flex h-full w-full flex-col gap-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ink">
+                <button onClick={() => setActiveTab(item.tab)} className="group flex h-full w-full flex-col gap-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-fg">
                   <span className="relative block h-56 w-full overflow-hidden lg:h-[min(22.5rem,36vh)]">
                     <img src={item.art} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transition-none" />
                     <span aria-hidden="true" className={`absolute bottom-4 left-6 text-[9rem] font-black leading-[0.74] lg:text-[13rem] ${item.letter}`}>{item.name.charAt(0)}</span>
                   </span>
-                  <span className="flex w-full flex-1 flex-col gap-5 bg-white p-5 text-ink lg:p-6">
+                  <span className="flex w-full flex-1 flex-col gap-5 bg-card p-5 text-fg lg:p-6">
                     <span className="flex flex-col justify-between gap-4 sm:flex-row">
                       <span>
                         <span className="block text-2xl font-medium tracking-[-0.02em]">{item.name}</span>
-                        <span className="label mt-2 block text-ink/70">{item.kind}</span>
+                        <span className="label mt-2 block text-fg/70">{item.kind}</span>
                       </span>
                       <span className="sm:text-right">
                         <span className="block text-2xl font-semibold tracking-[-0.03em]">{item.stat}</span>
-                        <span className="block text-sm text-ink/70">{item.note}</span>
+                        <span className="block text-sm text-fg/70">{item.note}</span>
                       </span>
                     </span>
-                    <span className="max-w-md text-lg leading-snug text-ink/70">{item.text}</span>
-                    <span className="label mt-auto block text-ink/70">{item.tags}</span>
+                    <span className="max-w-md text-lg leading-snug text-fg/70">{item.text}</span>
+                    <span className="label mt-auto block text-fg/70">{item.tags}</span>
                   </span>
                 </button>
               </li>

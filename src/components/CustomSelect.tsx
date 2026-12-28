@@ -61,22 +61,22 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm text-left transition-all outline-none ${
+        className={`w-full flex items-center justify-between px-5 py-3 rounded-full text-sm text-left transition-all outline-none ${
           disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
         } ${
-          error ? "border-red-500" : "border-[rgba(255,255,255,0.08)]"
-        } bg-[#141417] border hover:border-[rgba(255,255,255,0.18)] focus:border-purple-500/50 shadow-sm`}
+          error ? "border-red-500" : "border-line"
+        } bg-inset/50 border hover:border-fg/30 focus:border-fg`}
       >
         <span
-          className={`truncate text-[14px] sm:text-[15px] ${
-            selectedOption ? "text-[#FFFFFF] font-medium" : "text-[#71717A]"
+          className={`truncate text-sm ${
+            selectedOption ? "text-fg font-medium" : "text-faint"
           }`}
         >
           {selectedOption ? selectedOption.label : placeholder}
         </span>
         <ChevronDown
           size={16}
-          className={`text-[#A1A1AA] shrink-0 ml-2 transition-transform duration-200 ${
+          className={`text-muted shrink-0 ml-2 transition-transform duration-200 ${
             isOpen ? "rotate-180" : ""
           }`}
         />
@@ -84,20 +84,19 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
       {isOpen && (
         <div
-          className="absolute left-0 right-0 top-full mt-1.5 z-50 max-h-60 overflow-y-auto rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#1C1C21] p-1.5 shadow-2xl custom-scrollbar animate-fade-in"
-          style={{ backgroundColor: "#1C1C21" }}
+          className="absolute left-0 right-0 top-full mt-1.5 z-50 max-h-60 overflow-y-auto rounded-2xl border border-fg/[0.12] bg-inset p-1.5 shadow-2xl custom-scrollbar animate-fade-in"
         >
           {placeholder && (
             <div
               onClick={() => handleSelect("")}
               className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[14px] cursor-pointer transition-colors ${
                 !value
-                  ? "bg-white/[0.06] text-white font-semibold"
-                  : "text-[#71717A] hover:bg-white/[0.06] hover:text-[#D4D4D8]"
+                  ? "bg-fg/[0.06] text-fg font-semibold"
+                  : "text-faint hover:bg-fg/[0.06] hover:text-soft"
               }`}
             >
               <span>{placeholder}</span>
-              {!value && <Check size={14} className="text-[#F4F4F2]" />}
+              {!value && <Check size={14} className="text-fg" />}
             </div>
           )}
           {normalizedOptions.map((opt) => {
@@ -106,14 +105,14 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
               <div
                 key={opt.value}
                 onClick={() => handleSelect(opt.value)}
-                className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[14px] sm:text-[15px] cursor-pointer transition-colors ${
+                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm cursor-pointer transition-colors ${
                   isSelected
-                    ? "bg-white/10 text-white font-semibold border-l-2 border-[#F4F4F2]"
-                    : "text-[#D4D4D8] hover:bg-white/[0.06] hover:text-white"
+                    ? "bg-fg/10 text-fg font-semibold border-l-2 border-fg"
+                    : "text-soft hover:bg-fg/[0.06] hover:text-fg"
                 }`}
               >
                 <span className="truncate">{opt.label}</span>
-                {isSelected && <Check size={15} className="text-[#F4F4F2] shrink-0 ml-2" />}
+                {isSelected && <Check size={15} className="text-fg shrink-0 ml-2" />}
               </div>
             );
           })}

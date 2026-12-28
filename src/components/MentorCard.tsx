@@ -104,7 +104,7 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
       style={{
         border: "1.5px solid transparent",
         backgroundImage:
-          "linear-gradient(#141417, #141417), linear-gradient(#3A3B3D, #3A3B3D)",
+          "linear-gradient(rgb(var(--card)), rgb(var(--card))), linear-gradient(rgb(var(--line)), rgb(var(--line)))",
         backgroundOrigin: "border-box",
         backgroundClip: "padding-box, border-box",
       }}
@@ -117,8 +117,8 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
           <div className="flex items-start justify-between">
             {/* 2. Avatar (92px) with gradient ring */}
             <div className="relative">
-              <div className="h-[92px] w-[92px] rounded-full p-[3px] bg-[#F4F4F2] shadow-xl">
-                <div className="h-full w-full rounded-full overflow-hidden bg-[#1C1C21] flex items-center justify-center">
+              <div className="h-[92px] w-[92px] rounded-full p-[3px] bg-fg shadow-xl">
+                <div className="h-full w-full rounded-full overflow-hidden bg-inset flex items-center justify-center">
                   {mentor.profile_photo_url ? (
                     <img
                       src={mentor.profile_photo_url}
@@ -129,12 +129,12 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
                         const target = e.currentTarget;
                         target.style.display = "none";
                         if (target.parentElement) {
-                          target.parentElement.innerHTML = `<span class="text-2xl font-bold font-poppins text-white/90">${initials}</span>`;
+                          target.parentElement.innerHTML = `<span class="text-2xl font-bold font-poppins text-fg/90">${initials}</span>`;
                         }
                       }}
                     />
                   ) : (
-                    <div className="h-full w-full bg-gradient-to-br from-[#1C1C21] to-[#2A2A32] flex items-center justify-center text-2xl font-bold font-poppins text-white/90">
+                    <div className="h-full w-full bg-gradient-to-br from-inset to-raised flex items-center justify-center text-2xl font-bold font-poppins text-fg/90">
                       {initials}
                     </div>
                   )}
@@ -144,7 +144,7 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
               {/* Small green verified badge on lower right if verified */}
               {mentor.verified && (
                 <div
-                  className="absolute bottom-1 right-1 h-6 w-6 rounded-full bg-[#16A34A] border-2 border-[#141417] flex items-center justify-center shadow-md"
+                  className="absolute bottom-1 right-1 h-6 w-6 rounded-full bg-[#16A34A] border-2 border-card flex items-center justify-center shadow-md"
                   title="Verified Mentor"
                 >
                   <Check size={13} strokeWidth={3} className="text-white" />
@@ -154,7 +154,7 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
 
             {/* Online Indicator if active */}
             {mentor.is_online && (
-              <span className="flex items-center gap-1.5 bg-[#4ADE80]/10 border border-[#4ADE80]/30 text-[#4ADE80] text-[10px] font-semibold px-2.5 py-1 rounded-full">
+              <span className="flex items-center gap-1.5 bg-[#4ADE80]/10 border border-[#4ADE80]/30 text-green-400 text-[10px] font-semibold px-2.5 py-1 rounded-full">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80] animate-pulse" />
                 Online
               </span>
@@ -163,11 +163,11 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
 
           {/* 3. Name in Poppins (Title Case) + College · Grad YYYY */}
           <div className="mt-3">
-            <h3 className="font-poppins text-lg font-bold text-[#FFFFFF] tracking-tight truncate group-hover:text-white transition-colors">
+            <h3 className="font-poppins text-lg font-bold text-fg tracking-tight truncate group-hover:text-fg transition-colors">
               {titleName}
             </h3>
             {subtitle && (
-              <p className="text-xs text-[#D4D4D8] mt-0.5 truncate font-normal">
+              <p className="text-xs text-soft mt-0.5 truncate font-normal">
                 {subtitle}
               </p>
             )}
@@ -177,14 +177,14 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
         {/* 4. Top Achievement box (trophy icon, small uppercase label "TOP ACHIEVEMENT" in #F4F4F2, white text) */}
         {mentor.top_achievement && mentor.top_achievement.trim() !== "" && (
           <div className="gradient-border-box rounded-xl p-3 flex items-start gap-2.5">
-            <div className="p-1 rounded-md bg-[#F4F4F2]/15 text-[#F4F4F2] shrink-0 mt-0.5">
+            <div className="p-1 rounded-md bg-fg/15 text-fg shrink-0 mt-0.5">
               <Trophy size={14} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#F4F4F2]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-fg">
                 Top Achievement
               </p>
-              <p className="text-xs font-medium text-[#FFFFFF] leading-snug mt-0.5 break-words">
+              <p className="text-xs font-medium text-fg leading-snug mt-0.5 break-words">
                 {mentor.top_achievement}
               </p>
             </div>
@@ -194,13 +194,13 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
         {/* 5. Pills row: exam (neutral), Verified (green), New Mentor (purple) */}
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Exam pill */}
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#1C1C21] text-[#D4D4D8] border border-[rgba(255,255,255,0.08)]">
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-inset text-soft border border-fg/[0.08]">
             {examTag}
           </span>
 
           {/* Verified pill */}
           {mentor.verified && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#4ADE80] bg-[rgba(34,197,94,0.12)] border border-[rgba(34,197,94,0.35)]">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-green-400 bg-[rgba(34,197,94,0.12)] border border-[rgba(34,197,94,0.35)]">
               <ShieldCheck size={12} className="shrink-0" />
               Verified
             </span>
@@ -208,7 +208,7 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
 
           {/* New Mentor pill */}
           {isNewMentor && (
-            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#D4D4D8] bg-[rgba(255,255,255,0.14)] border border-[rgba(255,255,255,0.4)]">
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-soft bg-fg/[0.14] border border-fg/40">
               New Mentor
             </span>
           )}
@@ -217,20 +217,20 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
         {/* 6. "CAN HELP WITH" label and at most 3 chips, then dashed +N */}
         {visibleExpertise.length > 0 && (
           <div className="space-y-1.5 pt-1">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#71717A]">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-faint">
               Can help with
             </p>
             <div className="flex flex-wrap items-center gap-1.5">
               {visibleExpertise.map((chip, idx) => (
                 <span
                   key={idx}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[#1C1C21] text-[#D4D4D8] border border-[rgba(255,255,255,0.08)]"
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-inset text-soft border border-fg/[0.08]"
                 >
                   {chip}
                 </span>
               ))}
               {remainingCount > 0 && (
-                <span className="px-2 py-1 rounded-lg text-[11px] font-medium bg-transparent text-[#A1A1AA] border border-dashed border-[rgba(255,255,255,0.2)]">
+                <span className="px-2 py-1 rounded-lg text-[11px] font-medium bg-transparent text-muted border border-dashed border-fg/20">
                   +{remainingCount}
                 </span>
               )}
@@ -239,15 +239,15 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
         )}
 
         {/* 7. Footer: hairline border, price / languages on left, gradient View Profile on right */}
-        <div className="pt-3.5 border-t border-[rgba(255,255,255,0.08)] flex items-center justify-between gap-3 mt-auto">
+        <div className="pt-3.5 border-t border-fg/[0.08] flex items-center justify-between gap-3 mt-auto">
           <div className="min-w-0">
             {isPaid && startingPrice ? (
               <div>
-                <p className="font-poppins font-extrabold text-base text-[#FFFFFF] tracking-tight">
+                <p className="font-poppins font-extrabold text-base text-fg tracking-tight">
                   From ₹{startingPrice.price}
                 </p>
                 {mentor.languages_known && mentor.languages_known.length > 0 && (
-                  <div className="flex items-center gap-1 text-[11px] text-[#A1A1AA] mt-0.5 truncate">
+                  <div className="flex items-center gap-1 text-[11px] text-muted mt-0.5 truncate">
                     <Globe size={11} className="shrink-0" />
                     <span className="truncate">{mentor.languages_known.join(", ")}</span>
                   </div>
@@ -259,7 +259,7 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
                   FREE
                 </span>
                 {mentor.languages_known && mentor.languages_known.length > 0 && (
-                  <div className="flex items-center gap-1 text-[11px] text-[#A1A1AA] mt-0.5 truncate">
+                  <div className="flex items-center gap-1 text-[11px] text-muted mt-0.5 truncate">
                     <Globe size={11} className="shrink-0" />
                     <span className="truncate">{mentor.languages_known.join(", ")}</span>
                   </div>
@@ -270,7 +270,7 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
 
           <button
             type="button"
-            className="brand-gradient-bg px-4 py-2 rounded-full text-xs font-semibold text-ink shadow-md hover:scale-105 active:scale-95 transition-all shrink-0"
+            className="brand-gradient-bg px-4 py-2 rounded-full text-xs font-semibold text-on-fg shadow-md hover:scale-105 active:scale-95 transition-all shrink-0"
           >
             View Profile
           </button>
