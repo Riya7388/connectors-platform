@@ -23,3 +23,4 @@ for f in migrations/*.sql; do run -f "$f"; done
 for f in migrations/*.sql; do run -f "$f"; done   # running twice must be harmless
 PGOPTIONS='-c client_min_messages=notice' run -f tests/security_test.sql 2>&1 | sed -n 's/.*NOTICE:  //p; /ERROR/p; /CONTEXT/p' | tee "$DIR/out"
 grep -q '^ALL PASSED' "$DIR/out"
+. tests/race.sh

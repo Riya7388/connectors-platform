@@ -240,6 +240,13 @@ serve(async (req) => {
         )
       }
 
+      if (reg.payment_status === "paid") {
+        return new Response(
+          JSON.stringify({ success: true }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
+        )
+      }
+
       const verifiedAmount = (reg.session as any)?.price_amount || 0
 
       // Assert payment amount matches session price

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { EmptyState, PageShell, Panel } from "../components/PageShell";
 import { supabase } from "../supabase";
-import type { Poll, PollOption, PollVote, TopicSuggestion } from "../types/polls";
+import type { Poll, PollOption, TopicSuggestion } from "../types/polls";
 import { isNitEmail } from "../lib/nitEmail";
 import { 
   Vote, 
@@ -41,7 +41,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
   const [isNitUser, setIsNitUser] = useState(false);
 
   // Votes state
-  const [allVotes, setAllVotes] = useState<PollVote[]>([]);
+  const [voteCounts, setVoteCounts] = useState<{ poll_id: string; option_id: string; votes: number }[]>([]);
   const [userVotes, setUserVotes] = useState<Record<string, string>>({}); // poll_id -> option_id
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({}); // poll_id -> selected option_id
   const [changingVotePollId, setChangingVotePollId] = useState<string | null>(null);
@@ -73,6 +73,18 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
   // ---------------------------------------------------------------------------
   // Data Fetching
   // ---------------------------------------------------------------------------
+  // The database gives out totals only. Who voted for what stays private.
+  const loadVotes = async (userId?: string) => {
+    const [counts, mine] = await Promise.all([
+      supabase.rpc("poll_vote_counts"),
+      userId ? supabase.from("poll_votes").select("poll_id, option_id").eq("user_id", userId) : null,
+    ]);
+    if (counts.error) throw counts.error;
+    if (mine?.error) throw mine.error;
+    setVoteCounts(counts.data || []);
+    setUserVotes(Object.fromEntries((mine?.data || []).map((v) => [v.poll_id, v.option_id])));
+  };
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -108,24 +120,8 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
         optionsData = opts || [];
       }
 
-      // 4. Fetch all votes to calculate totals
-      const { data: votesData, error: votesErr } = await supabase
-        .from("poll_votes")
-        .select("id, poll_id, option_id, user_id, created_at");
-
-      if (votesErr) throw votesErr;
-      setAllVotes(votesData || []);
-
-      // Build user votes map
-      if (user && votesData) {
-        const myVotes: Record<string, string> = {};
-        votesData.forEach((v) => {
-          if (v.user_id === user.id) {
-            myVotes[v.poll_id] = v.option_id;
-          }
-        });
-        setUserVotes(myVotes);
-      }
+      // 4. Totals, and this person's own votes
+      await loadVotes(user?.id);
 
       // 5. Fetch user pending suggestions count
       if (user) {
@@ -210,20 +206,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
       }
 
       // Refresh votes locally without full reload
-      const { data: updatedVotes, error: votesErr } = await supabase
-        .from("poll_votes")
-        .select("id, poll_id, option_id, user_id, created_at");
-
-      if (!votesErr && updatedVotes) {
-        setAllVotes(updatedVotes);
-        const myVotes: Record<string, string> = {};
-        updatedVotes.forEach((v) => {
-          if (v.user_id === currentUser.id) {
-            myVotes[v.poll_id] = v.option_id;
-          }
-        });
-        setUserVotes(myVotes);
-      }
+      await loadVotes(currentUser.id);
 
       setChangingVotePollId(null);
     } catch (err: any) {
@@ -290,10 +273,9 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
   // Helpers
   // ---------------------------------------------------------------------------
   const getPollVoteCount = (pollId: string, optionId?: string) => {
-    if (optionId) {
-      return allVotes.filter((v) => v.poll_id === pollId && v.option_id === optionId).length;
-    }
-    return allVotes.filter((v) => v.poll_id === pollId).length;
+    return voteCounts
+      .filter((c) => c.poll_id === pollId && (!optionId || c.option_id === optionId))
+      .reduce((sum, c) => sum + Number(c.votes), 0);
   };
 
   const getOptionPercentage = (pollId: string, optionId: string) => {

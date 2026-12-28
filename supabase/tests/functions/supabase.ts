@@ -1,4 +1,4 @@
-// A tiny in-memory stand-in for supabase-js, with only what send-email uses.
+// A tiny in-memory stand-in for supabase-js, with only what the functions use.
 export const tables: Record<string, any[]> = {}
 export const users: Record<string, any> = {}
 
@@ -10,6 +10,7 @@ function query(rows: any[]) {
     select: () => q, order: () => q, limit: () => q,
     eq: (k: string, v: any) => { result = result.filter((r) => get(r, k) === v); return q },
     in: (k: string, v: any[]) => { result = result.filter((r) => v.includes(get(r, k))); return q },
+    single: () => Promise.resolve(result[0] ? { data: result[0], error: null } : { data: null, error: {} }),
     maybeSingle: () => Promise.resolve({ data: result[0] ?? null, error: null }),
     then: (ok: any) => Promise.resolve({ data: result, count: result.length, error: null }).then(ok),
   }
@@ -24,6 +25,15 @@ export const createClient = () => ({
       if (rows.some((r) => r.key === row.key)) return Promise.resolve({ error: { code: "23505" } })
       rows.push(row)
       return Promise.resolve({ error: null })
+    },
+    update: (values: any) => {
+      let rows = tables[name] ?? []
+      const run = () => { rows.forEach((r) => Object.assign(r, values)); return { data: rows[0] ?? null, error: null } }
+      const u: any = {
+        eq: (k: string, v: any) => { rows = rows.filter((r) => r[k] === v); return u },
+        select: () => u, maybeSingle: () => Promise.resolve(run()), then: (ok: any) => Promise.resolve(run()).then(ok),
+      }
+      return u
     },
     delete: () => ({ eq: (k: string, v: any) => { tables[name] = tables[name].filter((r) => r[k] !== v); return Promise.resolve({}) } }),
   }),

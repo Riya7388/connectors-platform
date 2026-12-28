@@ -121,7 +121,7 @@ Every variable is explained in `.env.example`. Everything starting with `VITE_` 
 
 Do these close together, in this order. The previous frontend cannot load the admin session list once the migrations have run.
 
-1. Run the two files in `supabase/migrations/` in the Supabase SQL editor, in order. The older SQL files in `supabase/` are history; do not run the ones marked SUPERSEDED.
+1. Run every file in `supabase/migrations/` in the Supabase SQL editor, in order of their names. The older SQL files in `supabase/` are history; do not run the ones marked SUPERSEDED. Then run `supabase/live_check.sql`: it changes nothing and lists what is still unsafe in the live project.
 2. Set the Edge Function secrets `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RESEND_API_KEY` and `GEMINI_API_KEY`, then deploy all functions with `supabase functions deploy`.
 3. Deploy the frontend with the variables from `.env.example`.
 

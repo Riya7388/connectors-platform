@@ -17,6 +17,7 @@ import { Sessions } from "./pages/Sessions";
 import { Polls } from "./pages/Polls";
 import { ResourceLibrary } from "./pages/ResourceLibrary";
 import { supabase } from "./supabase";
+import { clearPersonalData } from "./lib/personalData";
 import "./App.css";
 
 type Session = Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"];
@@ -33,6 +34,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [genieKey, setGenieKey] = useState(0);
 
   // Sync activeTab changes to localStorage and hash
   const handleSetActiveTab = (tab: string) => {
@@ -103,6 +105,10 @@ function App() {
       setSession(session);
       setSessionLoading(false);
       checkAdminStatus(session?.user?.id);
+      if (event === "SIGNED_OUT") {
+        clearPersonalData();
+        setGenieKey((k) => k + 1); // its messages are also in memory
+      }
 
       // Post-login redirect on explicit sign-in event only (do not disrupt reloaded/resumed tabs on INITIAL_SESSION)
       if (event === "SIGNED_IN" && session?.user) {
@@ -261,7 +267,7 @@ function App() {
       {!isHome && <Footer setActiveTab={handleSetActiveTab} />}
 
       {/* AI Assistant Chatbot */}
-      <MentorGenieChat setActiveTab={handleSetActiveTab} />
+      <MentorGenieChat key={genieKey} setActiveTab={handleSetActiveTab} />
     </div>
   );
 }

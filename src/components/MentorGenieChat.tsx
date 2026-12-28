@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { GENIE_STORAGE_KEY } from "../lib/personalData";
 import { Sparkles, X, Send, Bot, AlertCircle, ShieldCheck, Star, ArrowUpRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "../supabase";
@@ -44,7 +45,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
 
   useEffect(() => {
     // Load message history from sessionStorage if available
-    const savedHistory = sessionStorage.getItem("mentor_genie_history");
+    const savedHistory = sessionStorage.getItem(GENIE_STORAGE_KEY);
     if (savedHistory) {
       try {
         setMessages(JSON.parse(savedHistory));
@@ -66,7 +67,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
   // Save history to session storage whenever it changes
   useEffect(() => {
     if (messages.length > 0) {
-      sessionStorage.setItem("mentor_genie_history", JSON.stringify(messages));
+      sessionStorage.setItem(GENIE_STORAGE_KEY, JSON.stringify(messages));
     }
     // Scroll ONLY this panel's messages container, and only when open.
     // scrollIntoView here would scroll the window on any route, since this
