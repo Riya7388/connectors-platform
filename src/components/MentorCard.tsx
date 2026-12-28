@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { ShieldCheck, Trophy, Globe, Check } from "lucide-react";
 import { toTitleCase, getInitials } from "../lib/formatters";
 import { FREE_MODE } from "../lib/config";
@@ -54,6 +54,7 @@ function getMinPriceInfo(pricing: Record<string, string> | null): { price: numbe
 }
 
 export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
+  const [photoFailed, setPhotoFailed] = useState(false);
   const titleName = toTitleCase(mentor.full_name);
   const initials = getInitials(mentor.full_name);
 
@@ -119,19 +120,12 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onClick }) => {
             <div className="relative">
               <div className="h-[92px] w-[92px] rounded-full p-[3px] bg-fg shadow-xl">
                 <div className="h-full w-full rounded-full overflow-hidden bg-inset flex items-center justify-center">
-                  {mentor.profile_photo_url ? (
+                  {mentor.profile_photo_url && !photoFailed ? (
                     <img
                       src={mentor.profile_photo_url}
                       alt={titleName}
                       className="h-full w-full object-cover"
-                      onError={(e) => {
-                        // Fallback to initials if image fails to load
-                        const target = e.currentTarget;
-                        target.style.display = "none";
-                        if (target.parentElement) {
-                          target.parentElement.innerHTML = `<span class="text-2xl font-bold font-poppins text-fg/90">${initials}</span>`;
-                        }
-                      }}
+                      onError={() => setPhotoFailed(true)}
                     />
                   ) : (
                     <div className="h-full w-full bg-gradient-to-br from-inset to-raised flex items-center justify-center text-2xl font-bold font-poppins text-fg/90">

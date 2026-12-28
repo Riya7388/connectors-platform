@@ -305,9 +305,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         for (const proofUrl of selectedEditedMentor.achievement_proof_urls) {
           if (proofUrl) {
             const signed = await getSignedUrl("achievement-proofs", proofUrl, 3600);
-            if (signed) {
-              urls[proofUrl] = signed;
-            }
+            urls[proofUrl] = signed;
           }
         }
         if (isMounted) {
@@ -2332,7 +2330,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                 <ExternalLink size={12} /> View
                               </a>
                             ) : (
-                              <span className="text-xs text-faint animate-pulse">Loading link…</span>
+                              <span className="text-xs text-faint">{signedUrl === "" ? "File not found" : "Loading link…"}</span>
                             )}
                           </div>
                         );

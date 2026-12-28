@@ -14,8 +14,7 @@ import { supabase } from "../supabase";
 import { AREAS_OF_EXPERTISE, LANGUAGES } from "../constants/mentorConstants";
 import { FREE_MODE } from "../lib/config";
 import { SUPPORT_EMAIL } from "../lib/legal";
-
-const DRAFT_STORAGE_KEY = "becomeMentor_draft";
+import { DRAFT_STORAGE_KEY } from "../lib/personalData";
 
 // For Firebase OTP
 import { auth } from "../lib/firebase";
@@ -498,12 +497,13 @@ export const BecomeMentor: React.FC = () => {
                 ...restFields
               } = draft;
 
+              // Drafts saved before these were left out may still hold them.
+              for (const field of ["payoutMethod", "bankAccount", "ifscCode", "accountHolder", "upiId"]) {
+                delete (restFields as any)[field];
+              }
+
               if (FREE_MODE) {
                 delete (restFields as any).prices;
-                delete (restFields as any).bankAccount;
-                delete (restFields as any).ifscCode;
-                delete (restFields as any).accountHolder;
-                delete (restFields as any).upiId;
                 if (Array.isArray(restFields.sessionDurations)) {
                   restFields.sessionDurations = restFields.sessionDurations.filter((d: string) => d === "15 min" || d === "30 min");
                 }
@@ -597,11 +597,7 @@ export const BecomeMentor: React.FC = () => {
           : (allFormValues.sessionDurations || []),
         prices: FREE_MODE ? {} : (allFormValues.prices || {}),
         freeIntro: FREE_MODE ? true : (allFormValues.freeIntro ?? true),
-        payoutMethod: FREE_MODE ? "upi" : (allFormValues.payoutMethod || "upi"),
-        bankAccount: FREE_MODE ? "" : (allFormValues.bankAccount || ""),
-        ifscCode: FREE_MODE ? "" : (allFormValues.ifscCode || ""),
-        accountHolder: FREE_MODE ? "" : (allFormValues.accountHolder || ""),
-        upiId: FREE_MODE ? "" : (allFormValues.upiId || ""),
+        // Bank and UPI details are left out: a draft stays readable in this browser.
         availabilityTime: allFormValues.availabilityTime || "",
         customAvailability: allFormValues.customAvailability || "",
         bio: allFormValues.bio || "",

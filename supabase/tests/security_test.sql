@@ -187,6 +187,42 @@ SELECT t.blocked('javascript: video','admin',$$INSERT INTO resource_videos (titl
 SELECT t.allowed('admin adds video','admin',$$INSERT INTO resource_videos (title,url) VALUES ('x','https://youtu.be/x')$$);
 SELECT t.is('AI quota counts',(consume_ai_quota(:stu,'f',2), consume_ai_quota(:stu,'f',2), consume_ai_quota(:stu,'f',2))::text,'(t,t,f)'::text);
 
+-- Second audit -----------------------------------------------------------------------
+SELECT t.blocked('see who voted for what','other','SELECT user_id FROM poll_votes');
+SELECT t.blocked('anon sees voters','anon','SELECT user_id FROM poll_votes');
+SELECT t.allowed('voter sees own vote','nit','SELECT user_id FROM poll_votes');
+SELECT t.blocked('voting twice','nit',:'vote','already');
+SELECT t.is('poll totals without names',(SELECT string_agg(votes::text,',') FROM poll_vote_counts()),'1'::text);
+SELECT t.blocked('anon sees who rated whom','anon','SELECT rated_by FROM session_ratings');
+SELECT t.allowed('student sees own rating','student','SELECT rating FROM session_ratings');
+-- One student flooding a mentor's inbox
+SELECT t.act('admin',$$SELECT admin_set_mentor_archived('10000000-0000-0000-0000-000000000002',false)$$);
+\set ask 'INSERT INTO booking_requests (student_id,mentor_id) VALUES (auth.uid(),\'10000000-0000-0000-0000-000000000002\')'
+SELECT t.allowed('first request','other',:'ask');
+SELECT t.blocked('second open request to one mentor','other',:'ask','already have');
+DO $$ BEGIN FOR i IN 1..10 LOOP
+  INSERT INTO booking_requests (student_id,mentor_id,status) VALUES ('00000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000002','declined');
+END LOOP; END $$;
+SELECT t.blocked('eleventh request in a day','nit',:'ask','today');
+-- A mentor wiping a student's complaint by moving the session
+INSERT INTO booking_requests (id,student_id,mentor_id,status,payment_status,student_outcome,needs_review,confirmed_date,confirmed_time)
+ VALUES ('20000000-0000-0000-0000-000000000009',:stu,:paid,'time_confirmed','paid','not_held',true,current_date-1,'10:00');
+SELECT t.blocked('mentor reschedules away a dispute','paidmentor',$$UPDATE booking_requests SET confirmed_date=current_date+5 WHERE id='20000000-0000-0000-0000-000000000009'$$,'already');
+SELECT t.is('dispute still there',(SELECT needs_review FROM booking_requests WHERE id='20000000-0000-0000-0000-000000000009'),true);
+-- Flooding the admins
+\set report 'INSERT INTO session_reports (booking_request_id,reported_by,reason,status) VALUES (\'20000000-0000-0000-0000-000000000009\',auth.uid(),\'x\',\'open\')'
+SELECT t.allowed('report 1','student',:'report'); SELECT t.allowed('report 2','student',:'report'); SELECT t.allowed('report 3','student',:'report');
+SELECT t.blocked('report 4','student',:'report','already');
+\set idea 'INSERT INTO topic_suggestions (user_id,title,email,status) VALUES (auth.uid(),\'t\',\'victim@x.in\',\'new\')'
+SELECT t.allowed('suggestion 1','student',:'idea'); SELECT t.allowed('suggestion 2','student',:'idea'); SELECT t.allowed('suggestion 3','student',:'idea');
+SELECT t.blocked('suggestion 4','student',:'idea','already');
+SELECT t.is('suggestion email is the real one',(SELECT count(*) FROM topic_suggestions WHERE email='victim@x.in'),0::bigint);
+-- An approved mentor changing their name and hiding it from the admin's edit log
+SELECT t.act('mentor',$$UPDATE mentors SET full_name='Dr Someone Famous', profile_updated_at=NULL, last_edited_fields='{}' WHERE user_id=auth.uid()$$);
+SELECT t.is('edit is logged anyway',(SELECT profile_updated_at IS NOT NULL AND 'Full Name'=ANY(last_edited_fields) FROM mentors WHERE id=:free),true);
+SELECT t.blocked('second application on one account','applicant',$$INSERT INTO mentors (user_id,full_name) VALUES (auth.uid(),'Again')$$,'already');
+SELECT t.is('functions with owner rights fix their search path',(SELECT count(*) FROM pg_proc p WHERE pronamespace='public'::regnamespace AND prosecdef AND NOT coalesce(array_to_string(proconfig,',') LIKE '%search_path%',false)),0::bigint);
+
 DO $$
 DECLARE r record; bad int := 0; n int;
 BEGIN

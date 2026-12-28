@@ -53,7 +53,8 @@ export const getSignedUrl = async (
 
   if (error || !data) {
     console.warn(`Failed to generate signed URL for ${path} in ${bucket}:`, error);
-    return fullUrlOrPath;
+    // Never the stored link itself: applicants write it, so it could lead anywhere.
+    return '';
   }
   return data.signedUrl;
 };

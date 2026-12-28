@@ -103,6 +103,7 @@ function parseMilestones(raw: string | null | undefined): MilestoneItem[] {
 
 export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }) => {
   const [mentor, setMentor] = useState<Mentor | null>(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showConnectModal, setShowConnectModal] = useState(false);
@@ -485,18 +486,12 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
             <div className="relative shrink-0">
               <div className="h-[120px] w-[120px] sm:h-[168px] sm:w-[168px] rounded-full p-[3px] sm:p-[4px] bg-fg shadow-2xl">
                 <div className="h-full w-full rounded-full overflow-hidden bg-inset flex items-center justify-center">
-                  {mentor.profile_photo_url ? (
+                  {mentor.profile_photo_url && !photoFailed ? (
                     <img
                       src={mentor.profile_photo_url}
                       alt={titleName}
                       className="h-full w-full object-cover"
-                      onError={(e) => {
-                        const target = e.currentTarget;
-                        target.style.display = "none";
-                        if (target.parentElement) {
-                          target.parentElement.innerHTML = `<span class="text-4xl font-bold font-poppins text-fg/90">${initials}</span>`;
-                        }
-                      }}
+                      onError={() => setPhotoFailed(true)}
                     />
                   ) : (
                     <div className="h-full w-full bg-gradient-to-br from-inset to-raised flex items-center justify-center text-4xl font-bold font-poppins text-fg/90">

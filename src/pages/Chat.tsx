@@ -351,7 +351,11 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
         body: { bookingRequestId: id }
       });
       
-      if (error || !data?.order_id) throw error || new Error("Failed to create order");
+      if (error || !data?.order_id) {
+        // The function says why, for example that a payment already arrived.
+        const reason = await error?.context?.json?.().catch(() => null);
+        throw new Error(reason?.error || "Failed to create the payment. Please try again.");
+      }
       
       const razorpayKey = data.key_id || import.meta.env.VITE_RAZORPAY_KEY_ID;
       if (!razorpayKey) {
@@ -402,7 +406,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
 
     } catch (err) {
       console.error(err);
-      alert("Failed to initiate payment.");
+      alert(err instanceof Error ? err.message : "Failed to initiate payment.");
     } finally {
       setIsPaying(false);
     }

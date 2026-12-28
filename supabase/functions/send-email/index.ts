@@ -436,8 +436,12 @@ async function sendWorkshopMails(admin: Admin, type: string, body: any) {
         footerNote: meetLink ? 'Please note: This link is personal to your registration.' : 'The live session link will follow shortly.' }),
     }
     // The bulk mailers space their calls out with delay_ms.
+    // Not if it went out before, or anyone could keep this function busy for free.
+    const key = `${type}:${row.id}:${s.session_date}T${s.start_time}`
+    const { data: before } = await admin.from('email_log').select('key').eq('key', `${key}:${String(row.email).toLowerCase()}`).maybeSingle()
+    if (before) continue
     if (sent === 0 && Number.isFinite(body.delay_ms)) await wait(Math.min(Math.max(body.delay_ms, 0), 100000))
-    sent += await sendOnce(admin, `${type}:${row.id}:${s.session_date}T${s.start_time}`, [{ to: row.email, ...mail }])
+    sent += await sendOnce(admin, key, [{ to: row.email, ...mail }])
   }
   return sent
 }
