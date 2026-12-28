@@ -206,6 +206,10 @@ function App() {
   // The landing page runs edge to edge and brings its own footer; every other page keeps a centred column
   const pageWidth = isHome ? "flex-1 w-full" : "flex-1 w-full max-w-7xl mx-auto px-0";
 
+  // Messages, meeting links, contact details and long reading stay copyable
+  const copyable = ["admin", "dashboard", "terms", "faq"].includes(activeTab) || /^(chat|mentor-profile|speaker-profile)\//.test(activeTab);
+  const pageClass = `${pageWidth} ${copyable ? "select-text" : ""}`;
+
   // No session → if viewing a public route, render public shell; otherwise full-screen auth
   if (!session) {
     if (isPublicRoute) {
@@ -218,7 +222,7 @@ function App() {
             setDarkMode={setDarkMode}
             isAdmin={isAdmin}
           />
-          <div className={pageWidth}>
+          <div className={pageClass}>
             {renderActivePage()}
           </div>
           {!isHome && <Footer setActiveTab={handleSetActiveTab} />}
@@ -249,7 +253,7 @@ function App() {
       />
 
       {/* Main Page Layout Wrapper */}
-      <div className={pageWidth}>
+      <div className={pageClass}>
         {renderActivePage()}
       </div>
 
