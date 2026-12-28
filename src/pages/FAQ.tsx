@@ -26,7 +26,7 @@ export const FAQ: React.FC<FAQProps> = ({ setActiveTab }) => {
             <HelpCircle size={14} />
             Got questions?
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface text-white mb-3">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface text-fg mb-3">
             Frequently Asked Questions
           </h1>
           <p className="text-sm sm:text-base text-on-surface-variant/80 max-w-xl">
@@ -38,7 +38,7 @@ export const FAQ: React.FC<FAQProps> = ({ setActiveTab }) => {
         <FaqAccordion items={FAQ_DATA} showNumbers={true} />
 
         {/* Bottom Link to Terms */}
-        <div className="mt-12 p-6 rounded-2xl border border-white/10 bg-surface-container-low text-center sm:flex sm:items-center sm:justify-between">
+        <div className="mt-12 p-6 rounded-2xl border border-fg/10 bg-surface-container-low text-center sm:flex sm:items-center sm:justify-between">
           <p className="text-sm text-on-surface-variant mb-3 sm:mb-0">
             Need more information about our platform policies?
           </p>

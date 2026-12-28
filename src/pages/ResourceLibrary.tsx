@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, ExternalLink, Loader2, Play, Search } from "lucide-react";
+import { EmptyState, PageShell, Panel } from "../components/PageShell";
 import { supabase } from "../supabase";
+import gate from "../assets/home/art-gate.webp";
+import rings from "../assets/home/art-rings.webp";
 import { safeHttpsUrl, youTubeId } from "../lib/links";
 
 interface ResourceLibraryProps {
@@ -28,7 +31,7 @@ const VideoCard: React.FC<{ video: Video }> = ({ video }) => {
     <>
       {image && !imageFailed
         ? <img src={image} alt="" loading="lazy" onError={() => setImageFailed(true)} className="w-full h-full object-cover" />
-        : <span className="block w-full h-full bg-gradient-to-br from-purple-900/60 to-indigo-900/60" />}
+        : <img src={video.isRecording ? gate : rings} alt="" loading="lazy" className="h-full w-full object-cover" />}
       <span className="absolute inset-0 flex items-center justify-center bg-black/25 group-hover:bg-black/10 transition-colors">
         <span className="w-14 h-14 rounded-full bg-black/70 flex items-center justify-center">
           {youTube ? <Play className="w-6 h-6 text-white fill-white ml-0.5" /> : <ExternalLink className="w-6 h-6 text-white" />}
@@ -38,7 +41,7 @@ const VideoCard: React.FC<{ video: Video }> = ({ video }) => {
   );
 
   return (
-    <article className="bg-[#121217] border border-white/10 rounded-2xl overflow-hidden flex flex-col">
+    <Panel as="article" className="flex h-full flex-col overflow-hidden">
       <div className="aspect-video relative bg-black">
         {playing && youTube ? (
           <iframe
@@ -55,18 +58,18 @@ const VideoCard: React.FC<{ video: Video }> = ({ video }) => {
           <a href={video.url} target="_blank" rel="noopener noreferrer" aria-label={`Watch ${video.title} (opens in a new tab)`} className="group w-full h-full relative block">{cover}</a>
         )}
       </div>
-      <div className="p-5 space-y-2 flex-1 flex flex-col">
-        <h2 className="text-lg font-bold text-white leading-snug">{video.title}</h2>
-        <p className="text-sm text-[#A1A1AA]">
+      <div className="relative flex flex-1 flex-col space-y-2 p-6">
+        <h2 className="text-lg font-bold text-fg leading-snug">{video.title}</h2>
+        <p className="text-sm text-muted">
           {[video.speaker, new Date(video.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }), video.isRecording && "Session recording"].filter(Boolean).join(" · ")}
         </p>
-        {video.description && <p className="text-sm text-[#A1A1AA] line-clamp-3">{video.description}</p>}
+        {video.description && <p className="text-sm text-muted line-clamp-3">{video.description}</p>}
         <a href={video.url} target="_blank" rel="noopener noreferrer"
-          className="mt-auto pt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-purple-300 hover:underline w-fit">
+          className="mt-auto pt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-fg hover:underline w-fit">
           {youTube ? "Watch on YouTube" : "Open recording"} <ExternalLink className="w-3.5 h-3.5" />
         </a>
       </div>
-    </article>
+    </Panel>
   );
 };
 
@@ -113,52 +116,44 @@ export const ResourceLibrary: React.FC<ResourceLibraryProps> = ({ setActiveTab }
   const shown = videos.filter((v) => [v.title, v.speaker, v.description].some((text) => text?.toLowerCase().includes(query)) || !query);
 
   return (
-    <div className="min-h-screen bg-[#0B0B0E] text-white pt-16 pb-20 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Resource Library</h1>
-            <p className="mt-2 text-[#A1A1AA] max-w-2xl">Session recordings and videos picked by our team. Free to watch.</p>
-          </div>
-          {videos.length > 3 && (
-            <label className="relative block md:w-72">
-              <span className="sr-only">Search videos</span>
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#A1A1AA]" />
-              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search videos"
-                className="w-full bg-[#18181C] border border-white/10 rounded-xl pl-9 pr-3 py-2.5 text-sm outline-none focus:border-purple-400" />
-            </label>
+    <PageShell
+      title="Resource Library"
+      intro="Session recordings and videos picked by our team. Free to watch."
+      extra={videos.length > 3 && (
+        <label className="relative block w-full max-w-md">
+          <span className="sr-only">Search videos</span>
+          <Search size={17} aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search videos" className="input-soft pl-11" />
+        </label>
+      )}
+    >
+      {loading ? (
+        <div className="flex justify-center py-20" role="status" aria-label="Loading videos"><Loader2 className="h-8 w-8 animate-spin text-fg" /></div>
+      ) : (
+        <div className="space-y-8">
+          {failed && (
+            <div role="alert" className="mx-auto flex max-w-xl items-center justify-between gap-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm">
+              Some videos could not be loaded.
+              <button onClick={load} className="font-bold underline">Retry</button>
+            </div>
+          )}
+          {shown.length > 0 ? (
+            <ul className="flex flex-wrap justify-center gap-6">
+              {shown.map((video) => (
+                <li key={video.id} className="w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)]"><VideoCard video={video} /></li>
+              ))}
+            </ul>
+          ) : query ? (
+            <p className="py-16 text-center text-muted">No videos match "{search}".</p>
+          ) : !failed && (
+            <EmptyState icon={<BookOpen size={24} />} title="Recordings will appear here" text="We publish them after each session. Join the next one live in the meantime.">
+              <button onClick={() => setActiveTab("sessions")} className="btn-main">
+                See upcoming sessions <ArrowRight size={16} />
+              </button>
+            </EmptyState>
           )}
         </div>
-
-        {loading ? (
-          <div className="flex justify-center py-20" role="status" aria-label="Loading videos"><Loader2 className="w-8 h-8 text-purple-400 animate-spin" /></div>
-        ) : (
-          <>
-            {failed && (
-              <div role="alert" className="border border-red-500/30 bg-red-500/10 rounded-xl p-4 text-sm flex items-center justify-between gap-4">
-                Some videos could not be loaded.
-                <button onClick={load} className="font-bold underline">Retry</button>
-              </div>
-            )}
-            {shown.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {shown.map((video) => <VideoCard key={video.id} video={video} />)}
-              </div>
-            ) : query ? (
-              <p className="text-center text-[#A1A1AA] py-16">No videos match "{search}".</p>
-            ) : !failed && (
-              <div className="bg-[#121217] border border-white/10 rounded-3xl p-12 text-center space-y-4 max-w-lg mx-auto">
-                <BookOpen className="w-10 h-10 text-purple-400 mx-auto" />
-                <h2 className="text-xl font-bold">Recordings will appear here</h2>
-                <p className="text-sm text-[#A1A1AA]">We publish them after each session. Join the next one live in the meantime.</p>
-                <button onClick={() => setActiveTab("sessions")} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-ink hover:bg-white/85 text-sm font-bold">
-                  See upcoming sessions <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+      )}
+    </PageShell>
   );
 };

@@ -91,17 +91,17 @@ export const AdminFollowUps: React.FC = () => {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <BellRing size={18} className="text-[#FBBF24]" /> Follow-ups
+          <h3 className="text-lg font-bold text-fg flex items-center gap-2">
+            <BellRing size={18} className="text-amber-400" /> Follow-ups
           </h3>
-          <p className="text-xs text-[#A1A1AA] mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             Follow-ups: accepted by mentor, no time confirmed in 24h
           </p>
         </div>
         <button
           onClick={handleRefresh}
           disabled={refreshing}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#1C1C21] text-white hover:bg-[#25252b] border border-[rgba(255,255,255,0.12)] transition-colors shrink-0 self-start sm:self-auto disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-inset text-fg hover:bg-raised border border-fg/[0.12] transition-colors shrink-0 self-start sm:self-auto disabled:opacity-50"
         >
           <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
           Refresh
@@ -116,13 +116,13 @@ export const AdminFollowUps: React.FC = () => {
       )}
 
       {loading ? (
-        <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-8 flex items-center justify-center">
+        <div className="bg-card border border-fg/[0.08] rounded-2xl p-8 flex items-center justify-center">
           <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
         </div>
       ) : followUps.length === 0 ? (
-        <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-10 text-center">
-          <Inbox size={32} className="text-[#71717A] mx-auto mb-3" />
-          <p className="text-sm text-white font-bold">No follow-ups needed right now.</p>
+        <div className="bg-card border border-fg/[0.08] rounded-2xl p-10 text-center">
+          <Inbox size={32} className="text-faint mx-auto mb-3" />
+          <p className="text-sm text-fg font-bold">No follow-ups needed right now.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -134,23 +134,23 @@ export const AdminFollowUps: React.FC = () => {
             return (
               <div
                 key={f.request_id}
-                className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-4 sm:p-5 space-y-3"
+                className="bg-card border border-fg/[0.08] rounded-2xl p-4 sm:p-5 space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                   <div className="min-w-0 space-y-1">
-                    <p className="text-sm font-bold text-white break-words">
+                    <p className="text-sm font-bold text-fg break-words">
                       {f.student_name || "Student"}
                     </p>
                     {f.student_email && (
-                      <p className="text-xs text-[#A1A1AA] break-all">{f.student_email}</p>
+                      <p className="text-xs text-muted break-all">{f.student_email}</p>
                     )}
-                    <p className="text-xs text-[#D4D4D8] break-words">
-                      Mentor: <span className="font-semibold text-white">{f.mentor_name || "Unknown Mentor"}</span>
+                    <p className="text-xs text-soft break-words">
+                      Mentor: <span className="font-semibold text-fg">{f.mentor_name || "Unknown Mentor"}</span>
                     </p>
                     <p className="text-xs text-amber-400 font-semibold">
                       waiting {f.hours_waiting ?? 0} hours
                     </p>
-                    <p className="text-xs text-[#A1A1AA]">
+                    <p className="text-xs text-muted">
                       {hasPhone ? f.student_phone : "No number"}
                     </p>
                   </div>
@@ -169,13 +169,13 @@ export const AdminFollowUps: React.FC = () => {
                         href={`https://wa.me/${phoneDigits}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#1C1C21] text-white hover:bg-[#25252b] border border-[rgba(255,255,255,0.12)] transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-inset text-fg hover:bg-raised border border-fg/[0.12] transition-colors"
                       >
                         <MessageCircle size={13} /> WhatsApp
                       </a>
                       <a
                         href={`tel:+${phoneDigits}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#1C1C21] text-white hover:bg-[#25252b] border border-[rgba(255,255,255,0.12)] transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-inset text-fg hover:bg-raised border border-fg/[0.12] transition-colors"
                       >
                         <Phone size={13} /> Call
                       </a>
@@ -185,7 +185,7 @@ export const AdminFollowUps: React.FC = () => {
                   <button
                     onClick={() => handleMarkReminded(f.request_id)}
                     disabled={isMarking}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-primary text-ink hover:opacity-90 transition-opacity disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-primary text-on-fg hover:opacity-90 transition-opacity disabled:opacity-50"
                   >
                     <BellRing size={13} className={isMarking ? "animate-pulse" : ""} /> Mark reminded
                   </button>

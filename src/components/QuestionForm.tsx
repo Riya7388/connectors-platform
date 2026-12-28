@@ -49,8 +49,8 @@ export const QuestionForm: React.FC<{ className?: string; icon: React.ReactNode 
         <textarea name="message" required maxLength={1500} rows={5} placeholder="Where are you now, and what are you stuck on?" className="field mt-2 resize-y font-normal" />
       </label>
       <div className="sm:col-span-2">
-        <button type="submit" className="btn-square w-full bg-ink text-white hover:bg-ink/80 sm:w-auto sm:min-w-72">Write the email</button>
-        <p className="mt-4 text-ink/75" role="status">
+        <button type="submit" className="btn-square w-full bg-fg text-on-fg hover:bg-fg/80 sm:w-auto sm:min-w-72">Write the email</button>
+        <p className="mt-4 text-fg/75" role="status">
           {draft ? (
             <>Your email app should have opened. If it didn't, <a href={draft} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">open it in Gmail</a>.</>
           ) : "This opens your email app with the message filled in, ready to send."}

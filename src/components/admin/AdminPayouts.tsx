@@ -379,24 +379,24 @@ export const AdminPayouts: React.FC = () => {
 
       {/* Top Section: Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 space-y-2">
+        <div className="bg-card border border-fg/[0.08] rounded-2xl p-5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#A1A1AA]">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted">
               Total Pending Payouts
             </span>
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-400">
               <IndianRupee size={16} />
             </div>
           </div>
-          <p className="text-2xl font-black text-white">
+          <p className="text-2xl font-black text-fg">
             ₹{totalOwedOverall.toLocaleString("en-IN")}
           </p>
-          <p className="text-xs text-[#71717A]">
+          <p className="text-xs text-faint">
             Across {pendingMentorGroups.length} speaker-mentors ({bookings.filter((b) => b.payout_status === "pending").length} paid sessions)
           </p>
         </div>
 
-        <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 space-y-2">
+        <div className="bg-card border border-fg/[0.08] rounded-2xl p-5 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
               Ready for Payout Now
@@ -408,28 +408,28 @@ export const AdminPayouts: React.FC = () => {
           <p className="text-2xl font-black text-emerald-400">
             ₹{totalCompletedOwed.toLocaleString("en-IN")}
           </p>
-          <p className="text-xs text-[#71717A]">
+          <p className="text-xs text-faint">
             Sessions marked as "completed" and ready for transfer
           </p>
         </div>
 
-        <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 space-y-2">
+        <div className="bg-card border border-fg/[0.08] rounded-2xl p-5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#A1A1AA]">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted">
               Total Disbursed (Paid)
             </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-[#F4F4F2]">
+            <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-fg">
               <Clock size={16} />
             </div>
           </div>
-          <p className="text-2xl font-black text-white">
+          <p className="text-2xl font-black text-fg">
             ₹
             {bookings
               .filter((b) => b.payout_status === "paid")
               .reduce((acc, b) => acc + (Number(b.mentor_payout) || 0), 0)
               .toLocaleString("en-IN")}
           </p>
-          <p className="text-xs text-[#71717A]">
+          <p className="text-xs text-faint">
             {bookings.filter((b) => b.payout_status === "paid").length} past settled sessions
           </p>
         </div>
@@ -440,13 +440,13 @@ export const AdminPayouts: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <h3 className="text-base font-bold text-fg flex items-center gap-2">
                 <span>Pending Speaker Settlements</span>
                 <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30">
                   {pendingMentorGroups.length} mentors
                 </span>
               </h3>
-              <p className="text-xs text-[#A1A1AA] mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 Grouped pending amounts with mentor payment destination details.
               </p>
             </div>
@@ -460,13 +460,13 @@ export const AdminPayouts: React.FC = () => {
               return (
                 <div
                   key={group.mentorId}
-                  className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 space-y-4 flex flex-col justify-between"
+                  className="bg-card border border-fg/[0.08] rounded-2xl p-5 space-y-4 flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     {/* Header */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-full overflow-hidden bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] shrink-0 flex items-center justify-center font-bold text-[#F4F4F2]">
+                        <div className="w-12 h-12 rounded-full overflow-hidden bg-inset border border-fg/[0.12] shrink-0 flex items-center justify-center font-bold text-fg">
                           {group.photoUrl ? (
                             <img src={group.photoUrl} alt="" className="w-full h-full object-cover" />
                           ) : (
@@ -474,13 +474,13 @@ export const AdminPayouts: React.FC = () => {
                           )}
                         </div>
                         <div>
-                          <h4 className="font-bold text-base text-white">{group.mentorName}</h4>
-                          <p className="text-xs text-[#A1A1AA]">{group.currentOrg || "Speaker Mentor"}</p>
+                          <h4 className="font-bold text-base text-fg">{group.mentorName}</h4>
+                          <p className="text-xs text-muted">{group.currentOrg || "Speaker Mentor"}</p>
                         </div>
                       </div>
 
                       <div className="text-right">
-                        <p className="text-xs text-[#A1A1AA]">You owe</p>
+                        <p className="text-xs text-muted">You owe</p>
                         <p className="text-lg font-black text-amber-400">
                           ₹{group.totalPendingPayout.toLocaleString("en-IN")}
                         </p>
@@ -489,7 +489,7 @@ export const AdminPayouts: React.FC = () => {
 
                     {/* Stats pills */}
                     <div className="flex flex-wrap gap-2 text-xs pt-1">
-                      <span className="px-2.5 py-1 rounded-lg bg-[#1C1C21] text-[#A1A1AA] border border-[rgba(255,255,255,0.06)]">
+                      <span className="px-2.5 py-1 rounded-lg bg-inset text-muted border border-fg/[0.06]">
                         {group.pendingCount} pending session{group.pendingCount === 1 ? "" : "s"}
                       </span>
                       {hasCompleted ? (
@@ -504,29 +504,29 @@ export const AdminPayouts: React.FC = () => {
                     </div>
 
                     {/* Payout Destination Info */}
-                    <div className="bg-[#1C1C21] p-3 rounded-xl border border-[rgba(255,255,255,0.06)] text-xs space-y-1.5">
-                      <div className="flex items-center justify-between text-[#71717A] text-[11px] font-bold uppercase tracking-wider">
+                    <div className="bg-inset p-3 rounded-xl border border-fg/[0.06] text-xs space-y-1.5">
+                      <div className="flex items-center justify-between text-faint text-[11px] font-bold uppercase tracking-wider">
                         <span>Payment Destination</span>
-                        <span className="text-[#F4F4F2]">
+                        <span className="text-fg">
                           {settings?.payout_type === "bank" ? "Bank Transfer" : "UPI"}
                         </span>
                       </div>
 
                       {settings?.payout_type === "bank" ? (
-                        <div className="space-y-1 text-white">
+                        <div className="space-y-1 text-fg">
                           <div className="flex items-center justify-between">
-                            <span className="text-[#A1A1AA]">Holder:</span>
+                            <span className="text-muted">Holder:</span>
                             <span className="font-semibold">{settings.bank_account_holder || "—"}</span>
                           </div>
                           <div className="flex items-center justify-between">
-                            <span className="text-[#A1A1AA]">A/C No:</span>
+                            <span className="text-muted">A/C No:</span>
                             <div className="flex items-center gap-1.5 font-mono">
                               <span>{settings.bank_account_number || "—"}</span>
                               {settings.bank_account_number && (
                                 <button
                                   type="button"
                                   onClick={() => copyToClipboard(settings.bank_account_number!, `ac_${group.mentorId}`)}
-                                  className="text-[#A1A1AA] hover:text-white"
+                                  className="text-muted hover:text-fg"
                                   title="Copy account number"
                                 >
                                   {copiedKey === `ac_${group.mentorId}` ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
@@ -535,14 +535,14 @@ export const AdminPayouts: React.FC = () => {
                             </div>
                           </div>
                           <div className="flex items-center justify-between">
-                            <span className="text-[#A1A1AA]">IFSC:</span>
+                            <span className="text-muted">IFSC:</span>
                             <div className="flex items-center gap-1.5 font-mono">
                               <span>{settings.bank_ifsc || "—"}</span>
                               {settings.bank_ifsc && (
                                 <button
                                   type="button"
                                   onClick={() => copyToClipboard(settings.bank_ifsc!, `ifsc_${group.mentorId}`)}
-                                  className="text-[#A1A1AA] hover:text-white"
+                                  className="text-muted hover:text-fg"
                                   title="Copy IFSC code"
                                 >
                                   {copiedKey === `ifsc_${group.mentorId}` ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
@@ -552,15 +552,15 @@ export const AdminPayouts: React.FC = () => {
                           </div>
                         </div>
                       ) : (
-                        <div className="flex items-center justify-between text-white pt-0.5">
-                          <span className="text-[#A1A1AA]">UPI ID:</span>
-                          <div className="flex items-center gap-1.5 font-mono font-semibold text-[#F4F4F2]">
+                        <div className="flex items-center justify-between text-fg pt-0.5">
+                          <span className="text-muted">UPI ID:</span>
+                          <div className="flex items-center gap-1.5 font-mono font-semibold text-fg">
                             <span>{settings?.upi_id || "Not configured"}</span>
                             {settings?.upi_id && (
                               <button
                                 type="button"
                                 onClick={() => copyToClipboard(settings.upi_id!, `upi_${group.mentorId}`)}
-                                className="text-[#A1A1AA] hover:text-white"
+                                className="text-muted hover:text-fg"
                                 title="Copy UPI ID"
                               >
                                 {copiedKey === `upi_${group.mentorId}` ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
@@ -581,7 +581,7 @@ export const AdminPayouts: React.FC = () => {
                       className={`w-full py-2 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
                         hasCompleted
                           ? "bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow-sm"
-                          : "bg-[#1C1C21] text-[#71717A] border border-[rgba(255,255,255,0.06)] cursor-not-allowed"
+                          : "bg-inset text-faint border border-fg/[0.06] cursor-not-allowed"
                       }`}
                     >
                       <CheckCircle2 size={14} />
@@ -590,7 +590,7 @@ export const AdminPayouts: React.FC = () => {
                         : "No Completed Sessions Ready"}
                     </button>
                     {!hasCompleted && (
-                      <p className="text-[11px] text-[#71717A] text-center mt-1.5">
+                      <p className="text-[11px] text-faint text-center mt-1.5">
                         Sessions must be marked as completed before releasing payouts.
                       </p>
                     )}
@@ -606,22 +606,22 @@ export const AdminPayouts: React.FC = () => {
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-bold text-white">Paid Session Bookings</h3>
-            <p className="text-xs text-[#A1A1AA] mt-0.5">
+            <h3 className="text-lg font-bold text-fg">Paid Session Bookings</h3>
+            <p className="text-xs text-muted mt-0.5">
               History of all paid sessions, platform commission deduction, and mentor payouts.
             </p>
           </div>
 
           {/* Filter tabs */}
-          <div className="flex items-center gap-2 bg-[#141417] p-1 rounded-xl border border-[rgba(255,255,255,0.08)] self-start sm:self-auto">
+          <div className="flex items-center gap-2 bg-card p-1 rounded-xl border border-fg/[0.08] self-start sm:self-auto">
             {(["all", "pending", "paid"] as const).map((st) => (
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-all ${
                   statusFilter === st
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
+                    ? "bg-inset text-fg border border-fg/[0.12] shadow-sm"
+                    : "text-muted hover:text-fg"
                 }`}
               >
                 {st} (
@@ -636,39 +636,39 @@ export const AdminPayouts: React.FC = () => {
 
         {/* Search */}
         <div className="relative">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by mentor name, UPI ID, account number, or payout reference..."
-            className="w-full bg-[#141417] border border-[rgba(255,255,255,0.08)] focus:border-[#F4F4F2] rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder:text-[#71717A] outline-none transition-colors"
+            className="w-full bg-card border border-fg/[0.08] focus:border-fg rounded-xl pl-10 pr-4 py-2 text-xs text-fg placeholder:text-faint outline-none transition-colors"
           />
         </div>
 
         {/* Table / List */}
         {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3 bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl">
-            <Loader2 className="w-8 h-8 animate-spin text-[#F4F4F2]" />
-            <p className="text-sm text-[#A1A1AA]">Loading payout records...</p>
+          <div className="py-20 flex flex-col items-center justify-center gap-3 bg-card border border-fg/[0.08] rounded-2xl">
+            <Loader2 className="w-8 h-8 animate-spin text-fg" />
+            <p className="text-sm text-muted">Loading payout records...</p>
           </div>
         ) : filteredBookings.length === 0 ? (
-          <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-amber-400 mx-auto mb-3">
+          <div className="bg-card border border-fg/[0.08] rounded-2xl p-12 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-inset border border-fg/[0.08] flex items-center justify-center text-amber-400 mx-auto mb-3">
               <IndianRupee size={28} />
             </div>
-            <h4 className="text-base font-bold text-white mb-1">No Payout Records Found</h4>
-            <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto">
+            <h4 className="text-base font-bold text-fg mb-1">No Payout Records Found</h4>
+            <p className="text-xs text-muted max-w-sm mx-auto">
               {statusFilter === "all"
                 ? "No paid bookings have been logged yet."
                 : `No bookings found matching payout status "${statusFilter}".`}
             </p>
           </div>
         ) : (
-          <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl overflow-hidden shadow-xl">
+          <div className="bg-card border border-fg/[0.08] rounded-2xl overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-[#A1A1AA]">
-                <thead className="bg-[#1C1C21] text-[11px] uppercase font-bold text-[#A1A1AA] tracking-wider border-b border-[rgba(255,255,255,0.08)]">
+              <table className="w-full text-left text-xs text-muted">
+                <thead className="bg-inset text-[11px] uppercase font-bold text-muted tracking-wider border-b border-fg/[0.08]">
                   <tr>
                     <th className="px-5 py-3.5">Speaker / Mentor</th>
                     <th className="px-5 py-3.5">Session Schedule</th>
@@ -680,18 +680,18 @@ export const AdminPayouts: React.FC = () => {
                     <th className="px-5 py-3.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[rgba(255,255,255,0.06)]">
+                <tbody className="divide-y divide-fg/[0.06]">
                   {filteredBookings.map((b) => {
                     const isCompleted = b.status === "completed";
                     const isPending = b.payout_status === "pending";
                     const isPaid = b.payout_status === "paid";
 
                     return (
-                      <tr key={b.id} className="hover:bg-[#1C1C21]/40 transition-colors">
+                      <tr key={b.id} className="hover:bg-inset/40 transition-colors">
                         {/* Mentor Info */}
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] shrink-0 flex items-center justify-center font-bold text-[#F4F4F2] text-xs">
+                            <div className="w-8 h-8 rounded-full overflow-hidden bg-inset border border-fg/[0.12] shrink-0 flex items-center justify-center font-bold text-fg text-xs">
                               {b.mentor?.profile_photo_url ? (
                                 <img src={b.mentor.profile_photo_url} alt="" className="w-full h-full object-cover" />
                               ) : (
@@ -699,10 +699,10 @@ export const AdminPayouts: React.FC = () => {
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="font-bold text-white truncate max-w-[150px]">
+                              <p className="font-bold text-fg truncate max-w-[150px]">
                                 {b.mentor?.full_name || "Unknown Mentor"}
                               </p>
-                              <p className="text-[11px] text-[#71717A] truncate max-w-[150px]">
+                              <p className="text-[11px] text-faint truncate max-w-[150px]">
                                 {b.mentor?.current_organization || "Speaker"}
                               </p>
                             </div>
@@ -711,7 +711,7 @@ export const AdminPayouts: React.FC = () => {
 
                         {/* Session Date & Duration */}
                         <td className="px-5 py-4 whitespace-nowrap">
-                          <p className="font-medium text-white">
+                          <p className="font-medium text-fg">
                             {b.confirmed_date
                               ? new Date(b.confirmed_date).toLocaleDateString("en-IN", {
                                   month: "short",
@@ -720,23 +720,23 @@ export const AdminPayouts: React.FC = () => {
                                 })
                               : "Date TBD"}
                           </p>
-                          <p className="text-[11px] text-[#71717A]">
+                          <p className="text-[11px] text-faint">
                             {b.confirmed_time ? `${b.confirmed_time.substring(0, 5)} IST` : "—"} ·{" "}
                             {b.confirmed_duration_minutes || "—"} min
                           </p>
                         </td>
 
                         {/* Amount Due / Paid */}
-                        <td className="px-5 py-4 whitespace-nowrap font-semibold text-white">
+                        <td className="px-5 py-4 whitespace-nowrap font-semibold text-fg">
                           ₹{Number(b.amount_due || 0).toLocaleString("en-IN")}
                         </td>
 
                         {/* Platform Fee */}
-                        <td className="px-5 py-4 whitespace-nowrap text-[#A1A1AA]">
+                        <td className="px-5 py-4 whitespace-nowrap text-muted">
                           {b.platform_fee != null ? (
                             <span>₹{Number(b.platform_fee).toLocaleString("en-IN")}</span>
                           ) : (
-                            <span className="text-[#71717A]">—</span>
+                            <span className="text-faint">—</span>
                           )}
                         </td>
 
@@ -770,12 +770,12 @@ export const AdminPayouts: React.FC = () => {
                                 <Check size={11} /> Paid
                               </span>
                               {b.payout_reference && (
-                                <p className="text-[10px] text-[#71717A] font-mono truncate max-w-[140px]" title={b.payout_reference}>
+                                <p className="text-[10px] text-faint font-mono truncate max-w-[140px]" title={b.payout_reference}>
                                   Ref: {b.payout_reference}
                                 </p>
                               )}
                               {b.payout_paid_at && (
-                                <p className="text-[9px] text-[#71717A]">
+                                <p className="text-[9px] text-faint">
                                   {new Date(b.payout_paid_at).toLocaleDateString("en-IN", {
                                     month: "short",
                                     day: "numeric",
@@ -793,7 +793,7 @@ export const AdminPayouts: React.FC = () => {
                         {/* Action */}
                         <td className="px-5 py-4 text-right whitespace-nowrap">
                           {isPaid ? (
-                            <span className="text-[11px] text-[#71717A] italic">Settled</span>
+                            <span className="text-[11px] text-faint italic">Settled</span>
                           ) : (
                             <div className="flex flex-col items-end gap-1">
                               <button
@@ -803,7 +803,7 @@ export const AdminPayouts: React.FC = () => {
                                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                                   isCompleted
                                     ? "bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow-sm"
-                                    : "bg-[#1C1C21] text-[#71717A] border border-[rgba(255,255,255,0.06)] cursor-not-allowed"
+                                    : "bg-inset text-faint border border-fg/[0.06] cursor-not-allowed"
                                 }`}
                                 title={
                                   isCompleted
@@ -834,71 +834,71 @@ export const AdminPayouts: React.FC = () => {
       {/* ── Single Payout Confirmation Modal ────────────────────────────── */}
       {payoutModalBooking && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[rgba(255,255,255,0.08)] pb-4">
+          <div className="bg-card border border-fg/[0.12] rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-fg/[0.08] pb-4">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
                   <IndianRupee size={20} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">Record Mentor Payout</h3>
-                  <p className="text-xs text-[#A1A1AA]">
+                  <h3 className="text-base font-bold text-fg">Record Mentor Payout</h3>
+                  <p className="text-xs text-muted">
                     Enter the transaction reference after transferring funds.
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setPayoutModalBooking(null)}
-                className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-white hover:bg-[#1C1C21]"
+                className="p-1.5 rounded-lg text-muted hover:text-fg hover:bg-inset"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Payout Summary Info */}
-            <div className="bg-[#1C1C21] rounded-xl p-4 border border-[rgba(255,255,255,0.08)] space-y-3">
+            <div className="bg-inset rounded-xl p-4 border border-fg/[0.08] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#A1A1AA]">Mentor</span>
-                <span className="text-xs font-bold text-white">
+                <span className="text-xs text-muted">Mentor</span>
+                <span className="text-xs font-bold text-fg">
                   {payoutModalBooking.mentor?.full_name}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#A1A1AA]">Net Payout Amount</span>
+                <span className="text-xs text-muted">Net Payout Amount</span>
                 <span className="text-base font-black text-emerald-400">
                   ₹{Number(payoutModalBooking.mentor_payout || 0).toLocaleString("en-IN")}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-[11px] text-[#71717A] pt-1 border-t border-[rgba(255,255,255,0.06)]">
+              <div className="flex items-center justify-between text-[11px] text-faint pt-1 border-t border-fg/[0.06]">
                 <span>Gross: ₹{payoutModalBooking.amount_due}</span>
                 <span>Platform Fee: ₹{payoutModalBooking.platform_fee}</span>
               </div>
             </div>
 
             {/* Destination Payment Details with copy buttons */}
-            <div className="bg-[#1C1C21] rounded-xl p-4 border border-[rgba(255,255,255,0.08)] space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
+            <div className="bg-inset rounded-xl p-4 border border-fg/[0.08] space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-faint">
                 <span>Transfer Details</span>
-                <span className="text-[#F4F4F2]">
+                <span className="text-fg">
                   {payoutModalBooking.payout_settings?.payout_type === "bank" ? "Bank Details" : "UPI ID"}
                 </span>
               </div>
 
               {payoutModalBooking.payout_settings?.payout_type === "bank" ? (
-                <div className="space-y-1.5 text-xs text-white">
+                <div className="space-y-1.5 text-xs text-fg">
                   <div className="flex items-center justify-between">
-                    <span className="text-[#A1A1AA]">Account Holder:</span>
+                    <span className="text-muted">Account Holder:</span>
                     <span className="font-semibold">{payoutModalBooking.payout_settings.bank_account_holder || "—"}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[#A1A1AA]">A/C Number:</span>
+                    <span className="text-muted">A/C Number:</span>
                     <div className="flex items-center gap-1.5 font-mono">
                       <span>{payoutModalBooking.payout_settings.bank_account_number || "—"}</span>
                       {payoutModalBooking.payout_settings.bank_account_number && (
                         <button
                           type="button"
                           onClick={() => copyToClipboard(payoutModalBooking.payout_settings!.bank_account_number!, "modal_ac")}
-                          className="text-[#A1A1AA] hover:text-white"
+                          className="text-muted hover:text-fg"
                         >
                           {copiedKey === "modal_ac" ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
                         </button>
@@ -906,14 +906,14 @@ export const AdminPayouts: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[#A1A1AA]">IFSC:</span>
+                    <span className="text-muted">IFSC:</span>
                     <div className="flex items-center gap-1.5 font-mono">
                       <span>{payoutModalBooking.payout_settings.bank_ifsc || "—"}</span>
                       {payoutModalBooking.payout_settings.bank_ifsc && (
                         <button
                           type="button"
                           onClick={() => copyToClipboard(payoutModalBooking.payout_settings!.bank_ifsc!, "modal_ifsc")}
-                          className="text-[#A1A1AA] hover:text-white"
+                          className="text-muted hover:text-fg"
                         >
                           {copiedKey === "modal_ifsc" ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
                         </button>
@@ -922,15 +922,15 @@ export const AdminPayouts: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-between text-xs text-white pt-1">
-                  <span className="text-[#A1A1AA]">UPI ID:</span>
-                  <div className="flex items-center gap-2 font-mono font-bold text-[#F4F4F2]">
+                <div className="flex items-center justify-between text-xs text-fg pt-1">
+                  <span className="text-muted">UPI ID:</span>
+                  <div className="flex items-center gap-2 font-mono font-bold text-fg">
                     <span>{payoutModalBooking.payout_settings?.upi_id || "Not configured"}</span>
                     {payoutModalBooking.payout_settings?.upi_id && (
                       <button
                         type="button"
                         onClick={() => copyToClipboard(payoutModalBooking.payout_settings!.upi_id!, "modal_upi")}
-                        className="text-[#A1A1AA] hover:text-white"
+                        className="text-muted hover:text-fg"
                       >
                         {copiedKey === "modal_upi" ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
                       </button>
@@ -943,7 +943,7 @@ export const AdminPayouts: React.FC = () => {
             {/* Payout Reference Form */}
             <form onSubmit={handleSubmitSinglePayout} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#A1A1AA]">
+                <label className="text-xs font-semibold text-muted">
                   Payout Reference / UTR / UPI Ref ID <span className="text-red-400">*</span>
                 </label>
                 <input
@@ -952,9 +952,9 @@ export const AdminPayouts: React.FC = () => {
                   value={payoutReference}
                   onChange={(e) => setPayoutReference(e.target.value)}
                   placeholder="e.g. UPI-34982749823 or HDFC-UTR-982348"
-                  className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none transition-colors"
+                  className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-xs text-fg placeholder:text-faint outline-none transition-colors"
                 />
-                <p className="text-[11px] text-[#71717A]">
+                <p className="text-[11px] text-faint">
                   This reference number will be saved on the booking record for audit and tracking.
                 </p>
               </div>
@@ -963,7 +963,7 @@ export const AdminPayouts: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setPayoutModalBooking(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#1C1C21] text-white hover:bg-[#25252b] border border-[rgba(255,255,255,0.08)]"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-inset text-fg hover:bg-raised border border-fg/[0.08]"
                 >
                   Cancel
                 </button>
@@ -984,41 +984,41 @@ export const AdminPayouts: React.FC = () => {
       {/* ── Batch Payout Confirmation Modal ────────────────────────────── */}
       {batchMentorGroup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[rgba(255,255,255,0.08)] pb-4">
+          <div className="bg-card border border-fg/[0.12] rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-fg/[0.08] pb-4">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
                   <CheckCircle2 size={20} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">Batch Settle All Sessions</h3>
-                  <p className="text-xs text-[#A1A1AA]">
+                  <h3 className="text-base font-bold text-fg">Batch Settle All Sessions</h3>
+                  <p className="text-xs text-muted">
                     Mark all completed sessions for this mentor as paid in one transfer.
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setBatchMentorGroup(null)}
-                className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-white hover:bg-[#1C1C21]"
+                className="p-1.5 rounded-lg text-muted hover:text-fg hover:bg-inset"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Batch Summary Info */}
-            <div className="bg-[#1C1C21] rounded-xl p-4 border border-[rgba(255,255,255,0.08)] space-y-2">
+            <div className="bg-inset rounded-xl p-4 border border-fg/[0.08] space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#A1A1AA]">Mentor</span>
-                <span className="text-xs font-bold text-white">{batchMentorGroup.mentorName}</span>
+                <span className="text-xs text-muted">Mentor</span>
+                <span className="text-xs font-bold text-fg">{batchMentorGroup.mentorName}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#A1A1AA]">Eligible Completed Sessions</span>
-                <span className="text-xs font-semibold text-white">
+                <span className="text-xs text-muted">Eligible Completed Sessions</span>
+                <span className="text-xs font-semibold text-fg">
                   {batchMentorGroup.completedPendingCount} sessions
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#A1A1AA]">Total Payout Amount</span>
+                <span className="text-xs text-muted">Total Payout Amount</span>
                 <span className="text-base font-black text-emerald-400">
                   ₹{batchMentorGroup.totalCompletedPendingPayout.toLocaleString("en-IN")}
                 </span>
@@ -1026,28 +1026,28 @@ export const AdminPayouts: React.FC = () => {
             </div>
 
             {/* Payment Destination */}
-            <div className="bg-[#1C1C21] rounded-xl p-4 border border-[rgba(255,255,255,0.08)] space-y-2 text-xs">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
+            <div className="bg-inset rounded-xl p-4 border border-fg/[0.08] space-y-2 text-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-faint">
                 Transfer Details
               </p>
               {batchMentorGroup.payoutSettings?.payout_type === "bank" ? (
-                <div className="space-y-1 text-white">
+                <div className="space-y-1 text-fg">
                   <div className="flex justify-between">
-                    <span className="text-[#A1A1AA]">Holder:</span>
+                    <span className="text-muted">Holder:</span>
                     <span>{batchMentorGroup.payoutSettings.bank_account_holder || "—"}</span>
                   </div>
                   <div className="flex justify-between font-mono">
-                    <span className="text-[#A1A1AA]">A/C:</span>
+                    <span className="text-muted">A/C:</span>
                     <span>{batchMentorGroup.payoutSettings.bank_account_number || "—"}</span>
                   </div>
                   <div className="flex justify-between font-mono">
-                    <span className="text-[#A1A1AA]">IFSC:</span>
+                    <span className="text-muted">IFSC:</span>
                     <span>{batchMentorGroup.payoutSettings.bank_ifsc || "—"}</span>
                   </div>
                 </div>
               ) : (
-                <div className="flex justify-between text-white font-mono font-bold text-[#F4F4F2]">
-                  <span className="text-[#A1A1AA]">UPI ID:</span>
+                <div className="flex justify-between text-fg font-mono font-bold text-fg">
+                  <span className="text-muted">UPI ID:</span>
                   <span>{batchMentorGroup.payoutSettings?.upi_id || "Not configured"}</span>
                 </div>
               )}
@@ -1056,7 +1056,7 @@ export const AdminPayouts: React.FC = () => {
             {/* Batch Reference Form */}
             <form onSubmit={handleSubmitBatchPayout} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#A1A1AA]">
+                <label className="text-xs font-semibold text-muted">
                   Batch Transfer Reference / UTR / UPI Ref ID <span className="text-red-400">*</span>
                 </label>
                 <input
@@ -1065,9 +1065,9 @@ export const AdminPayouts: React.FC = () => {
                   value={batchReference}
                   onChange={(e) => setBatchReference(e.target.value)}
                   placeholder="e.g. UPI-BATCH-4982349 or NEFT-UTR-12893"
-                  className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#F4F4F2] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none transition-colors"
+                  className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-xs text-fg placeholder:text-faint outline-none transition-colors"
                 />
-                <p className="text-[11px] text-[#71717A]">
+                <p className="text-[11px] text-faint">
                   This reference will be applied to all {batchMentorGroup.completedPendingCount} completed bookings.
                 </p>
               </div>
@@ -1076,7 +1076,7 @@ export const AdminPayouts: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setBatchMentorGroup(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#1C1C21] text-white hover:bg-[#25252b] border border-[rgba(255,255,255,0.08)]"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-inset text-fg hover:bg-raised border border-fg/[0.08]"
                 >
                   Cancel
                 </button>

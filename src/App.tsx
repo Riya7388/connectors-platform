@@ -29,7 +29,7 @@ function App() {
     if (hash) return hash;
     return localStorage.getItem("active_tab") || "home";
   });
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains("dark"));
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -56,13 +56,13 @@ function App() {
     return () => window.removeEventListener("hashchange", handleHashChange);
   }, [activeTab]);
 
-  // Synchronize dark mode class with HTML tag
+  // public/theme.js applies the saved choice on the next visit
   useEffect(() => {
-    const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
+    document.documentElement.classList.toggle("dark", darkMode);
+    try {
+      localStorage.setItem("theme", darkMode ? "dark" : "light");
+    } catch {
+      // Storage is blocked: the choice lasts until the page is closed
     }
   }, [darkMode]);
 

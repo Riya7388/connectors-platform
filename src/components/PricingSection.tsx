@@ -17,7 +17,7 @@ const TIERS = [
 ];
 
 const PricingSection: FC<{ setActiveTab: (tab: string) => void }> = ({ setActiveTab }) => (
-  <section className="band bg-white text-ink">
+  <section className="band bg-card text-fg">
       <p className="label">Pricing</p>
       <h2 className="display-2 mt-5 max-w-4xl">
         {FREE_MODE ? "Completely free for students." : "Pay for the session, nothing else."}
@@ -28,24 +28,24 @@ const PricingSection: FC<{ setActiveTab: (tab: string) => void }> = ({ setActive
           : "No subscriptions and no hidden fees. Each mentor sets a price, and many offer a free first session."}
       </p>
 
-      <div className="mt-14 grid border-t border-ink/20 lg:grid-cols-3">
+      <div className="mt-14 grid border-t border-fg/20 lg:grid-cols-3">
         {TIERS.map((tier, i) => (
-          <div key={tier.name} className={`flex flex-col border-b border-ink/20 py-8 lg:border-b-0 lg:py-10 ${i ? "lg:border-l lg:pl-8" : ""} lg:pr-8`}>
+          <div key={tier.name} className={`flex flex-col border-b border-fg/20 py-8 lg:border-b-0 lg:py-10 ${i ? "lg:border-l lg:pl-8" : ""} lg:pr-8`}>
             <h3 className="text-xl font-medium tracking-[-0.02em]">{tier.name}</h3>
             <p className="mt-6 text-4xl font-medium tracking-[-0.04em] tabular-nums">
               {FREE_MODE ? (
-                <>Free <s className="ml-2 text-xl tracking-normal text-ink/60">{tier.price}</s></>
+                <>Free <s className="ml-2 text-xl tracking-normal text-fg/60">{tier.price}</s></>
               ) : tier.price}
             </p>
-            <p className="mt-1 text-ink/70">{FREE_MODE ? "for every session" : "per session"}</p>
+            <p className="mt-1 text-fg/70">{FREE_MODE ? "for every session" : "per session"}</p>
             <p className="mt-6 text-lg">{tier.summary}</p>
-            <ul className="mt-3 space-y-1.5 text-ink/75">
+            <ul className="mt-3 space-y-1.5 text-fg/75">
               {tier.points.map((point) => <li key={point}>{point}</li>)}
             </ul>
           </div>
         ))}
       </div>
-      <button onClick={() => setActiveTab("find-mentor")} className="btn-square mt-10 bg-ink text-white hover:bg-ink/80">
+      <button onClick={() => setActiveTab("find-mentor")} className="btn-square mt-10 bg-fg text-on-fg hover:bg-fg/80">
         Compare mentors
       </button>
   </section>

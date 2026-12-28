@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { FileUpload } from "../components/FileUpload";
 import { CustomSelect } from "../components/CustomSelect";
+import { PageShell, Panel } from "../components/PageShell";
 import { supabase } from "../supabase";
 import { AREAS_OF_EXPERTISE, LANGUAGES } from "../constants/mentorConstants";
 import { FREE_MODE } from "../lib/config";
@@ -1079,74 +1080,29 @@ export const BecomeMentor: React.FC = () => {
   const currentYear = new Date().getFullYear();
 
   return (
-    <div className="relative min-h-screen py-16">
+    <PageShell
+      title={isEditMode ? "Edit your profile" : <>Share your wisdom. {FREE_MODE ? "Guide students." : "Get paid."}</>}
+      intro={isEditMode
+        ? "Keep your details up to date so students know how you can help."
+        : `Help juniors through the exams and career steps you have already taken.${FREE_MODE ? "" : " You set your own rates."}`}
+    >
       <div id="recaptcha-container"></div>
-      
-      {/* Background Orbs */}
-      <div className="absolute top-20 right-10 w-96 h-96 bg-primary/10 rounded-full blur-[100px] pointer-events-none"></div>
-      <div className="absolute bottom-20 left-10 w-96 h-96 bg-secondary-container/10 rounded-full blur-[100px] pointer-events-none"></div>
-
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          
-          {/* Asymmetric Left side props */}
-          <div className="lg:col-span-4 space-y-8 lg:sticky lg:top-32 hidden lg:block">
-            <div className="space-y-4">
-              <span className="text-secondary-fixed-dim font-bold text-xs uppercase tracking-widest">Empower Future Engineers</span>
-              <h1 className="font-extrabold text-4xl leading-tight">
-                {FREE_MODE ? (
-                  <>Share your <span className="text-primary">Wisdom.</span> Guide Students.</>
-                ) : (
-                  <>Share your <span className="text-primary">Wisdom.</span> Get Paid.</>
-                )}
-              </h1>
-              <p className="text-on-surface-variant text-base leading-relaxed max-w-sm">
-                Join the elite network of mentors from top universities and help juniors navigate their technical journeys.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              {!FREE_MODE && (
-                <div className="glass-card p-4 rounded-2xl flex items-center gap-4 border border-white/5">
-                  <div className="w-10 h-10 bg-secondary-container/20 rounded-full flex items-center justify-center text-secondary-fixed-dim shrink-0">
-                    <DollarSign size={20} />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm">Earn Money</h3>
-                    <p className="text-xs text-on-surface-variant">Set your own rates and get paid.</p>
-                  </div>
-                </div>
-              )}
-
-              <div className="glass-card p-4 rounded-2xl flex items-center gap-4 border border-white/5">
-                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary shrink-0">
-                  <HelpingHand size={20} />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm">Help Juniors</h3>
-                  <p className="text-xs text-on-surface-variant">Guide them through career hurdles.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Onboarding Form Container */}
-          <div className="lg:col-span-8">
+      <div className="mx-auto max-w-3xl">
             {formSubmitted ? (
-              <div className="glass-card p-10 rounded-2xl border border-primary/20 text-center space-y-6 animate-fade-in">
-                <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto text-primary animate-bounce">
+              <Panel className="mx-auto max-w-md space-y-6 p-10 text-center animate-fade-in">
+                <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto text-primary">
                   <CheckCircle size={36} />
                 </div>
                 <h2 className="font-extrabold text-3xl">Application Submitted!</h2>
                 <p className="text-on-surface-variant text-sm max-w-md mx-auto leading-relaxed">
                   Thank you for applying. We will review your application and contact you soon.
                 </p>
-                <button onClick={() => setFormSubmitted(false)} className="brand-gradient-bg px-6 py-2.5 rounded-full font-bold text-sm text-ink hover:scale-105 transition-all">
-                  Apply Again / Reset
+                <button onClick={() => setFormSubmitted(false)} className="btn-main relative">
+                  Back to the form
                 </button>
-              </div>
+              </Panel>
             ) : (
-              <form onSubmit={handleSubmit(onSubmit as any)} className="glass-card p-6 md:p-10 rounded-2xl shadow-2xl relative border border-white/10 space-y-10">
+              <form onSubmit={handleSubmit(onSubmit as any)} className="space-y-6">
                 {/* Profile Updated Success Banner */}
                 {profileUpdatedBanner && (
                   <div className="bg-green-500/10 border border-green-500/30 p-4 rounded-xl flex items-center justify-between gap-3 text-sm animate-fade-in">
@@ -1159,7 +1115,7 @@ export const BecomeMentor: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setProfileUpdatedBanner(false)}
-                      className="text-on-surface-variant hover:text-white p-1 rounded-lg transition-colors"
+                      className="text-on-surface-variant hover:text-fg p-1 rounded-lg transition-colors"
                       title="Dismiss notice"
                     >
                       <X size={16} />
@@ -1209,64 +1165,47 @@ export const BecomeMentor: React.FC = () => {
                   </div>
                 )}
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-outline-variant/10">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h2 className="text-2xl font-extrabold text-on-surface">
-                      {isEditMode ? "Edit your profile" : "Apply to Mentor"}
-                    </h2>
-                    {!isEditMode && (
-                      <button
-                        type="button"
-                        onClick={handleClearDraft}
-                        className="text-xs text-on-surface-variant hover:text-red-400 bg-surface-container-low/60 hover:bg-red-500/10 border border-outline-variant/20 px-2.5 py-1 rounded-lg transition-all font-medium flex items-center gap-1.5"
-                        title="Reset all fields and clear draft"
-                      >
-                        <RotateCcw size={12} /> Clear draft / Start over
-                      </button>
-                    )}
+                {!isEditMode && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-2 text-xs text-muted">
+                    <span>{FREE_MODE ? "Four" : "Five"} short parts. Everything except files is saved on this device as you type.</span>
+                    <button type="button" onClick={handleClearDraft} className="inline-flex items-center gap-1.5 font-semibold underline-offset-4 hover:text-red-400 hover:underline">
+                      <RotateCcw size={12} /> Start over
+                    </button>
                   </div>
-                  {!isEditMode && (
-                    <div className="flex gap-1.5 items-center">
-                      <span className="text-xs font-bold text-primary mr-2 uppercase tracking-wider">Step 1 of 3</span>
-                      <div className="w-8 h-1 bg-primary rounded-full"></div>
-                      <div className="w-4 h-1 bg-outline-variant/30 rounded-full"></div>
-                      <div className="w-4 h-1 bg-outline-variant/30 rounded-full"></div>
-                    </div>
-                  )}
-                </div>
+                )}
 
                 {/* --- A. Basic Details --- */}
-                <div className="space-y-6">
-                  <h3 className="text-lg font-bold text-primary border-b border-primary/20 pb-2">A. Basic Details</h3>
+                <Panel as="section" className="z-[5] space-y-6 p-6 sm:p-10">
+                  <h2 className="relative text-center text-2xl font-extrabold tracking-tight text-fg">Basic details</h2>
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Full Name (Govt ID)</label>
+                      <label className="label-soft">Full Name (Govt ID)</label>
                       <div className="relative">
-                        <input {...register("fullName")} className={`w-full bg-surface-container-low/50 border ${errors.fullName ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none`} placeholder="John Doe" />
-                        <User className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={16} />
+                        <input {...register("fullName")} className={`input-soft ${errors.fullName ? 'border-red-500' : ''} pl-11`} placeholder="John Doe" />
+                        <User className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" size={16} />
                       </div>
                       {errors.fullName && <p className="text-xs text-red-500">{errors.fullName.message}</p>}
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Personal Email</label>
+                      <label className="label-soft">Personal Email</label>
                       <div className="relative">
-                        <input type="email" {...register("personalEmail")} className={`w-full bg-surface-container-low/50 border ${errors.personalEmail ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none`} placeholder="john@example.com" />
-                        <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={16} />
+                        <input type="email" {...register("personalEmail")} className={`input-soft ${errors.personalEmail ? 'border-red-500' : ''} pl-11`} placeholder="john@example.com" />
+                        <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" size={16} />
                       </div>
                       {errors.personalEmail && <p className="text-xs text-red-500">{errors.personalEmail.message}</p>}
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Phone Number</label>
+                      <label className="label-soft">Phone Number</label>
                       <div className="relative flex gap-2">
                         <div className="relative flex-1">
-                          <input type="tel" disabled={phoneVerified} {...register("phone")} className={`w-full bg-surface-container-low/50 border ${errors.phone ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none ${phoneVerified ? 'opacity-50' : ''}`} placeholder="+91 9876543210" />
-                          <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={16} />
+                          <input type="tel" disabled={phoneVerified} {...register("phone")} className={`input-soft ${errors.phone ? 'border-red-500' : ''} pl-11 ${phoneVerified ? 'opacity-50' : ''}`} placeholder="+91 9876543210" />
+                          <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" size={16} />
                         </div>
                         {otpAvailable && !phoneVerified && !otpSent && (
-                          <button type="button" onClick={sendOtp} className="px-4 py-2 bg-primary/20 text-primary rounded-xl font-bold text-sm hover:bg-primary/30 shrink-0">Verify</button>
+                          <button type="button" onClick={sendOtp} className="btn-soft shrink-0 px-5 py-2">Verify</button>
                         )}
                         {phoneVerified && (
                           <div className="flex items-center px-3 bg-green-500/20 text-green-500 rounded-xl">
@@ -1279,7 +1218,7 @@ export const BecomeMentor: React.FC = () => {
                       {otpSent && !phoneVerified && (
                         <div className="flex gap-2 mt-2 animate-fade-in">
                           <input type="text" maxLength={6} value={otpInput} onChange={(e) => setOtpInput(e.target.value)} placeholder="6-digit OTP" className="bg-surface-container-low/50 border border-outline-variant/30 px-4 py-2 rounded-xl text-sm w-full outline-none" />
-                          <button type="button" onClick={verifyOtp} className="px-4 py-2 brand-gradient-bg text-ink rounded-xl font-bold text-sm shrink-0">Submit</button>
+                          <button type="button" onClick={verifyOtp} className="px-4 py-2 brand-gradient-bg text-on-fg rounded-xl font-bold text-sm shrink-0">Submit</button>
                           <button type="button" disabled={timer > 0} onClick={sendOtp} className="px-3 py-2 text-xs text-primary disabled:opacity-50">{timer > 0 ? `Resend in ${timer}s` : 'Resend'}</button>
                         </div>
                       )}
@@ -1296,10 +1235,10 @@ export const BecomeMentor: React.FC = () => {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">WhatsApp Number</label>
+                      <label className="label-soft">WhatsApp Number</label>
                       <div className="relative">
-                        <input type="tel" {...register("whatsapp")} className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none" placeholder="+91 9876543210" />
-                        <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={16} />
+                        <input type="tel" {...register("whatsapp")} className="input-soft pl-11" placeholder="+91 9876543210" />
+                        <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" size={16} />
                       </div>
                       <div className="flex items-center gap-2 mt-1">
                         <input type="checkbox" id="samePhone" onChange={(e) => { if(e.target.checked) setValue("whatsapp", watchPhone); trigger("whatsapp"); }} className="rounded border-outline-variant/30" />
@@ -1308,16 +1247,16 @@ export const BecomeMentor: React.FC = () => {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Date of Birth</label>
+                      <label className="label-soft">Date of Birth</label>
                       <div className="relative">
-                        <input type="date" {...register("dob")} className={`w-full bg-surface-container-low/50 border ${errors.dob ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} />
-                        <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={16} />
+                        <input type="date" {...register("dob")} className={`input-soft ${errors.dob ? 'border-red-500' : ''} pl-11`} />
+                        <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" size={16} />
                       </div>
                       {errors.dob && <p className="text-xs text-red-500">{errors.dob.message}</p>}
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Gender</label>
+                      <label className="label-soft">Gender</label>
                       <CustomSelect
                         value={watch("gender")}
                         onChange={(val) => {
@@ -1331,10 +1270,10 @@ export const BecomeMentor: React.FC = () => {
                     </div>
 
                     <div className="space-y-2 md:col-span-2">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Current City / Location</label>
+                      <label className="label-soft">Current City / Location</label>
                       <div className="relative">
-                        <input type="text" {...register("city")} className={`w-full bg-surface-container-low/50 border ${errors.city ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} placeholder="e.g. Bangalore" />
-                        <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={16} />
+                        <input type="text" {...register("city")} className={`input-soft ${errors.city ? 'border-red-500' : ''} pl-11`} placeholder="e.g. Bangalore" />
+                        <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" size={16} />
                       </div>
                       {errors.city && <p className="text-xs text-red-500">{errors.city.message}</p>}
                     </div>
@@ -1357,28 +1296,28 @@ export const BecomeMentor: React.FC = () => {
                         />
                       )}
                     />
-                    <p className="text-xs text-[#F4F4F2] font-medium mt-1">
+                    <p className="text-xs text-fg font-medium mt-1">
                       Profiles with a real photo get far more connection requests
                     </p>
-                    <p className="text-[11px] text-on-surface-variant/70 italic">
+                    <p className="text-[11px] text-faint italic">
                       Note: Uploaded files aren't saved in drafts — please re-upload if you return to a saved draft.
                     </p>
                   </div>
 
                   {/* 1. "Your journey" (Relabelled Bio) */}
                   <div className="space-y-2 mt-6">
-                    <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant flex justify-between">
+                    <label className="label-soft flex justify-between">
                       <span>Your journey</span>
                       <span className={watchBio.length < 50 || watchBio.length > 1000 ? "text-red-500" : "text-primary"}>
                         {watchBio.length} / 1000
                       </span>
                     </label>
-                    <p className="text-xs text-on-surface-variant/70 -mt-1 mb-1">
+                    <p className="text-xs text-faint -mt-1 mb-1">
                       Where you started, any setback you faced, and how you got through it. 100 to 150 words is plenty.
                     </p>
                     <textarea 
                       {...register("bio")} 
-                      className={`w-full bg-surface-container-low/50 border ${errors.bio ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none min-h-[120px] custom-scrollbar`} 
+                      className={`input-soft ${errors.bio ? 'border-red-500' : ''} min-h-[120px] custom-scrollbar`} 
                       placeholder="Where you started, any setback you faced, and how you got through it. 100 to 150 words is plenty."
                     ></textarea>
                     {errors.bio && <p className="text-xs text-red-500">{errors.bio.message}</p>}
@@ -1386,19 +1325,19 @@ export const BecomeMentor: React.FC = () => {
 
                   {/* 2. "In my words" (help_statement) */}
                   <div className="space-y-2 mt-5">
-                    <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant flex justify-between">
+                    <label className="label-soft flex justify-between">
                       <span>If a student asks how you can help, what would you tell them?</span>
-                      <span className={watchHelpStatement.length > 300 ? "text-red-500" : "text-on-surface-variant/70"}>
+                      <span className={watchHelpStatement.length > 300 ? "text-red-500" : "text-faint"}>
                         {watchHelpStatement.length} / 300
                       </span>
                     </label>
-                    <p className="text-xs text-on-surface-variant/70 -mt-1 mb-1">
+                    <p className="text-xs text-faint -mt-1 mb-1">
                       Example: I can help you build a mock-test analysis routine and manage time, especially if your first attempt did not go the way you wanted.
                     </p>
                     <textarea
                       {...register("helpStatement")}
                       maxLength={300}
-                      className={`w-full bg-surface-container-low/50 border ${errors.helpStatement ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none min-h-[80px] custom-scrollbar`}
+                      className={`input-soft ${errors.helpStatement ? 'border-red-500' : ''} min-h-[80px] custom-scrollbar`}
                       placeholder="I can help you build a mock-test analysis routine and manage time, especially if your first attempt did not go the way you wanted."
                     ></textarea>
                     {errors.helpStatement && <p className="text-xs text-red-500">{errors.helpStatement.message}</p>}
@@ -1406,38 +1345,38 @@ export const BecomeMentor: React.FC = () => {
 
                   {/* 3. Career milestones */}
                   <div className="space-y-2 mt-5">
-                    <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+                    <label className="label-soft">
                       Career milestones (one per line: year, then what happened)
                     </label>
-                    <p className="text-xs text-on-surface-variant/70 -mt-1 mb-1">
+                    <p className="text-xs text-faint -mt-1 mb-1">
                       Example: 2025: NEET AIR 340, admitted to AIIMS Delhi
                     </p>
                     <textarea
                       {...register("milestones")}
-                      className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none min-h-[80px] custom-scrollbar"
+                      className="input-soft min-h-[80px] custom-scrollbar"
                       placeholder={"2021: Started prep from scratch\n2023: Cleared exam with AIR 340\n2025: Admitted to AIIMS Delhi"}
                     ></textarea>
                   </div>
 
                   {/* 4. "Your top achievement" (Single-line, max 80 chars, live counter) */}
                   <div className="space-y-2 mt-6 pt-6 border-t border-outline-variant/20">
-                    <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant flex justify-between">
-                      <span className="flex items-center gap-1.5 text-white">
-                        <Trophy size={14} className="text-[#F4F4F2]" />
+                    <label className="label-soft flex justify-between">
+                      <span className="flex items-center gap-1.5 text-fg">
+                        <Trophy size={14} className="text-fg" />
                         Your top achievement
                       </span>
-                      <span className={watchTopAchievement.length > 80 ? "text-red-500" : "text-on-surface-variant/70"}>
+                      <span className={watchTopAchievement.length > 80 ? "text-red-500" : "text-faint"}>
                         {watchTopAchievement.length} / 80
                       </span>
                     </label>
-                    <p className="text-xs text-on-surface-variant/70 -mt-1 mb-1">
+                    <p className="text-xs text-faint -mt-1 mb-1">
                       Your biggest achievement, in one line, that you want to show in your profile. Example: NEET AIR 340 (2025).
                     </p>
                     <input
                       type="text"
                       maxLength={80}
                       {...register("topAchievement")}
-                      className={`w-full bg-surface-container-low/50 border ${errors.topAchievement ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none text-white`}
+                      className={`input-soft ${errors.topAchievement ? 'border-red-500' : ''} text-fg`}
                       placeholder="e.g. NEET AIR 340 (2025)"
                     />
                     {errors.topAchievement && <p className="text-xs text-red-500">{errors.topAchievement.message}</p>}
@@ -1447,11 +1386,11 @@ export const BecomeMentor: React.FC = () => {
                   <div className="space-y-3 mt-6 pt-6 border-t border-outline-variant/10">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
-                        <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant flex items-center gap-1.5">
+                        <label className="label-soft flex items-center gap-1.5">
                           <Trophy size={14} className="text-amber-400" />
                           Key Achievements (Optional, Max 5)
                         </label>
-                        <p className="text-xs text-on-surface-variant/70 mt-0.5">
+                        <p className="text-xs text-faint mt-0.5">
                           Highlight your top milestones, awards, ranks, or accomplishments (up to 30 words each).
                         </p>
                       </div>
@@ -1472,17 +1411,17 @@ export const BecomeMentor: React.FC = () => {
                           const words = getWordCount(ach);
                           const isOverLimit = words > 30;
                           return (
-                            <div key={idx} className="bg-surface-container-low/30 p-3.5 rounded-xl border border-outline-variant/20 space-y-2 animate-fade-in">
+                            <div key={idx} className="bg-surface-container-low/30 p-4 rounded-2xl border border-outline-variant/20 space-y-2 animate-fade-in">
                               <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-on-surface">Achievement #{idx + 1}</span>
                                 <div className="flex items-center gap-3">
-                                  <span className={isOverLimit ? "text-red-500 font-bold" : "text-on-surface-variant/70 font-medium"}>
+                                  <span className={isOverLimit ? "text-red-500 font-bold" : "text-faint font-medium"}>
                                     {words} / 30 words
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveAchievement(idx)}
-                                    className="text-on-surface-variant/50 hover:text-red-400 p-1 rounded transition-colors"
+                                    className="text-faint hover:text-red-400 p-1 rounded transition-colors"
                                     title="Remove achievement"
                                   >
                                     <Trash2 size={14} />
@@ -1493,7 +1432,7 @@ export const BecomeMentor: React.FC = () => {
                                 type="text"
                                 value={ach}
                                 onChange={(e) => handleAchievementChange(idx, e.target.value)}
-                                className={`w-full bg-surface-container-low/60 border ${isOverLimit ? 'border-red-500' : 'border-outline-variant/30'} px-3.5 py-2.5 rounded-lg text-sm focus:border-primary focus:ring-1 outline-none`}
+                                className={`input-soft ${isOverLimit ? 'border-red-500' : ''}`}
                                 placeholder="e.g. Secured AIR 42 in JEE Advanced 2023 / Led $2M seed round"
                               />
                               {isOverLimit && (
@@ -1509,18 +1448,18 @@ export const BecomeMentor: React.FC = () => {
                   {/* Optional Achievement Proof Photos (Up to 3 files) */}
                   <div className="space-y-4 mt-6 pt-6 border-t border-outline-variant/10">
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant flex items-center gap-1.5">
-                        <Sparkles size={14} className="text-[#F4F4F2]" />
+                      <label className="label-soft flex items-center gap-1.5">
+                        <Sparkles size={14} className="text-fg" />
                         Add proof photo (optional)
                       </label>
-                      <p className="text-xs text-on-surface-variant/70 mt-0.5">
+                      <p className="text-xs text-faint mt-0.5">
                         Only our team can see this. It is never shown on your profile.
                       </p>
                     </div>
 
                     <div className="space-y-3">
                       {achievementProofUrls.map((url, index) => (
-                        <div key={index} className="bg-surface-container-low/30 p-3.5 rounded-xl border border-outline-variant/20 space-y-2 animate-fade-in">
+                        <div key={index} className="bg-surface-container-low/30 p-4 rounded-2xl border border-outline-variant/20 space-y-2 animate-fade-in">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-semibold text-on-surface">Proof #{index + 1}</span>
                             <button
@@ -1566,15 +1505,15 @@ export const BecomeMentor: React.FC = () => {
                       )}
                     </div>
                   </div>
-                </div>
+                </Panel>
 
                 {/* --- B. Current Role / Profession --- */}
-                <div className="space-y-6">
-                  <h3 className="text-lg font-bold text-primary border-b border-primary/20 pb-2">B. Current Role / Profession</h3>
+                <Panel as="section" className="z-[4] space-y-6 p-6 sm:p-10">
+                  <h2 className="relative text-center text-2xl font-extrabold tracking-tight text-fg">Current role</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* 1. EXAM CATEGORY */}
                     <div className="space-y-2 md:col-span-2">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">In which field will you mentor</label>
+                      <label className="label-soft">In which field will you mentor</label>
                       <CustomSelect
                         options={EXAM_CATEGORIES}
                         value={watchExamCategory || ""}
@@ -1593,17 +1532,17 @@ export const BecomeMentor: React.FC = () => {
                     {PROFESSIONAL_CATEGORIES.includes(watchExamCategory) && (
                       <>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Currently Working In</label>
+                          <label className="label-soft">Currently Working In</label>
                           <input
                             type="text"
                             {...register("currentOrganization")}
-                            className={`w-full bg-surface-container-low/50 border ${errors.currentOrganization ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none text-on-surface`}
+                            className={`input-soft ${errors.currentOrganization ? 'border-red-500' : ''} text-on-surface`}
                             placeholder="e.g. Freelance, Google, My Own Startup"
                           />
                           {errors.currentOrganization && <p className="text-xs text-red-500">{errors.currentOrganization.message}</p>}
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Experience</label>
+                          <label className="label-soft">Experience</label>
                           <CustomSelect
                             options={EXPERIENCE_OPTIONS}
                             value={watch("yearsOfExperience") || ""}
@@ -1623,35 +1562,35 @@ export const BecomeMentor: React.FC = () => {
                       <>
                         {isApprovedMentor ? (
                           <div className="space-y-2">
-                            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">College / University</label>
+                            <label className="label-soft">College / University</label>
                             <input
                               type="text"
                               disabled
                               value={watchCollege || initialMentorData?.college_name || ""}
-                              className="w-full bg-surface-container-low/30 border border-outline-variant/20 px-4 py-3 rounded-xl text-sm opacity-60 cursor-not-allowed text-on-surface"
+                              className="input-soft cursor-not-allowed opacity-60"
                             />
-                            <p className="text-xs text-on-surface-variant/70 mt-1">
+                            <p className="text-xs text-faint mt-1">
                               To change this, please <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary underline hover:text-primary/80">contact support</a>.
                             </p>
                           </div>
                         ) : (
                           <div className="space-y-2 relative">
-                            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">College / University</label>
+                            <label className="label-soft">College / University</label>
                             <div className="relative">
                               <div
                                 onClick={() => setCollegeDropdownOpen(!collegeDropdownOpen)}
-                                className={`w-full bg-surface-container-low/50 border ${errors.college ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm cursor-pointer flex items-center justify-between text-on-surface`}
+                                className={`w-full bg-inset/50 border ${errors.college ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-3xl text-sm cursor-pointer flex items-center justify-between text-on-surface`}
                               >
-                                <span className={watchCollege ? 'text-on-surface' : 'text-on-surface-variant/50'}>
+                                <span className={watchCollege ? 'text-on-surface' : 'text-faint'}>
                                   {watchCollege || 'Select College'}
                                 </span>
                                 <svg className={`w-4 h-4 transition-transform ${collegeDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                               </div>
                               {collegeDropdownOpen && (
-                                <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-xl shadow-2xl max-h-64 overflow-hidden">
+                                <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-2xl shadow-2xl max-h-64 overflow-hidden">
                                   <div className="sticky top-0 bg-surface-container-low p-2 border-b border-outline-variant/20">
                                     <div className="relative">
-                                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={14} />
+                                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" size={14} />
                                       <input
                                         type="text"
                                         value={collegeSearch}
@@ -1707,13 +1646,13 @@ export const BecomeMentor: React.FC = () => {
                             <input type="hidden" {...register("college")} />
                             {errors.college && <p className="text-xs text-red-500">{errors.college.message}</p>}
                             {watchCollege === "Other" && (
-                              <input {...register("institutionOther")} className={`mt-2 w-full bg-surface-container-low/50 border ${errors.institutionOther ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-2 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} placeholder="Enter your college name" />
+                              <input {...register("institutionOther")} className={`mt-2 input-soft ${errors.institutionOther ? 'border-red-500' : ''}`} placeholder="Enter your college name" />
                             )}
                           </div>
                         )}
 
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Degree Type</label>
+                          <label className="label-soft">Degree Type</label>
                           <CustomSelect
                             options={DEGREE_TYPES}
                             value={watch("degreeType") || ""}
@@ -1727,22 +1666,22 @@ export const BecomeMentor: React.FC = () => {
                         </div>
 
                         <div className="space-y-2 relative">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Branch / Major</label>
+                          <label className="label-soft">Branch / Major</label>
                           <div className="relative">
                             <div 
                               onClick={() => setBranchDropdownOpen(!branchDropdownOpen)}
-                              className={`w-full bg-surface-container-low/50 border ${errors.branch ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm cursor-pointer flex items-center justify-between text-on-surface`}
+                              className={`w-full bg-inset/50 border ${errors.branch ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-3xl text-sm cursor-pointer flex items-center justify-between text-on-surface`}
                             >
-                              <span className={watch("branch") ? 'text-on-surface' : 'text-on-surface-variant/50'}>
+                              <span className={watch("branch") ? 'text-on-surface' : 'text-faint'}>
                                 {watch("branch") || 'Select Branch'}
                               </span>
                               <svg className={`w-4 h-4 transition-transform ${branchDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                             </div>
                             {branchDropdownOpen && (
-                              <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-xl shadow-2xl max-h-64 overflow-hidden">
+                              <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-2xl shadow-2xl max-h-64 overflow-hidden">
                                 <div className="sticky top-0 bg-surface-container-low p-2 border-b border-outline-variant/20">
                                   <div className="relative">
-                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={14} />
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" size={14} />
                                     <input
                                       type="text"
                                       value={branchSearch}
@@ -1785,7 +1724,7 @@ export const BecomeMentor: React.FC = () => {
                         </div>
 
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Admission Year</label>
+                          <label className="label-soft">Admission Year</label>
                           <CustomSelect
                             options={Array.from({length: 10}, (_, i) => String(currentYear - i))}
                             value={watch("admissionYear") || ""}
@@ -1799,7 +1738,7 @@ export const BecomeMentor: React.FC = () => {
                         </div>
 
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Graduation Year</label>
+                          <label className="label-soft">Graduation Year</label>
                           <CustomSelect
                             options={Array.from({length: 10}, (_, i) => String(currentYear - 3 + i))}
                             value={watch("gradYear") || ""}
@@ -1814,7 +1753,7 @@ export const BecomeMentor: React.FC = () => {
 
                         {watchGradYear && parseInt(watchGradYear) >= currentYear && (
                           <div className="space-y-2">
-                            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Current Semester</label>
+                            <label className="label-soft">Current Semester</label>
                             <CustomSelect
                               options={[
                                 ...[1,2,3,4,5,6,7,8].map(s => ({ value: String(s), label: `Semester ${s}` })),
@@ -1839,35 +1778,35 @@ export const BecomeMentor: React.FC = () => {
                         
                         {isApprovedMentor ? (
                           <div className="space-y-2">
-                            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">College / Institution</label>
+                            <label className="label-soft">College / Institution</label>
                             <input
                               type="text"
                               disabled
                               value={watchCollege || initialMentorData?.college_name || ""}
-                              className="w-full bg-surface-container-low/30 border border-outline-variant/20 px-4 py-3 rounded-xl text-sm opacity-60 cursor-not-allowed text-on-surface"
+                              className="input-soft cursor-not-allowed opacity-60"
                             />
-                            <p className="text-xs text-on-surface-variant/70 mt-1">
+                            <p className="text-xs text-faint mt-1">
                               To change this, please <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary underline hover:text-primary/80">contact support</a>.
                             </p>
                           </div>
                         ) : (
                           <div className="space-y-2 relative">
-                            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">College / Institution</label>
+                            <label className="label-soft">College / Institution</label>
                             <div className="relative">
                               <div 
                                 onClick={() => setCollegeDropdownOpen(!collegeDropdownOpen)}
-                                className={`w-full bg-surface-container-low/50 border ${errors.college ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm cursor-pointer flex items-center justify-between text-on-surface`}
+                                className={`w-full bg-inset/50 border ${errors.college ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-3xl text-sm cursor-pointer flex items-center justify-between text-on-surface`}
                               >
-                                <span className={watchCollege ? 'text-on-surface' : 'text-on-surface-variant/50'}>
+                                <span className={watchCollege ? 'text-on-surface' : 'text-faint'}>
                                   {watchCollege || 'Select College'}
                                 </span>
                                 <svg className={`w-4 h-4 transition-transform ${collegeDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                               </div>
                               {collegeDropdownOpen && (
-                                <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-xl shadow-2xl max-h-64 overflow-hidden">
+                                <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-2xl shadow-2xl max-h-64 overflow-hidden">
                                   <div className="sticky top-0 bg-surface-container-low p-2 border-b border-outline-variant/20">
                                     <div className="relative">
-                                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={14} />
+                                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" size={14} />
                                       <input
                                         type="text"
                                         value={collegeSearch}
@@ -1923,12 +1862,12 @@ export const BecomeMentor: React.FC = () => {
                             <input type="hidden" {...register("college")} />
                             {errors.college && <p className="text-xs text-red-500">{errors.college.message}</p>}
                             {watchCollege === "Other" && (
-                              <input {...register("institutionOther")} className={`mt-2 w-full bg-surface-container-low/50 border ${errors.institutionOther ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-2 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} placeholder="Enter your college/institution name" />
+                              <input {...register("institutionOther")} className={`mt-2 input-soft ${errors.institutionOther ? 'border-red-500' : ''}`} placeholder="Enter your college/institution name" />
                             )}
                           </div>
                         )}
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Course Type</label>
+                          <label className="label-soft">Course Type</label>
                           <CustomSelect
                             options={NEET_COURSES}
                             value={watch("courseType") || ""}
@@ -1941,7 +1880,7 @@ export const BecomeMentor: React.FC = () => {
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Graduation Year</label>
+                          <label className="label-soft">Graduation Year</label>
                           <CustomSelect
                             options={Array.from({length: 10}, (_, i) => String(currentYear - 3 + i))}
                             value={watch("gradYear") || ""}
@@ -1960,7 +1899,7 @@ export const BecomeMentor: React.FC = () => {
                     {watchExamCategory === "CA" && (
                       <>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">CA Stage</label>
+                          <label className="label-soft">CA Stage</label>
                           <CustomSelect
                             options={CA_STAGES}
                             value={watch("caStage") || ""}
@@ -1973,8 +1912,8 @@ export const BecomeMentor: React.FC = () => {
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Target Attempt Year (Optional)</label>
-                          <input type="number" {...register("targetAttemptYear")} className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none" placeholder="e.g. 2025" />
+                          <label className="label-soft">Target Attempt Year (Optional)</label>
+                          <input type="number" {...register("targetAttemptYear")} className="input-soft" placeholder="e.g. 2025" />
                         </div>
                       </>
                     )}
@@ -1985,35 +1924,35 @@ export const BecomeMentor: React.FC = () => {
                         
                         {isApprovedMentor ? (
                           <div className="space-y-2">
-                            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">College / Institution</label>
+                            <label className="label-soft">College / Institution</label>
                             <input
                               type="text"
                               disabled
                               value={watchCollege || initialMentorData?.college_name || ""}
-                              className="w-full bg-surface-container-low/30 border border-outline-variant/20 px-4 py-3 rounded-xl text-sm opacity-60 cursor-not-allowed text-on-surface"
+                              className="input-soft cursor-not-allowed opacity-60"
                             />
-                            <p className="text-xs text-on-surface-variant/70 mt-1">
+                            <p className="text-xs text-faint mt-1">
                               To change this, please <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary underline hover:text-primary/80">contact support</a>.
                             </p>
                           </div>
                         ) : (
                           <div className="space-y-2 relative">
-                            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">College / Institution</label>
+                            <label className="label-soft">College / Institution</label>
                             <div className="relative">
                               <div 
                                 onClick={() => setCollegeDropdownOpen(!collegeDropdownOpen)}
-                                className={`w-full bg-surface-container-low/50 border ${errors.college ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm cursor-pointer flex items-center justify-between text-on-surface`}
+                                className={`w-full bg-inset/50 border ${errors.college ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-3xl text-sm cursor-pointer flex items-center justify-between text-on-surface`}
                               >
-                                <span className={watchCollege ? 'text-on-surface' : 'text-on-surface-variant/50'}>
+                                <span className={watchCollege ? 'text-on-surface' : 'text-faint'}>
                                   {watchCollege || 'Select College'}
                                 </span>
                                 <svg className={`w-4 h-4 transition-transform ${collegeDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                               </div>
                               {collegeDropdownOpen && (
-                                <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-xl shadow-2xl max-h-64 overflow-hidden">
+                                <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-2xl shadow-2xl max-h-64 overflow-hidden">
                                   <div className="sticky top-0 bg-surface-container-low p-2 border-b border-outline-variant/20">
                                     <div className="relative">
-                                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={14} />
+                                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" size={14} />
                                       <input
                                         type="text"
                                         value={collegeSearch}
@@ -2069,13 +2008,13 @@ export const BecomeMentor: React.FC = () => {
                             <input type="hidden" {...register("college")} />
                             {errors.college && <p className="text-xs text-red-500">{errors.college.message}</p>}
                             {watchCollege === "Other" && (
-                              <input {...register("institutionOther")} className={`mt-2 w-full bg-surface-container-low/50 border ${errors.institutionOther ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-2 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} placeholder="Enter your college/institution name" />
+                              <input {...register("institutionOther")} className={`mt-2 input-soft ${errors.institutionOther ? 'border-red-500' : ''}`} placeholder="Enter your college/institution name" />
                             )}
                           </div>
                         )}
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Target Attempt Year (Optional)</label>
-                          <input type="number" {...register("targetAttemptYear")} className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none" placeholder="e.g. 2025" />
+                          <label className="label-soft">Target Attempt Year (Optional)</label>
+                          <input type="number" {...register("targetAttemptYear")} className="input-soft" placeholder="e.g. 2025" />
                         </div>
                       </>
                     )}
@@ -2084,7 +2023,7 @@ export const BecomeMentor: React.FC = () => {
                     {watchExamCategory === "UPSC" && (
                       <>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">UPSC Stage</label>
+                          <label className="label-soft">UPSC Stage</label>
                           <CustomSelect
                             options={UPSC_STAGES}
                             value={watch("upscStage") || ""}
@@ -2097,12 +2036,12 @@ export const BecomeMentor: React.FC = () => {
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Optional Subject (Optional)</label>
-                          <input type="text" {...register("upscOptionalSubject")} className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none" placeholder="e.g. History" />
+                          <label className="label-soft">Optional Subject (Optional)</label>
+                          <input type="text" {...register("upscOptionalSubject")} className="input-soft" placeholder="e.g. History" />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Target Attempt Year (Optional)</label>
-                          <input type="number" {...register("targetAttemptYear")} className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none" placeholder="e.g. 2025" />
+                          <label className="label-soft">Target Attempt Year (Optional)</label>
+                          <input type="number" {...register("targetAttemptYear")} className="input-soft" placeholder="e.g. 2025" />
                         </div>
                       </>
                     )}
@@ -2111,7 +2050,7 @@ export const BecomeMentor: React.FC = () => {
                     {(watchExamCategory === "Banking" || watchExamCategory === "Defense") && (
                       <>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Target Exam</label>
+                          <label className="label-soft">Target Exam</label>
                           <CustomSelect
                             options={watchExamCategory === "Banking" ? BANKING_EXAMS : DEFENSE_EXAMS}
                             value={watch("targetExam") || ""}
@@ -2124,8 +2063,8 @@ export const BecomeMentor: React.FC = () => {
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Target Attempt Year (Optional)</label>
-                          <input type="number" {...register("targetAttemptYear")} className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none" placeholder="e.g. 2025" />
+                          <label className="label-soft">Target Attempt Year (Optional)</label>
+                          <input type="number" {...register("targetAttemptYear")} className="input-soft" placeholder="e.g. 2025" />
                         </div>
                       </>
                     )}
@@ -2134,13 +2073,13 @@ export const BecomeMentor: React.FC = () => {
                     {watchExamCategory === "CUET" && (
                       <>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Target College/University</label>
-                          <input type="text" {...register("targetCollege")} className={`w-full bg-surface-container-low/50 border ${errors.targetCollege ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} placeholder="e.g. Delhi University" />
+                          <label className="label-soft">Target College/University</label>
+                          <input type="text" {...register("targetCollege")} className={`input-soft ${errors.targetCollege ? 'border-red-500' : ''}`} placeholder="e.g. Delhi University" />
                           {errors.targetCollege && <p className="text-xs text-red-500">{errors.targetCollege.message}</p>}
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Target Attempt Year (Optional)</label>
-                          <input type="number" {...register("targetAttemptYear")} className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none" placeholder="e.g. 2025" />
+                          <label className="label-soft">Target Attempt Year (Optional)</label>
+                          <input type="number" {...register("targetAttemptYear")} className="input-soft" placeholder="e.g. 2025" />
                         </div>
                       </>
                     )}
@@ -2149,13 +2088,13 @@ export const BecomeMentor: React.FC = () => {
                     {watchExamCategory === "Other" && (
                       <>
                         <div className="space-y-2 md:col-span-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Which exam are you mentoring for?</label>
-                          <input type="text" {...register("otherExam")} className={`w-full bg-surface-container-low/50 border ${errors.otherExam ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} placeholder="e.g. GRE, GMAT" />
+                          <label className="label-soft">Which exam are you mentoring for?</label>
+                          <input type="text" {...register("otherExam")} className={`input-soft ${errors.otherExam ? 'border-red-500' : ''}`} placeholder="e.g. GRE, GMAT" />
                           {errors.otherExam && <p className="text-xs text-red-500">{errors.otherExam.message}</p>}
                         </div>
                         <div className="space-y-2 md:col-span-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Target Attempt Year (Optional)</label>
-                          <input type="number" {...register("targetAttemptYear")} className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none" placeholder="e.g. 2025" />
+                          <label className="label-soft">Target Attempt Year (Optional)</label>
+                          <input type="number" {...register("targetAttemptYear")} className="input-soft" placeholder="e.g. 2025" />
                         </div>
                       </>
                     )}
@@ -2164,22 +2103,22 @@ export const BecomeMentor: React.FC = () => {
                     {/* Universal Field for Branch/Specialization (Except JEE/Other/Professional Categories) */}
                     {watchExamCategory && !PROFESSIONAL_CATEGORIES.includes(watchExamCategory) && watchExamCategory !== "JEE" && watchExamCategory !== "Other" && (
                       <div className="space-y-2 md:col-span-2 mt-4 pt-4 border-t border-outline-variant/20">
-                        <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Branch / Specialization</label>
+                        <label className="label-soft">Branch / Specialization</label>
                         <div className="relative">
                           <div 
                             onClick={() => setExamBranchDropdownOpen(!examBranchDropdownOpen)}
-                            className={`w-full bg-surface-container-low/50 border ${errors.examBranch ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm cursor-pointer flex items-center justify-between text-on-surface`}
+                            className={`w-full bg-inset/50 border ${errors.examBranch ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-3xl text-sm cursor-pointer flex items-center justify-between text-on-surface`}
                           >
-                            <span className={watchExamBranch && watchExamBranch !== "Other" ? 'text-on-surface' : watchExamBranch === "Other" ? 'text-on-surface' : 'text-on-surface-variant/50'}>
+                            <span className={watchExamBranch && watchExamBranch !== "Other" ? 'text-on-surface' : watchExamBranch === "Other" ? 'text-on-surface' : 'text-faint'}>
                               {watchExamBranch || 'Select Branch/Specialization'}
                             </span>
                             <svg className={`w-4 h-4 transition-transform ${examBranchDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                           </div>
                           {examBranchDropdownOpen && (
-                            <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-xl shadow-2xl max-h-64 overflow-hidden">
+                            <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-2xl shadow-2xl max-h-64 overflow-hidden">
                               <div className="sticky top-0 bg-surface-container-low p-2 border-b border-outline-variant/20">
                                 <div className="relative">
-                                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={14} />
+                                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" size={14} />
                                   <input
                                     type="text"
                                     value={examBranchSearch}
@@ -2235,7 +2174,7 @@ export const BecomeMentor: React.FC = () => {
                         <input type="hidden" {...register("examBranch")} />
                         {errors.examBranch && <p className="text-xs text-red-500">{errors.examBranch.message}</p>}
                         {watchExamBranch === "Other" && (
-                          <input {...register("examBranchOther")} className={`mt-2 w-full bg-surface-container-low/50 border ${errors.examBranchOther ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-2 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} placeholder="Enter your specialization" />
+                          <input {...register("examBranchOther")} className={`mt-2 input-soft ${errors.examBranchOther ? 'border-red-500' : ''}`} placeholder="Enter your specialization" />
                         )}
                       </div>
                     )}
@@ -2243,8 +2182,8 @@ export const BecomeMentor: React.FC = () => {
                     {/* Universal Field at the end of Section B: Your journey multi-select chips */}
                     <div className="space-y-3 md:col-span-2 mt-4 pt-4 border-t border-outline-variant/20">
                       <div>
-                        <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Your journey</label>
-                        <p className="text-xs text-on-surface-variant/70 mt-0.5">
+                        <label className="label-soft">Your journey</label>
+                        <p className="text-xs text-faint mt-0.5">
                           Select any that apply to your story — helps mentees relate to you
                         </p>
                       </div>
@@ -2264,11 +2203,11 @@ export const BecomeMentor: React.FC = () => {
                               }}
                               className={`px-3.5 py-2 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 ${
                                 selected
-                                  ? "bg-[#D4D4D8]/15 text-[#D4D4D8] border-[#D4D4D8]/40 shadow-sm"
+                                  ? "bg-soft/15 text-soft border-soft/40 shadow-sm"
                                   : "bg-surface-container-low/40 text-on-surface-variant border-outline-variant/20 hover:border-outline-variant/50 hover:text-on-surface"
                               }`}
                             >
-                              {selected && <Check size={13} className="text-[#D4D4D8]" />}
+                              {selected && <Check size={13} className="text-soft" />}
                               <span>{opt.label}</span>
                             </button>
                           );
@@ -2277,25 +2216,25 @@ export const BecomeMentor: React.FC = () => {
                     </div>
 
                   </div>
-                </div>
+                </Panel>
 
                 {/* --- C. Identity Verification --- */}
-                <div className="space-y-6">
-                  <h3 className="text-lg font-bold text-primary border-b border-primary/20 pb-2">C. Identity Verification</h3>
+                <Panel as="section" className="z-[3] space-y-6 p-6 sm:p-10">
+                  <h2 className="relative text-center text-2xl font-extrabold tracking-tight text-fg">Identity verification</h2>
                   
                   <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">LinkedIn Profile URL</label>
+                    <label className="label-soft">LinkedIn Profile URL</label>
                     <div className="relative">
                       <input
                         {...register("linkedinUrl")}
                         disabled={isApprovedMentor}
-                        className={`w-full bg-surface-container-low/50 border ${errors.linkedinUrl ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 pl-11 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none ${isApprovedMentor ? 'opacity-60 cursor-not-allowed' : ''}`}
+                        className={`input-soft ${errors.linkedinUrl ? 'border-red-500' : ''} pl-11 ${isApprovedMentor ? 'opacity-60 cursor-not-allowed' : ''}`}
                         placeholder="https://linkedin.com/in/username"
                       />
-                      <Link className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={16} />
+                      <Link className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" size={16} />
                     </div>
                     {isApprovedMentor && (
-                      <p className="text-xs text-on-surface-variant/70 mt-1">
+                      <p className="text-xs text-faint mt-1">
                         To change this, please <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary underline hover:text-primary/80">contact support</a>.
                       </p>
                     )}
@@ -2308,7 +2247,7 @@ export const BecomeMentor: React.FC = () => {
                         <ShieldCheck size={20} className="shrink-0" />
                         <span>ID proof verified</span>
                       </div>
-                      <p className="text-xs text-on-surface-variant/70">
+                      <p className="text-xs text-faint">
                         To change this, please <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary underline hover:text-primary/80">contact support</a>.
                       </p>
                     </div>
@@ -2317,10 +2256,10 @@ export const BecomeMentor: React.FC = () => {
                       {/* Achievement Proof Section */}
                       <div className="space-y-4">
                         <div>
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+                          <label className="label-soft">
                             Achievement Proof
                           </label>
-                          <p className="text-xs text-on-surface-variant/70 mt-0.5">
+                          <p className="text-xs text-faint mt-0.5">
                             Upload proof of your achievements, certifications, ranks, awards, etc.
                           </p>
                         </div>
@@ -2398,29 +2337,29 @@ export const BecomeMentor: React.FC = () => {
                           )}
                         />
                       </div>
-                      <p className="text-[11px] text-on-surface-variant/70 italic">
+                      <p className="text-[11px] text-faint italic">
                         Note: Uploaded files aren't saved in drafts — please re-upload if you return to a saved draft.
                       </p>
                     </>
                   )}
-                </div>
+                </Panel>
 
                 {/* --- D. Mentoring Preferences --- */}
-                <div className="space-y-6">
-                  <h3 className="text-lg font-bold text-primary border-b border-primary/20 pb-2">D. Mentoring Preferences</h3>
+                <Panel as="section" className="z-[2] space-y-6 p-6 sm:p-10">
+                  <h2 className="relative text-center text-2xl font-extrabold tracking-tight text-fg">Mentoring preferences</h2>
                   
                   <div className="space-y-2 relative" ref={expertiseDropdownRef}>
-                    <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Areas of Expertise</label>
-                    <p className="text-xs text-on-surface-variant/70 -mt-1">Select all topics you can help students with</p>
+                    <label className="label-soft">Areas of Expertise</label>
+                    <p className="text-xs text-faint -mt-1">Select all topics you can help students with</p>
                     
                     {/* Multi-Select Trigger Box */}
                     <div
                       onClick={() => setExpertiseDropdownOpen(!expertiseDropdownOpen)}
-                      className={`w-full bg-surface-container-low/50 border ${errors.areasOfExpertise ? 'border-red-500' : 'border-outline-variant/30'} p-3 rounded-xl min-h-[48px] cursor-pointer flex items-center justify-between text-on-surface focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-colors`}
+                      className={`w-full bg-inset/50 border ${errors.areasOfExpertise ? 'border-red-500' : 'border-outline-variant/30'} px-5 py-3 rounded-3xl min-h-[46px] cursor-pointer flex items-center justify-between text-on-surface focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-colors`}
                     >
                       <div className="flex flex-wrap gap-1.5 items-center flex-1 mr-2">
                         {(!watchAreasOfExpertise || watchAreasOfExpertise.length === 0) ? (
-                          <span className="text-xs sm:text-sm text-on-surface-variant/50">
+                          <span className="text-xs sm:text-sm text-faint">
                             Search and select areas of expertise...
                           </span>
                         ) : (
@@ -2447,16 +2386,16 @@ export const BecomeMentor: React.FC = () => {
                       </div>
                       <ChevronDown
                         size={16}
-                        className={`text-on-surface-variant/60 transition-transform shrink-0 ${expertiseDropdownOpen ? 'rotate-180' : ''}`}
+                        className={`text-faint transition-transform shrink-0 ${expertiseDropdownOpen ? 'rotate-180' : ''}`}
                       />
                     </div>
 
                     {/* Searchable Dropdown Menu */}
                     {expertiseDropdownOpen && (
-                      <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-xl shadow-2xl max-h-72 overflow-hidden animate-fade-in">
+                      <div className="absolute z-50 mt-1 w-full bg-surface-container-low border border-outline-variant/30 rounded-2xl shadow-2xl max-h-72 overflow-hidden animate-fade-in">
                         <div className="sticky top-0 bg-surface-container-low p-2.5 border-b border-outline-variant/20 z-10">
                           <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={14} />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" size={14} />
                             <input
                               type="text"
                               value={expertiseSearch}
@@ -2491,7 +2430,7 @@ export const BecomeMentor: React.FC = () => {
                                   <div
                                     className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] transition-colors ${
                                       isSelected
-                                        ? 'bg-primary border-primary text-ink'
+                                        ? 'bg-primary border-primary text-on-fg'
                                         : 'border-outline-variant/50 bg-surface-container-low'
                                     }`}
                                   >
@@ -2511,7 +2450,7 @@ export const BecomeMentor: React.FC = () => {
                       <div className="mt-2 animate-fade-in">
                         <input
                           {...register("expertiseOther")}
-                          className="w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-2.5 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none"
+                          className="input-soft"
                           placeholder="Enter your custom expertise (e.g. Public Speaking, Vedic Maths)"
                         />
                       </div>
@@ -2520,7 +2459,7 @@ export const BecomeMentor: React.FC = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Languages I Can Mentor In</label>
+                    <label className="label-soft">Languages I Can Mentor In</label>
                     <div className="flex flex-wrap gap-2">
                       {LANGUAGES.map(lang => (
                         <label key={lang} className="flex items-center cursor-pointer">
@@ -2536,7 +2475,7 @@ export const BecomeMentor: React.FC = () => {
 
                   {FREE_MODE ? (
                     <div className="space-y-4">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Session Durations</label>
+                      <label className="label-soft">Session Durations</label>
                       <div className="flex flex-wrap gap-4">
                         {DURATIONS.map(duration => (
                           <label key={duration} className="flex items-center cursor-pointer gap-2.5 bg-surface-container-low/40 px-4 py-3 rounded-xl border border-outline-variant/20 hover:border-primary/40 transition-colors">
@@ -2554,7 +2493,7 @@ export const BecomeMentor: React.FC = () => {
 
                       {/* FREE Mode Info Card */}
                       <div className="p-4 rounded-2xl bg-gradient-to-r from-primary/10 via-purple-500/10 to-primary/5 border border-primary/20 flex items-start sm:items-center gap-3.5">
-                        <span className="px-2.5 py-1 rounded-full text-xs font-black tracking-wider uppercase brand-gradient-bg text-ink shadow-sm flex-shrink-0">
+                        <span className="px-2.5 py-1 rounded-full text-xs font-black tracking-wider uppercase brand-gradient-bg text-on-fg shadow-sm flex-shrink-0">
                           FREE
                         </span>
                         <p className="text-sm text-on-surface font-medium leading-relaxed">
@@ -2564,7 +2503,7 @@ export const BecomeMentor: React.FC = () => {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Session Durations & Pricing</label>
+                      <label className="label-soft">Session Durations & Pricing</label>
                       <div className="space-y-3">
                         {DURATIONS.map(duration => (
                           <div key={duration} className="flex items-center gap-4 bg-surface-container-low/30 p-3 rounded-xl border border-outline-variant/10">
@@ -2582,7 +2521,7 @@ export const BecomeMentor: React.FC = () => {
                                     className={`w-full bg-surface-container-low border ${(errors.prices as any)?.[duration] ? 'border-red-500' : 'border-outline-variant/30'} px-3 py-2 pl-8 rounded-lg text-sm focus:border-primary focus:ring-1 outline-none`} 
                                     placeholder="Rate per session" 
                                   />
-                                  <IndianRupee className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50" size={14} />
+                                  <IndianRupee className="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" size={14} />
                                 </div>
                                 {(errors.prices as any)?.[duration] && (
                                   <p className="text-[10px] text-red-500 mt-1">{(errors.prices as any)[duration].message}</p>
@@ -2604,14 +2543,14 @@ export const BecomeMentor: React.FC = () => {
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
                         <input type="checkbox" {...register("freeIntro")} className="sr-only peer" />
-                        <div className="w-11 h-6 bg-surface-container rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                        <div className="w-11 h-6 bg-raised rounded-full peer peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-fg peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-fg peer-checked:after:bg-on-fg after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-fg"></div>
                       </label>
                     </div>
                   )}
 
                   <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">When are you usually free?</label>
-                    <p className="text-xs text-on-surface-variant/70 -mt-1">Help students know the best time to reach you</p>
+                    <label className="label-soft">When are you usually free?</label>
+                    <p className="text-xs text-faint -mt-1">Help students know the best time to reach you</p>
                     <CustomSelect
                       options={AVAILABILITY_OPTIONS}
                       value={watchAvailabilityTime || ""}
@@ -2623,15 +2562,15 @@ export const BecomeMentor: React.FC = () => {
                       }}
                     />
                     {watchAvailabilityTime === "Custom" && (
-                      <input {...register("customAvailability")} className="mt-2 w-full bg-surface-container-low/50 border border-outline-variant/30 px-4 py-2 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none" placeholder="Describe your schedule, e.g. Mon/Wed 7-9 PM" />
+                      <input {...register("customAvailability")} className="mt-2 input-soft" placeholder="Describe your schedule, e.g. Mon/Wed 7-9 PM" />
                     )}
                   </div>
-                </div>
+                </Panel>
 
                 {/* --- E. Payout Details --- */}
                 {!FREE_MODE && (
-                  <div className="space-y-6">
-                    <h3 className="text-lg font-bold text-primary border-b border-primary/20 pb-2">E. Payout Details</h3>
+                  <Panel as="section" className="z-[1] space-y-6 p-6 sm:p-10">
+                    <h2 className="relative text-center text-2xl font-extrabold tracking-tight text-fg">Payout details</h2>
                     <p className="text-xs text-on-surface-variant flex items-center gap-1.5"><ShieldCheck size={14} className="text-green-500" /> This information is encrypted and only used for payouts.</p>
                     
                     <div className="flex gap-4">
@@ -2647,8 +2586,8 @@ export const BecomeMentor: React.FC = () => {
 
                     {watchPayoutMethod === "upi" && (
                       <div className="space-y-2 max-w-md">
-                        <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">UPI ID</label>
-                        <input {...register("upiId")} className={`w-full bg-surface-container-low/50 border ${errors.upiId ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} placeholder="username@upi" />
+                        <label className="label-soft">UPI ID</label>
+                        <input {...register("upiId")} className={`input-soft ${errors.upiId ? 'border-red-500' : ''}`} placeholder="username@upi" />
                         {errors.upiId && <p className="text-xs text-red-500">{errors.upiId.message}</p>}
                       </div>
                     )}
@@ -2656,26 +2595,26 @@ export const BecomeMentor: React.FC = () => {
                     {watchPayoutMethod === "bank" && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2 md:col-span-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Account Holder Name</label>
-                          <input {...register("accountHolder")} className={`w-full bg-surface-container-low/50 border ${errors.accountHolder ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} />
+                          <label className="label-soft">Account Holder Name</label>
+                          <input {...register("accountHolder")} className={`input-soft ${errors.accountHolder ? 'border-red-500' : ''}`} />
                           {errors.accountHolder && <p className="text-xs text-red-500">{errors.accountHolder.message}</p>}
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Account Number</label>
-                          <input type="password" {...register("bankAccount")} className={`w-full bg-surface-container-low/50 border ${errors.bankAccount ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} />
+                          <label className="label-soft">Account Number</label>
+                          <input type="password" {...register("bankAccount")} className={`input-soft ${errors.bankAccount ? 'border-red-500' : ''}`} />
                           {errors.bankAccount && <p className="text-xs text-red-500">{errors.bankAccount.message}</p>}
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">IFSC Code</label>
-                          <input {...register("ifscCode")} className={`w-full bg-surface-container-low/50 border ${errors.ifscCode ? 'border-red-500' : 'border-outline-variant/30'} px-4 py-3 rounded-xl text-sm focus:border-primary focus:ring-1 outline-none`} />
+                          <label className="label-soft">IFSC Code</label>
+                          <input {...register("ifscCode")} className={`input-soft ${errors.ifscCode ? 'border-red-500' : ''}`} />
                           {errors.ifscCode && <p className="text-xs text-red-500">{errors.ifscCode.message}</p>}
                         </div>
                       </div>
                     )}
-                  </div>
+                  </Panel>
                 )}
 
-                <div className="pt-8 border-t border-outline-variant/20 flex flex-col gap-4">
+                <div className="flex flex-col gap-4 pt-4">
                   {/* Phone verification warning */}
                   {phoneWarning && !phoneVerified && (
                     <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-sm text-amber-400 font-medium">
@@ -2697,29 +2636,26 @@ export const BecomeMentor: React.FC = () => {
                     </div>
                   )}
 
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <span className="text-xs text-on-surface-variant text-center sm:text-left">By proceeding, you agree to our verification policies.</span>
+                  <div className="flex flex-col-reverse items-center gap-4">
+                    <span className="text-center text-xs text-muted">By proceeding, you agree to our verification policies.</span>
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full sm:w-auto brand-gradient-bg text-ink font-bold text-sm px-8 py-3.5 rounded-xl hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2 shadow-lg shadow-primary/25"
+                      className="btn-main w-full sm:w-80"
                     >
                       {isSubmitting ? (
-                        <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full"></div>
+                        <div className="animate-spin w-5 h-5 border-2 border-on-fg border-t-transparent rounded-full"></div>
                       ) : isEditMode ? (
                         "Save changes"
                       ) : (
-                        "Next Step →"
+                        "Submit application"
                       )}
                     </button>
                   </div>
                 </div>
               </form>
             )}
-          </div>
-
-        </div>
       </div>
-    </div>
+    </PageShell>
   );
 };

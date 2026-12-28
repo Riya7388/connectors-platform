@@ -33,11 +33,11 @@ export const FeaturedMentors: React.FC<{ setActiveTab: (tab: string) => void }> 
   if (mentors.length === 0) return null;
 
   return (
-    <section className="band bg-paper text-ink">
+    <section className="band bg-background text-fg">
       <p className="label">Mentors</p>
       <div className="mt-5 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
         <h2 className="display-2 max-w-4xl">Meet people a few steps ahead of you.</h2>
-        <button onClick={() => setActiveTab("find-mentor")} className="btn-square shrink-0 bg-ink text-white hover:bg-ink/80">
+        <button onClick={() => setActiveTab("find-mentor")} className="btn-square shrink-0 bg-fg text-on-fg hover:bg-fg/80">
           See all mentors
         </button>
       </div>
@@ -46,10 +46,10 @@ export const FeaturedMentors: React.FC<{ setActiveTab: (tab: string) => void }> 
         <li key={mentor.id}>
           <button
             onClick={() => setActiveTab(`mentor-profile/${mentor.id}`)}
-            className="group flex h-full w-full flex-col text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+            className="group flex h-full w-full flex-col text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fg"
           >
-            <span className="relative block aspect-[4/3] w-full overflow-hidden bg-[#dcdcd8]">
-              <span aria-hidden="true" className="absolute bottom-5 left-5 text-[10rem] font-black leading-[0.74] text-ink">
+            <span className="relative block aspect-[4/3] w-full overflow-hidden bg-raised">
+              <span aria-hidden="true" className="absolute bottom-5 left-5 text-[10rem] font-black leading-[0.74] text-fg">
                 {mentor.full_name.trim().charAt(0).toUpperCase()}
               </span>
               <img
@@ -60,17 +60,17 @@ export const FeaturedMentors: React.FC<{ setActiveTab: (tab: string) => void }> 
                 className="absolute inset-0 h-full w-full object-cover object-top"
               />
             </span>
-            <span className="mt-4 flex w-full flex-1 items-start justify-between gap-4 bg-white p-5 text-ink">
+            <span className="mt-4 flex w-full flex-1 items-start justify-between gap-4 bg-card p-5 text-fg">
               <span className="min-w-0">
                 <span className="block text-2xl font-medium tracking-[-0.02em] group-hover:underline underline-offset-4">
                   {toTitleCase(mentor.full_name)}
                 </span>
-                <span className="mt-2 block text-ink/70">{mentor.current_organization || mentor.college_name}</span>
-                <span className="block text-ink/70">{mentor.branch || mentor.exam_category}</span>
+                <span className="mt-2 block text-fg/70">{mentor.current_organization || mentor.college_name}</span>
+                <span className="block text-fg/70">{mentor.branch || mentor.exam_category}</span>
               </span>
               {mentor.rating ? (
                 <span className="flex shrink-0 items-center gap-1 pt-1.5 font-medium tabular-nums">
-                  <Star size={15} className="fill-ink" aria-hidden="true" />
+                  <Star size={15} className="fill-fg" aria-hidden="true" />
                   <span className="sr-only">Rated</span> {Number(mentor.rating).toFixed(1)}
                 </span>
               ) : null}
