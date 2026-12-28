@@ -54,6 +54,29 @@
   body {
     @apply font-sans bg-background text-on-surface antialiased overflow-x-hidden;
   }
+
+  /* Dragging or double-clicking the interface should not highlight it.
+     Pages with something worth copying opt back in with "select-text". */
+  body,
+  button,
+  label,
+  summary,
+  [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input,
+  textarea,
+  select,
+  [role="alert"],
+  a[href^="mailto:"],
+  a[href^="tel:"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  img {
+    -webkit-user-drag: none;
+  }
 }
 
 /* ---- Landing page type and buttons ---- */

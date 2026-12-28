@@ -210,7 +210,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
             </div>
 
             {/* Message Area */}
-            <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar bg-surface/80 dark:bg-surface-dim/90">
+            <div ref={messagesContainerRef} className="flex-1 select-text overflow-y-auto p-4 space-y-4 custom-scrollbar bg-surface/80 dark:bg-surface-dim/90">
               {messages.map((msg, index) => (
                 <div
                   key={index}

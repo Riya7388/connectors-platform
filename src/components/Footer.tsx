@@ -109,7 +109,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, callToAction = fal
 
               {/* Email Address Display */}
               <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container-lowest border border-fg/10 text-on-surface text-sm font-medium">
-                <span className="truncate mr-2 font-mono text-xs sm:text-sm text-primary">
+                <span className="select-text truncate mr-2 font-mono text-xs sm:text-sm text-primary">
                   {SUPPORT_EMAIL}
                 </span>
                 <span className="text-xs text-on-surface-variant/60 flex-shrink-0">
