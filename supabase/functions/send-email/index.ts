@@ -170,6 +170,10 @@ const page = (paragraphs: string[], button?: { label: string; url: string }) => 
     <p style="color:#71717a;font-size:13px">Connectors &bull; connectorsapp.info</p>
   </div>`
 
+/** Names are chosen by users. Broken up, so that "Verify at evil.com" is not a link in our email. */
+const plainName = (value: unknown) =>
+  String(value ?? '').replace(/[\r\n<>]+/g, ' ').replace(/[:/\\@]+/g, ' ').replace(/\.(?=\S)/g, '. ').trim().slice(0, 60)
+
 interface Mail { to: string; subject: string; html: string }
 
 // ---------------------------------------------------------------------------
@@ -254,10 +258,10 @@ async function bookingMails(admin: Admin, type: string, bookingId: string, calle
   const account = async (id: string) => {
     const { data, error } = await admin.auth.admin.getUserById(id)
     if (error || !data.user?.email) throw new Error(`No account for user ${id}`)
-    return { email: data.user.email, name: String(data.user.user_metadata?.full_name || data.user.email.split('@')[0]).slice(0, 80) }
+    return { email: data.user.email, name: plainName(data.user.user_metadata?.full_name || data.user.email.split('@')[0]) }
   }
   const student = await account(b.student_id)
-  const mentor = { email: (await account(m.user_id)).email, name: String(m.full_name || 'Your mentor').slice(0, 80) }
+  const mentor = { email: (await account(m.user_id)).email, name: plainName(m.full_name) || 'Your mentor' }
   const S = esc(student.name), M = esc(mentor.name)
   const slot = b.confirmed_date && b.confirmed_time ? formatSlot(b.confirmed_date, b.confirmed_time) : ''
   const chat = `${SITE_URL}/#chat/${b.id}`
@@ -378,7 +382,7 @@ async function mentorMails(admin: Admin, type: string, mentorId: string) {
   const { data } = await admin.auth.admin.getUserById(m.user_id)
   if (!data.user?.email) throw new Error('Mentor has no account email')
   const key = `${type}:${mentorId}:${m.reviewed_at ?? ''}`
-  const name = esc(m.full_name)
+  const name = esc(plainName(m.full_name))
   if (type === 'mentor_approved') {
     return { key, mails: [{ to: data.user.email, subject: 'Welcome to Connectors: your mentor profile is live',
       html: page([`Congratulations ${name}!`, 'Your mentor application has been approved and students can now book sessions with you.'],
@@ -413,7 +417,7 @@ async function sendWorkshopMails(admin: Admin, type: string, body: any) {
     if (type === 'workshop_reminder' && now < start - 26 * 3600000) continue
     if (type === 'workshop_started' && now < start - 20 * 60000 && s.status !== 'live') continue
 
-    const name = row.full_name || 'there'
+    const name = plainName(row.full_name) || 'there'
     const common = {
       sessionTitle: s.title, speakerName: s.speaker?.full_name || 'Connectors Team',
       sessionDateTime: formatSlot(s.session_date, s.start_time), durationMinutes: s.duration_minutes,

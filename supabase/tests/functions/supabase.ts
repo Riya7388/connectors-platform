@@ -26,10 +26,15 @@ export const createClient = () => ({
       rows.push(row)
       return Promise.resolve({ error: null })
     },
-    update: (values: any) => ({ eq: (k: string, v: any) => {
-      for (const r of tables[name] ?? []) if (r[k] === v) Object.assign(r, values)
-      return Promise.resolve({ error: null })
-    } }),
+    update: (values: any) => {
+      let rows = tables[name] ?? []
+      const run = () => { rows.forEach((r) => Object.assign(r, values)); return { data: rows[0] ?? null, error: null } }
+      const u: any = {
+        eq: (k: string, v: any) => { rows = rows.filter((r) => r[k] === v); return u },
+        select: () => u, maybeSingle: () => Promise.resolve(run()), then: (ok: any) => Promise.resolve(run()).then(ok),
+      }
+      return u
+    },
     delete: () => ({ eq: (k: string, v: any) => { tables[name] = tables[name].filter((r) => r[k] !== v); return Promise.resolve({}) } }),
   }),
   rpc: (_: string, args: any) => Promise.resolve({ data: args.p_secret === "db-secret" }),

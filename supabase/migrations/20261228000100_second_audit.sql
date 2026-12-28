@@ -76,6 +76,11 @@ BEGIN
       RAISE EXCEPTION 'You have already voted in this poll.';
     END IF;
 
+  ELSIF TG_TABLE_NAME = 'session_registrations' THEN
+    IF EXISTS (SELECT 1 FROM public.session_registrations WHERE user_id = auth.uid() AND session_id = NEW.session_id) THEN
+      RAISE EXCEPTION 'You are already registered for this session.' USING ERRCODE = '23505';
+    END IF;
+
   ELSIF TG_TABLE_NAME = 'mentors' THEN
     IF EXISTS (SELECT 1 FROM public.mentors WHERE user_id = auth.uid()) THEN
       RAISE EXCEPTION 'You already have a mentor application.';
@@ -88,7 +93,7 @@ $$;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['booking_requests', 'session_reports', 'topic_suggestions', 'poll_votes', 'mentors'] LOOP
+  FOREACH t IN ARRAY ARRAY['booking_requests', 'session_reports', 'topic_suggestions', 'poll_votes', 'session_registrations', 'mentors'] LOOP
     IF to_regclass('public.' || t) IS NULL THEN
       RAISE WARNING 'Table public.% does not exist, skipped', t;
       CONTINUE;
@@ -98,6 +103,21 @@ BEGIN
                     FOR EACH ROW EXECUTE FUNCTION public.limit_user_inserts()', t);
   END LOOP;
 END $$;
+
+-- A vote moved over from another poll would be a second vote there.
+CREATE OR REPLACE FUNCTION public.keep_vote_in_poll()
+RETURNS trigger LANGUAGE plpgsql SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.poll_id IS DISTINCT FROM OLD.poll_id THEN
+    RAISE EXCEPTION 'A vote cannot be moved to another poll.';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS b_keep_vote_in_poll ON public.poll_votes;
+CREATE TRIGGER b_keep_vote_in_poll BEFORE UPDATE ON public.poll_votes
+FOR EACH ROW EXECUTE FUNCTION public.keep_vote_in_poll();
 
 -- -----------------------------------------------------------------------------
 -- 3. Moving a session cleared the student's answer, so a mentor could make a
@@ -111,6 +131,13 @@ BEGIN
      AND (OLD.needs_review OR OLD.student_outcome IS NOT NULL)
      AND (NEW.confirmed_date IS DISTINCT FROM OLD.confirmed_date OR NEW.confirmed_time IS DISTINCT FROM OLD.confirmed_time) THEN
     RAISE EXCEPTION 'The student has already answered about this session, so it cannot be moved. Please contact support.';
+  END IF;
+  -- Each move emails the student.
+  IF current_user IN ('anon', 'authenticated') AND NOT public.app_is_admin() AND OLD.status = 'time_confirmed'
+     AND (NEW.confirmed_date IS DISTINCT FROM OLD.confirmed_date OR NEW.confirmed_time IS DISTINCT FROM OLD.confirmed_time)
+     AND (SELECT count(*) FROM public.chat_messages WHERE booking_request_id = OLD.id AND is_system
+          AND message LIKE 'Session rescheduled to%') >= 5 THEN
+    RAISE EXCEPTION 'This session has been moved 5 times already. Please contact support.';
   END IF;
   RETURN NEW;
 END;
@@ -134,14 +161,18 @@ BEGIN
   IF current_user NOT IN ('anon', 'authenticated') OR public.app_is_admin() THEN
     RETURN NEW;
   END IF;
-  SELECT array_agg(label) INTO changed FROM (VALUES
+  SELECT array_agg(DISTINCT label) INTO changed FROM (VALUES
     ('full_name', 'Full Name'), ('profile_photo_url', 'Photo'), ('personal_email', 'Email'), ('phone_number', 'Phone'),
     ('whatsapp_number', 'WhatsApp'), ('city', 'City'), ('bio', 'Bio'), ('top_achievement', 'Top Achievement'),
     ('help_statement', 'Help Statement'), ('milestones', 'Milestones'), ('achievements', 'Achievements'),
     ('achievement_proof_urls', 'Achievement Proof'), ('journey_tags', 'Journey Tags'), ('areas_of_expertise', 'Expertise'),
     ('languages_known', 'Languages'), ('availability_time', 'Availability'), ('session_durations', 'Session Durations'),
     ('pricing', 'Pricing'), ('current_organization', 'Organization'), ('college_name', 'College'),
-    ('govt_id_url', 'ID Proof'), ('linkedin_url', 'LinkedIn')
+    ('govt_id_url', 'ID Proof'), ('linkedin_url', 'LinkedIn'),
+    ('branch', 'Branch'), ('degree_type', 'Degree'), ('graduation_year', 'Graduation Year'), ('exam_category', 'Exam Category'),
+    ('exam_branch', 'Exam Branch'), ('years_of_experience', 'Experience'), ('mentor_tag', 'Mentor Tag'), ('mentor_tag_other', 'Mentor Tag'),
+    ('goals', 'Goals'), ('payout_type', 'Payout Details'), ('upi_id', 'Payout Details'), ('bank_account_number', 'Payout Details'),
+    ('bank_ifsc', 'Payout Details'), ('bank_account_holder', 'Payout Details')
   ) AS f(col, label)
   WHERE coalesce(before ->> col, '') <> coalesce(after ->> col, '');
 
@@ -165,7 +196,143 @@ CREATE TRIGGER b_log_mentor_edits BEFORE UPDATE ON public.mentors
 FOR EACH ROW EXECUTE FUNCTION public.log_mentor_edits();
 
 -- -----------------------------------------------------------------------------
--- 5. Functions that run with owner rights must not look names up in schemas
+-- 6. Any signed-in user could ask for the terms between any student and any
+--    mentor, and learn from the answer whether the two had met. Same function
+--    as in the first file, with a check on who asks.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.app_booking_terms(
+  p_mentor_id uuid, p_student_id uuid, p_booking_id uuid, p_minutes int,
+  OUT available boolean, OUT own_profile boolean, OUT is_paid boolean,
+  OUT payment_status text, OUT amount numeric, OUT is_free_intro boolean
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  m         public.mentors%ROWTYPE;
+  raw_price text;
+BEGIN
+  IF NOT (p_student_id IS NOT DISTINCT FROM auth.uid() OR public.app_owns_mentor(p_mentor_id)) THEN
+    RAISE EXCEPTION 'Not authorised' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO m FROM public.mentors WHERE id = p_mentor_id;
+  available     := FOUND AND m.application_status = 'approved' AND coalesce(m.verified, false) AND NOT m.is_archived;
+  own_profile   := coalesce(m.user_id = p_student_id, false);
+  is_paid       := coalesce(m.is_paid, false);
+  is_free_intro := false;
+
+  raw_price := coalesce(to_jsonb(m.pricing) ->> (p_minutes || ' min'), to_jsonb(m.pricing) ->> p_minutes::text);
+  IF raw_price ~ '^\s*[0-9]+(\.[0-9]+)?\s*$' THEN
+    amount := raw_price::numeric;
+  END IF;
+  IF amount <= 0 THEN amount := NULL; END IF;
+
+  IF NOT is_paid THEN
+    IF coalesce(private.setting('free_mode'), 'true') = 'true' THEN
+      amount := NULL;
+    ELSIF coalesce(m.free_intro_session, false) AND p_minutes = 15 AND NOT EXISTS (
+      SELECT 1 FROM public.booking_requests b
+      WHERE b.student_id = p_student_id AND b.mentor_id = p_mentor_id
+        AND b.id <> p_booking_id AND b.status IN ('time_confirmed', 'completed')
+    ) THEN
+      amount := NULL;
+      is_free_intro := true;
+    END IF;
+  END IF;
+  payment_status := CASE WHEN is_paid OR amount IS NOT NULL THEN 'pending' ELSE 'not_required' END;
+END;
+$$;
+
+-- The options of a poll that is still a draft were public.
+CREATE OR REPLACE FUNCTION public.app_poll_is_public(p_poll_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$ SELECT EXISTS (SELECT 1 FROM public.polls WHERE id = p_poll_id AND status IN ('active', 'closed')) $$;
+GRANT EXECUTE ON FUNCTION public.app_poll_is_public(uuid) TO anon, authenticated;
+DROP POLICY IF EXISTS app_limit_select ON public.poll_options;
+CREATE POLICY app_limit_select ON public.poll_options AS RESTRICTIVE FOR SELECT TO anon, authenticated
+  USING (public.app_poll_is_public(poll_id) OR public.app_is_admin());
+
+-- -----------------------------------------------------------------------------
+-- 7. Size. Text columns take up to 1 GB, enough to stall every page that lists them.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.limit_row_size()
+RETURNS trigger LANGUAGE plpgsql SET search_path = ''
+AS $$
+DECLARE size int := length(to_jsonb(NEW)::text);
+BEGIN
+  IF current_user NOT IN ('anon', 'authenticated') OR public.app_is_admin() OR size <= TG_ARGV[0]::int THEN
+    RETURN NEW;
+  END IF;
+  -- A row that is already larger may still be edited, as long as it does not grow.
+  IF TG_OP = 'UPDATE' AND size <= length(to_jsonb(OLD)::text) THEN RETURN NEW; END IF;
+  RAISE EXCEPTION 'That is too long. Please shorten your text.';
+END;
+$$;
+
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES ('mentors', 60000), ('session_registrations', 10000), ('session_reports', 10000),
+    ('session_ratings', 10000), ('student_profiles', 2000), ('topic_suggestions', 10000)) AS v(tbl, max) LOOP
+    IF to_regclass('public.' || r.tbl) IS NULL THEN CONTINUE; END IF;
+    EXECUTE format('DROP TRIGGER IF EXISTS c_limit_row_size ON public.%I', r.tbl);
+    EXECUTE format('CREATE TRIGGER c_limit_row_size BEFORE INSERT OR UPDATE ON public.%I
+                    FOR EACH ROW EXECUTE FUNCTION public.limit_row_size(%s)', r.tbl, r.max);
+  END LOOP;
+END $$;
+
+-- -----------------------------------------------------------------------------
+-- 8. A profile photo on somebody else's server tells its owner the address of
+--    every visitor, and can be changed after the admin has looked at it
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.app_is_our_photo(p_url text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT coalesce(p_url, '') = '' OR starts_with(p_url,
+    replace(private.setting('functions_url'), '/functions/v1', '') || '/storage/v1/object/public/profile-photos/')
+$$;
+
+CREATE OR REPLACE FUNCTION public.guard_mentor_photo()
+RETURNS trigger LANGUAGE plpgsql SET search_path = ''
+AS $$
+BEGIN
+  IF current_user IN ('anon', 'authenticated') AND NOT public.app_is_admin()
+     AND (TG_OP = 'INSERT' OR NEW.profile_photo_url IS DISTINCT FROM OLD.profile_photo_url)
+     AND NOT public.app_is_our_photo(NEW.profile_photo_url) THEN
+    RAISE EXCEPTION 'Please upload your photo here instead of linking to it.';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS b_guard_mentor_photo ON public.mentors;
+CREATE TRIGGER b_guard_mentor_photo BEFORE INSERT OR UPDATE ON public.mentors
+FOR EACH ROW EXECUTE FUNCTION public.guard_mentor_photo();
+
+-- -----------------------------------------------------------------------------
+-- 9. Uploads: at most 50 a day each, and only an admin may replace or delete.
+--    The website always uploads a new file, so nobody else needs to; a mentor
+--    could swap the ID that was checked, or delete it.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.app_uploads_today()
+RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$ SELECT count(*) FROM storage.objects WHERE owner_id = auth.uid()::text AND created_at > now() - interval '24 hours' $$;
+
+DO $$
+BEGIN
+  DROP POLICY IF EXISTS app_upload_limit ON storage.objects;
+  CREATE POLICY app_upload_limit ON storage.objects AS RESTRICTIVE FOR INSERT TO anon, authenticated
+    WITH CHECK (auth.uid() IS NOT NULL AND (public.app_uploads_today() < 50 OR public.app_is_admin()));
+  DROP POLICY IF EXISTS app_update_limit ON storage.objects;
+  CREATE POLICY app_update_limit ON storage.objects AS RESTRICTIVE FOR UPDATE TO anon, authenticated
+    USING (public.app_is_admin());
+  DROP POLICY IF EXISTS app_delete_limit ON storage.objects;
+  CREATE POLICY app_delete_limit ON storage.objects AS RESTRICTIVE FOR DELETE TO anon, authenticated
+    USING (public.app_is_admin());
+EXCEPTION WHEN insufficient_privilege OR undefined_table OR undefined_column THEN
+  RAISE WARNING 'STORAGE LIMITS NOT SET (%).', SQLERRM;
+END $$;
+
+-- -----------------------------------------------------------------------------
+-- 10. Functions that run with owner rights must not look names up in schemas
 --    the caller chose
 -- -----------------------------------------------------------------------------
 DO $$
@@ -183,5 +350,7 @@ BEGIN
     END;
   END LOOP;
 END $$;
+
+GRANT EXECUTE ON FUNCTION public.app_my_email(), public.app_is_our_photo(text), public.app_uploads_today() TO anon, authenticated;
 
 COMMIT;

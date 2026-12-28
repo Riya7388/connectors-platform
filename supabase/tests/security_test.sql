@@ -223,6 +223,103 @@ SELECT t.is('edit is logged anyway',(SELECT profile_updated_at IS NOT NULL AND '
 SELECT t.blocked('second application on one account','applicant',$$INSERT INTO mentors (user_id,full_name) VALUES (auth.uid(),'Again')$$,'already');
 SELECT t.is('functions with owner rights fix their search path',(SELECT count(*) FROM pg_proc p WHERE pronamespace='public'::regnamespace AND prosecdef AND NOT coalesce(array_to_string(proconfig,',') LIKE '%search_path%',false)),0::bigint);
 
+-- Third audit ------------------------------------------------------------------------
+SELECT t.blocked('ask whether someone else booked a mentor','other',$$SELECT * FROM app_booking_terms('10000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000003',gen_random_uuid(),30)$$,'authorised');
+INSERT INTO polls (id,question,status) VALUES ('40000000-0000-0000-0000-000000000002','secret','draft');
+INSERT INTO poll_options (poll_id,label) VALUES ('40000000-0000-0000-0000-000000000002','unannounced guest');
+SELECT t.blocked('options of a draft poll','anon',$$SELECT label FROM poll_options WHERE label LIKE 'unann%'$$);
+SELECT t.allowed('options of a live poll','anon',$$SELECT label FROM poll_options WHERE label='a'$$);
+SELECT t.blocked('1 MB profile text','mentor',$$UPDATE mentors SET bio=repeat('x',1000000) WHERE user_id=auth.uid()$$,'too long');
+SELECT t.blocked('1 MB phone number','other',$$INSERT INTO student_profiles VALUES (auth.uid(),repeat('9',1000000))$$,'too long');
+SELECT t.blocked('photo on a stranger''s server','mentor',$$UPDATE mentors SET profile_photo_url='https://evil.example/track.png' WHERE user_id=auth.uid()$$,'upload');
+SELECT t.blocked('photo from a lookalike path','mentor',$$UPDATE mentors SET profile_photo_url='https://evil.example/storage/v1/object/public/profile-photos/a.png' WHERE user_id=auth.uid()$$,'upload');
+SELECT t.allowed('uploaded photo','mentor',$$UPDATE mentors SET profile_photo_url='https://bzktgyzwirsxmtipnckr.supabase.co/storage/v1/object/public/profile-photos/uploads/a.png' WHERE user_id=auth.uid()$$);
+UPDATE mentors SET profile_photo_url='https://old.example/me.png' WHERE id=:paid;
+SELECT t.allowed('mentor with an older photo can still edit','paidmentor',$$UPDATE mentors SET bio='x' WHERE user_id=auth.uid()$$);
+-- Files an admin has checked
+SELECT t.blocked('delete own ID scan after review','mentor',$$DELETE FROM storage.objects WHERE bucket_id='government-ids'$$);
+SELECT t.blocked('swap own ID scan after review','mentor',$$UPDATE storage.objects SET name='y' WHERE bucket_id='government-ids'$$);
+SELECT t.allowed('upload','other',$$INSERT INTO storage.objects (bucket_id,name,owner_id) VALUES ('profile-photos','p',auth.uid()::text)$$);
+INSERT INTO storage.objects (bucket_id,name,owner_id) SELECT 'profile-photos','p'||i,'00000000-0000-0000-0000-000000000004' FROM generate_series(1,60) i;
+SELECT t.blocked('fill the storage','other',$$INSERT INTO storage.objects (bucket_id,name,owner_id) VALUES ('profile-photos','q',auth.uid()::text)$$,'policy');
+-- A mentor moving a session again and again, one email each time
+INSERT INTO booking_requests (id,student_id,mentor_id,status,payment_status,confirmed_date,confirmed_time)
+ VALUES ('20000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-000000000008',:paid,'time_confirmed','paid',current_date+2,'10:00');
+DO $$ BEGIN FOR i IN 3..12 LOOP PERFORM t.act('paidmentor','UPDATE booking_requests SET confirmed_date=current_date+'||i||' WHERE id=''20000000-0000-0000-0000-00000000000a'''); END LOOP; END $$;
+SELECT t.is('stops after 5 moves',(SELECT confirmed_date-current_date FROM booking_requests WHERE id='20000000-0000-0000-0000-00000000000a'),7);
+-- Every table and admin function, as somebody with no business there
+DO $$
+DECLARE r record; who text; args text;
+BEGIN
+  FOR r IN SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r' LOOP
+    PERFORM t.is(r.relname||' has row security', r.relrowsecurity, true);
+    PERFORM t.blocked('visitor empties '||r.relname,'anon','DELETE FROM public.'||quote_ident(r.relname));
+    IF r.relname NOT IN ('poll_votes','session_registrations') THEN -- own rows may go
+      PERFORM t.blocked('student empties '||r.relname,'nit','DELETE FROM public.'||quote_ident(r.relname));
+    END IF;
+  END LOOP;
+  FOR r IN SELECT oid, proname, proargtypes::oid[] AS types FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname LIKE 'admin\_%' LOOP
+    SELECT coalesce(string_agg('NULL::'||format_type(x,NULL),','),'') INTO args FROM unnest(r.types) x;
+    PERFORM t.blocked(r.proname||' as student','student',format('SELECT * FROM public.%I(%s)',r.proname,args),'authorised');
+    PERFORM t.blocked(r.proname||' as visitor','anon',format('SELECT * FROM public.%I(%s)',r.proname,args),'permission');
+  END LOOP;
+END $$;
+
+-- Fourth audit: getting round the new limits ---------------------------------------------
+INSERT INTO polls (id,question,status) VALUES ('40000000-0000-0000-0000-00000000000a','A','active'),('40000000-0000-0000-0000-00000000000b','B','active');
+INSERT INTO poll_options (id,poll_id,label) VALUES ('50000000-0000-0000-0000-00000000000a','40000000-0000-0000-0000-00000000000a','a'),('50000000-0000-0000-0000-00000000000b','40000000-0000-0000-0000-00000000000b','b'),('50000000-0000-0000-0000-00000000000c','40000000-0000-0000-0000-00000000000b','c');
+SELECT t.act('student',$$INSERT INTO poll_votes (poll_id,option_id,user_id) VALUES ('40000000-0000-0000-0000-00000000000a','50000000-0000-0000-0000-00000000000a',auth.uid())$$);
+SELECT t.act('student',$$INSERT INTO poll_votes (poll_id,option_id,user_id) VALUES ('40000000-0000-0000-0000-00000000000b','50000000-0000-0000-0000-00000000000b',auth.uid())$$);
+SELECT t.blocked('second vote by moving one from another poll','student',$$UPDATE poll_votes SET poll_id='40000000-0000-0000-0000-00000000000b', option_id='50000000-0000-0000-0000-00000000000b' WHERE poll_id='40000000-0000-0000-0000-00000000000a'$$,'another poll');
+SELECT t.allowed('changing a vote still works','student',$$UPDATE poll_votes SET option_id='50000000-0000-0000-0000-00000000000c' WHERE poll_id='40000000-0000-0000-0000-00000000000b'$$);
+SELECT t.blocked('option of another poll','student',$$UPDATE poll_votes SET option_id='50000000-0000-0000-0000-00000000000a' WHERE poll_id='40000000-0000-0000-0000-00000000000b'$$,'policy');
+SELECT t.blocked('give my vote to somebody else','student',$$UPDATE poll_votes SET user_id='00000000-0000-0000-0000-000000000004'$$,'policy');
+SELECT t.act('paidmentor',$$UPDATE booking_requests SET student_id=auth.uid(), mentor_id='10000000-0000-0000-0000-000000000002', amount_due=1, payment_due_at=now()+interval '9 years', razorpay_order_id='x', payout_status='paid', platform_fee=0, mentor_payout=9999 WHERE id='20000000-0000-0000-0000-00000000000a'$$);
+SELECT t.is('mentor cannot rewrite the money or the people',(SELECT student_id::text||mentor_id||coalesce(amount_due::text,'-')||coalesce(payment_due_at::text,'-')||coalesce(razorpay_order_id,'-')||coalesce(payout_status,'-')||coalesce(mentor_payout::text,'-') FROM booking_requests WHERE id='20000000-0000-0000-0000-00000000000a'),
+  '00000000-0000-0000-0000-00000000000810000000-0000-0000-0000-000000000005-----'::text);
+SELECT t.act('mentor',$$UPDATE mentors SET user_id='00000000-0000-0000-0000-000000000003', is_archived=true, verified=false, reviewed_by=auth.uid() WHERE user_id=auth.uid()$$);
+SELECT t.is('mentor keeps their own row and flags',(SELECT user_id::text||is_archived||verified||(reviewed_by IS NULL) FROM mentors WHERE id=:free),'00000000-0000-0000-0000-000000000002falsetruetrue'::text);
+
+-- Fifth audit: which columns can each side actually change? ------------------------------------
+-- Tries every column of a row, one by one, and lists those that end up different.
+CREATE FUNCTION t.writable(who text, tbl text, row_id uuid) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE c record; v text; before jsonb; after jsonb; hit text[] := '{}';
+BEGIN
+  FOR c IN SELECT column_name AS n, udt_name AS u FROM information_schema.columns WHERE table_schema='public' AND table_name=tbl ORDER BY 1 LOOP
+    v := CASE WHEN c.u IN ('text','varchar') THEN '''https://tampered.example/x''' WHEN c.u='bool' THEN 'NOT coalesce('||quote_ident(c.n)||',false)'
+      WHEN c.u IN ('int4','int8','numeric','float8') THEN '5' WHEN c.u='uuid' THEN '''00000000-0000-0000-0000-000000000004'''
+      WHEN c.u='date' THEN 'current_date+9' WHEN c.u='time' THEN '''03:03''' WHEN c.u='timestamptz' THEN 'now()+interval ''9 years'''
+      WHEN c.u='jsonb' THEN '''{"30 min":"4"}''' WHEN c.u='_text' THEN 'ARRAY[''tampered'']' ELSE 'NULL' END;
+    EXECUTE format('SELECT to_jsonb(x) FROM public.%I x WHERE id=$1',tbl) INTO before USING row_id;
+    BEGIN
+      PERFORM t.act(who, format('UPDATE public.%I SET %I=%s WHERE id=%L',tbl,c.n,v,row_id));
+      EXECUTE format('SELECT to_jsonb(x) FROM public.%I x WHERE id=$1',tbl) INTO after USING row_id;
+      IF after->c.n IS DISTINCT FROM before->c.n AND c.n NOT IN ('updated_at') THEN hit := hit||c.n; END IF;
+      RAISE EXCEPTION 'undo';
+    EXCEPTION WHEN raise_exception THEN NULL; END;
+  END LOOP;
+  RETURN array_to_string(hit,',');
+END $$;
+INSERT INTO booking_requests (id,student_id,mentor_id,status,payment_status,amount_due,confirmed_date,confirmed_time)
+ VALUES ('20000000-0000-0000-0000-0000000000f1',:stu,:paid,'time_confirmed','pending',500,current_date+2,'10:00'),
+        ('20000000-0000-0000-0000-0000000000f2',:stu,:paid,'time_confirmed','paid',500,current_date+2,'10:00');
+INSERT INTO chat_messages (id,booking_request_id,sender_id,message) VALUES ('60000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-0000000000f2',:stu,'hi');
+SELECT t.is('student changes on a booking', t.writable('student','booking_requests','20000000-0000-0000-0000-0000000000f1'), '');
+SELECT t.is('mentor changes on an unpaid booking', t.writable('paidmentor','booking_requests','20000000-0000-0000-0000-0000000000f1'), 'confirmed_date,confirmed_time');
+SELECT t.is('mentor changes on a paid booking', t.writable('paidmentor','booking_requests','20000000-0000-0000-0000-0000000000f2'), 'confirmed_date,confirmed_time,meet_link');
+SELECT t.is('sender changes on a message', t.writable('student','chat_messages','60000000-0000-0000-0000-000000000001'), '');
+SELECT t.is('recipient changes on a message', t.writable('paidmentor','chat_messages','60000000-0000-0000-0000-000000000001'), 'read_at');
+SELECT t.is('student changes on a registration', t.writable('student','session_registrations',(SELECT id FROM session_registrations WHERE user_id=:stu LIMIT 1)), 'phone,question_for_speaker');
+SELECT t.is('student changes on a report', t.writable('student','session_reports',(SELECT id FROM session_reports WHERE reported_by=:stu LIMIT 1)), '');
+SELECT t.is('student changes on a suggestion', t.writable('student','topic_suggestions',(SELECT id FROM topic_suggestions WHERE user_id=:stu LIMIT 1)), '');
+SELECT t.is('student changes on their rating', t.writable('student','session_ratings',(SELECT id FROM session_ratings WHERE rated_by=:stu LIMIT 1)), 'rating,review');
+SELECT t.is('protected fields a paid, approved mentor can change',
+  (SELECT string_agg(x,',') FROM unnest(string_to_array(t.writable('paidmentor','mentors',:paid),',')) x WHERE x IN
+   ('id','user_id','application_status','verified','is_paid','rating','is_archived','review_note','reviewed_at','reviewed_by','college_name','institution_other',
+    'govt_id_url','student_id_front_url','student_id_back_url','linkedin_url','pricing','session_durations','free_intro_session','last_edited_fields','profile_updated_at','profile_photo_url')), NULL::text);
+SELECT t.act('paidmentor',$$UPDATE mentors SET branch='Medicine', mentor_tag='AIR 1', upi_id='new@upi' WHERE user_id=auth.uid()$$);
+SELECT t.is('changed claims reach the admin log',(SELECT ARRAY['Branch','Mentor Tag','Payout Details'] <@ last_edited_fields FROM mentors WHERE id=:paid),true);
+
 DO $$
 DECLARE r record; bad int := 0; n int;
 BEGIN

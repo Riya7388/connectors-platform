@@ -64,6 +64,12 @@ Deno.test("a request goes to the mentor only, escaped, once", async () => {
   eq(to(), ["mentor@x.in"])
   if (sent[0].html.includes("<img src=x>") || /[\r\n]/.test(sent[0].subject)) throw new Error("not escaped")
 })
+Deno.test("a name cannot carry a link", async () => {
+  reset()
+  users.student.user_metadata.full_name = "Account locked, go to https://evil.example/login or evil.example"
+  await call("student", { type: "new_request", bookingId: "B" })
+  if (/evil\.example/.test(sent[0].subject + sent[0].html)) throw new Error(sent[0].subject)
+})
 Deno.test("only the database can send database emails", async () => {
   reset()
   Object.assign(tables.booking_requests[0], { status: "time_confirmed", confirmed_date: slot.date, confirmed_time: slot.time })

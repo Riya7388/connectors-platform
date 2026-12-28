@@ -19,7 +19,7 @@ AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$
 CREATE SCHEMA storage;
 GRANT USAGE ON SCHEMA storage TO anon, authenticated;
 CREATE TABLE storage.buckets (id text PRIMARY KEY, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-CREATE TABLE storage.objects (id serial, bucket_id text, name text, owner_id text);
+CREATE TABLE storage.objects (id serial, bucket_id text, name text, owner_id text, created_at timestamptz DEFAULT now());
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON storage.objects TO anon, authenticated;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA storage TO anon, authenticated;
