@@ -129,7 +129,7 @@ serve(async (req) => {
     const MAX_RETRIES = 3
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-      const rzpResponse = await fetch(`https://api.razorpay.com/v1/payments/${razorpay_payment_id}`, {
+      const rzpResponse = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpay_payment_id)}`, {
         method: "GET",
         headers: {
           "Authorization": "Basic " + btoa(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`),

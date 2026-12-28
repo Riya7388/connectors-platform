@@ -59,6 +59,14 @@ Deno.test("no payment for a seat that is gone", async () => {
   eq(await call("student", workshop), { status: 400, error: "This session is full." })
   eq(Object.keys(orders).length, 0)
 })
+Deno.test("no endless payment attempts", async () => {
+  reset()
+  users.overLimit = true
+  eq((await call("student", booking)).status, 429)
+  eq((await call("student", workshop)).status, 429)
+  delete users.overLimit
+  eq(Object.keys(orders).length, 0)
+})
 Deno.test("a changed price needs a new order", async () => {
   reset()
   await call("student", workshop)

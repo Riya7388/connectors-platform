@@ -10,6 +10,8 @@ q -c "INSERT INTO auth.users (id,email) SELECT ('00000000-0000-0000-0000-0000000
 storm "$(as $S1 "INSERT INTO booking_requests (student_id,mentor_id) VALUES (auth.uid(),'$M1')")"
 storm "$(as $S1 "INSERT INTO poll_votes (poll_id,option_id,user_id) VALUES ('$W1','$W1',auth.uid())")"
 storm "$(as $S1 "INSERT INTO mentors (user_id,full_name) VALUES (auth.uid(),'Twice')")"
+B1=$(q -c "UPDATE booking_requests SET status='accepted' WHERE student_id='$S1' RETURNING id")
+storm "$(as $S1 "INSERT INTO chat_messages (booking_request_id,sender_id,message) VALUES ('$B1',auth.uid(),'hi')")"
 for i in $(seq 163 182); do q -c "$(as 00000000-0000-0000-0000-0000000000$(printf %02x "$i") "INSERT INTO session_registrations (session_id,user_id,full_name) VALUES ('$W1',auth.uid(),'N')")" >/dev/null & done; wait
-got=$(q -c "SELECT (SELECT count(*) FROM booking_requests WHERE student_id='$S1'), (SELECT count(*) FROM poll_votes WHERE user_id='$S1'), (SELECT count(*) FROM mentors WHERE user_id='$S1'), (SELECT count(*) FROM session_registrations WHERE session_id='$W1')")
-[ "$got" = "1|1|1|3" ] && echo "ALL PASSED: 80 simultaneous calls" || { echo "FAILED: requests|votes|applications|seats = $got, want 1|1|1|3"; exit 1; }
+got=$(q -c "SELECT (SELECT count(*) FROM booking_requests WHERE student_id='$S1'), (SELECT count(*) FROM poll_votes WHERE user_id='$S1'), (SELECT count(*) FROM mentors WHERE user_id='$S1'), (SELECT count(*) FROM session_registrations WHERE session_id='$W1'), (SELECT count(*) FROM chat_messages WHERE booking_request_id='$B1')")
+[ "$got" = "1|1|1|3|10" ] && echo "ALL PASSED: 100 simultaneous calls" || { echo "FAILED: requests|votes|applications|seats|messages = $got, want 1|1|1|3|10"; exit 1; }

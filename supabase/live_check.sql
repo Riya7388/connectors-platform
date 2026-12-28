@@ -16,7 +16,8 @@ known(proname) AS (VALUES ('app_booking_terms'), ('app_can_vote'), ('app_is_admi
 guards(tbl, trg) AS (VALUES ('mentors', 'a_guard_mentors'), ('mentors', 'b_log_mentor_edits'), ('mentors', 'b_guard_mentor_photo'),
   ('booking_requests', 'a_guard_booking_requests'), ('booking_requests', 'b_limit_inserts'), ('booking_requests', 'b_keep_session_answers'),
   ('chat_messages', 'a_guard_chat_messages'), ('session_registrations', 'a_guard_session_registrations'), ('poll_votes', 'b_limit_inserts'),
-  ('poll_votes', 'b_keep_vote_in_poll'), ('session_registrations', 'b_start_seat_hold'), ('workshop_sessions', 'b_keep_paid_workshops'))
+  ('poll_votes', 'b_keep_vote_in_poll'), ('session_registrations', 'b_start_seat_hold'), ('workshop_sessions', 'b_keep_paid_workshops'),
+  ('mentors', 'b_check_mentor_shape'), ('mentors', 'b_set_server_values'), ('booking_requests', 'b_set_server_values'), ('chat_messages', 'a_chat_one_at_a_time'))
 SELECT 'FIX' AS result, 'Table without row security: anyone can read or change it' AS problem, relname::text AS what FROM tables WHERE NOT relrowsecurity
 UNION ALL
 SELECT 'FIX', 'Guard missing or switched off: run the migrations again', g.tbl || '.' || g.trg FROM guards g
@@ -62,4 +63,6 @@ SELECT 'FIX', 'Function with a key written into it: replace that key, then remov
 UNION ALL
 SELECT 'FIX', 'Users can read our fee and payout details: run the migrations again', 'booking_requests'
   WHERE has_column_privilege('authenticated', 'public.booking_requests', 'platform_fee', 'select')
+UNION ALL
+SELECT 'FIX', 'Mentor without a name: can break pages that list mentors', id::text FROM public.mentors WHERE btrim(coalesce(full_name, '')) = ''
 ORDER BY 1, 2, 3;

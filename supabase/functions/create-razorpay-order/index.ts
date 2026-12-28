@@ -2,6 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3"
 import { orderFor } from "../_shared/razorpay.ts"
 
+const DAILY_LIMIT = 30
+
 const ALLOWED_ORIGINS = [
   "https://connectorsapp.info",
   "https://www.connectorsapp.info",
@@ -66,6 +68,17 @@ serve(async (req) => {
 
     const body = await req.json().catch(() => ({}))
     const { kind = "booking", bookingRequestId, session_id, registration_id } = body
+
+    // Each call asks Razorpay, and renews the hold on a workshop seat.
+    const { data: allowed, error: quotaError } = await supabaseAdmin
+      .rpc("consume_ai_quota", { p_user_id: user.id, p_feature: "payment-order", p_limit: DAILY_LIMIT })
+    if (quotaError) throw quotaError
+    if (!allowed) {
+      return new Response(
+        JSON.stringify({ error: "Too many payment attempts today. Please try again tomorrow or contact support." }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 429 }
+      )
+    }
 
     // =========================================================================
     // WORKSHOP SESSION PAYMENT FLOW

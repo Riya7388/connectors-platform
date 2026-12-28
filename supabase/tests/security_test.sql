@@ -354,6 +354,59 @@ UPDATE session_registrations SET payment_status='paid', seat_held_at=now()-inter
 SELECT t.is('paid seat stays taken',(SELECT registered FROM workshop_registration_counts() WHERE session_id='30000000-0000-0000-0000-0000000000c7'),1::bigint);
 SELECT t.blocked('delete a workshop people paid for','admin',$$DELETE FROM workshop_sessions WHERE id='30000000-0000-0000-0000-0000000000c7'$$,'paid');
 
+-- Fourth audit ----------------------------------------------------------------------------------
+-- Which columns does a new row keep from the browser? Tries each one by itself.
+CREATE FUNCTION t.insertable(who text, tbl text, base jsonb) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE c record; v jsonb; row jsonb; plain jsonb; hit text[] := '{}'; r text; nid uuid := '70000000-0000-0000-0000-000000000001';
+BEGIN
+  FOR c IN SELECT '' AS n, '' AS u UNION ALL SELECT column_name, udt_name FROM information_schema.columns WHERE table_schema='public' AND table_name=tbl AND column_name <> 'id' ORDER BY 1 LOOP
+    CONTINUE WHEN base ? c.n;
+    v := CASE WHEN c.u IN ('text','varchar') THEN '"paid"' WHEN c.u='bool' THEN 'true' WHEN c.u IN ('int4','int8','numeric','float8') THEN '5'
+      WHEN c.u='uuid' THEN '"00000000-0000-0000-0000-000000000004"' WHEN c.u='date' THEN '"2031-01-01"' WHEN c.u='time' THEN '"03:03"'
+      WHEN c.u='timestamptz' THEN '"2031-01-01"' WHEN c.u='jsonb' THEN '["x"]' WHEN c.u='_text' THEN '["x"]' ELSE 'null' END::jsonb;
+    BEGIN
+      row := base || jsonb_build_object('id',nid) || CASE WHEN c.n='' THEN '{}' ELSE jsonb_build_object(c.n,v) END;
+      r := t.act(who, format('INSERT INTO public.%I (%s) SELECT %1$s_x.* FROM (SELECT %2$s FROM jsonb_populate_record(NULL::public.%1$I, %3$L)) %1$s_x',
+        tbl, (SELECT string_agg(quote_ident(k),',') FROM jsonb_object_keys(row) k), row));
+      EXECUTE format('SELECT to_jsonb(x) FROM public.%I x WHERE id=$1',tbl) INTO row USING nid;
+      IF c.n='' THEN plain := row; IF row IS NULL THEN hit := hit||('BASE FAILED '||r); END IF;
+      ELSIF row->c.n IS NOT NULL AND row->c.n IS DISTINCT FROM plain->c.n AND row->>c.n LIKE '%'||trim(both '"[]' from v::text)||'%' THEN hit := hit||c.n; END IF;
+      RAISE EXCEPTION 'undo';
+    EXCEPTION WHEN raise_exception THEN NULL; END;
+  END LOOP;
+  RETURN array_to_string(hit,',');
+END $$;
+INSERT INTO auth.users (id,email) VALUES ('00000000-0000-0000-0000-0000000000e1','fresh@x.in');
+SELECT t.is('student sets on a new booking', t.insertable('fresh','booking_requests',jsonb_build_object('student_id','00000000-0000-0000-0000-0000000000e1','mentor_id','10000000-0000-0000-0000-000000000002')), 'initial_message,requested_duration_minutes');
+SELECT t.is('reporter sets on a new report', t.insertable('student','session_reports','{"reported_by":"00000000-0000-0000-0000-000000000003","booking_request_id":"20000000-0000-0000-0000-0000000000f2","reason":"r"}'), 'details');
+SELECT t.is('visitor sets on a new suggestion', t.insertable('other','topic_suggestions','{"user_id":"00000000-0000-0000-0000-000000000004","title":"r","status":"new"}'), '');
+INSERT INTO workshop_sessions (id,title,session_date,start_time,duration_minutes,access_type,status) VALUES ('30000000-0000-0000-0000-0000000000d1','Free',current_date+2,'18:00',60,'free_for_all','upcoming');
+SELECT t.is('visitor sets on a new registration', t.insertable('other','session_registrations','{"user_id":"00000000-0000-0000-0000-000000000004","session_id":"30000000-0000-0000-0000-0000000000d1"}'), 'full_name,phone,question_for_speaker,year_or_class');
+SELECT t.allowed('mentor goes online','mentor',$$UPDATE mentors SET is_online=true, last_online_at='2040-01-01' WHERE id='10000000-0000-0000-0000-000000000002'$$);
+SELECT t.is('online time is ours',(SELECT last_online_at <= now() FROM mentors WHERE id=:free),true);
+-- One badly shaped profile must not break the page that lists all of them
+SELECT t.blocked('durations as an object','mentor',$$UPDATE mentors SET session_durations='{"a":1}'$$,'list');
+SELECT t.blocked('durations with an object inside','mentor',$$UPDATE mentors SET session_durations='[{"a":1}]'$$,'list');
+SELECT t.blocked('empty entry in a list','mentor',$$UPDATE mentors SET areas_of_expertise=ARRAY[NULL,'x']$$,'list');
+SELECT t.blocked('list in a list','mentor',$$UPDATE mentors SET achievements='{{a,b},{c,d}}'$$,'list');
+SELECT t.blocked('prices as a list','mentor',$$UPDATE mentors SET pricing='[1]'$$,'price');
+SELECT t.blocked('price as an object','mentor',$$UPDATE mentors SET pricing='{"30 min":{"a":1}}'$$,'price');
+SELECT t.blocked('negative price','mentor',$$UPDATE mentors SET pricing='{"30 min":"-5"}'$$,'price');
+SELECT t.blocked('no name','mentor',$$UPDATE mentors SET full_name=' '$$,'name');
+SELECT t.blocked('no name on a new application','fresh',$$INSERT INTO mentors (user_id) VALUES (auth.uid())$$,'name');
+SELECT t.allowed('a normal edit','mentor',$$UPDATE mentors SET session_durations='["15 min","30 min"]', pricing='{"15 min":"","30 min":"499.50"}', areas_of_expertise=ARRAY['Coding'], achievements=NULL, goals='{}' WHERE id='10000000-0000-0000-0000-000000000002'$$);
+INSERT INTO polls (id,question,status) VALUES ('40000000-0000-0000-0000-0000000000e1','Q','active');
+INSERT INTO poll_options (id,poll_id,label) VALUES ('41000000-0000-0000-0000-0000000000e1','40000000-0000-0000-0000-0000000000e1','A');
+INSERT INTO poll_votes (poll_id,option_id,user_id) VALUES ('40000000-0000-0000-0000-0000000000e1','41000000-0000-0000-0000-0000000000e1','00000000-0000-0000-0000-0000000000e1');
+UPDATE polls SET status='closed' WHERE id='40000000-0000-0000-0000-0000000000e1';
+SELECT t.blocked('take a vote out of a closed poll','fresh',$$DELETE FROM poll_votes WHERE user_id=auth.uid()$$);
+UPDATE polls SET status='active' WHERE id='40000000-0000-0000-0000-0000000000e1';
+SELECT t.allowed('withdraw a vote while the poll is open','fresh',$$DELETE FROM poll_votes WHERE user_id=auth.uid()$$);
+INSERT INTO session_ratings (booking_request_id,mentor_id,rated_by,rating) VALUES ('20000000-0000-0000-0000-0000000000f2',:paid,:stu,5) ON CONFLICT DO NOTHING;
+SELECT t.blocked('rating of 99','student',$$UPDATE session_ratings SET rating=99 WHERE booking_request_id='20000000-0000-0000-0000-0000000000f2'$$,'check');
+SELECT t.blocked('rating of nothing','student',$$UPDATE session_ratings SET rating=NULL WHERE booking_request_id='20000000-0000-0000-0000-0000000000f2'$$,'null');
+SELECT t.allowed('change own rating','student',$$UPDATE session_ratings SET rating=4 WHERE booking_request_id='20000000-0000-0000-0000-0000000000f2'$$);
+
 DO $$
 DECLARE r record; bad int := 0; n int;
 BEGIN

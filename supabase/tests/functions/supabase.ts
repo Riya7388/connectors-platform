@@ -7,7 +7,7 @@ const get = (row: any, path: string) => path.split(".").reduce((v, k) => v?.[k],
 function query(rows: any[]) {
   let result = rows
   const q: any = {
-    select: () => q, order: () => q, limit: () => q,
+    select: () => q, order: () => q, limit: () => q, overlaps: () => q,
     eq: (k: string, v: any) => { result = result.filter((r) => get(r, k) === v); return q },
     in: (k: string, v: any[]) => { result = result.filter((r) => v.includes(get(r, k))); return q },
     single: () => Promise.resolve(result[0] ? { data: result[0], error: null } : { data: null, error: {} }),
@@ -38,7 +38,7 @@ export const createClient = () => ({
     delete: () => ({ eq: (k: string, v: any) => { tables[name] = tables[name].filter((r) => r[k] !== v); return Promise.resolve({}) } }),
   }),
   rpc: (name: string, args: any) => Promise.resolve({
-    data: name === "hold_workshop_seat" ? !tables.workshop_sessions[0].full : args.p_secret === "db-secret",
+    data: name === "consume_ai_quota" ? !users.overLimit : name === "hold_workshop_seat" ? !tables.workshop_sessions[0].full : args.p_secret === "db-secret",
   }),
   auth: {
     getUser: (token: string) => Promise.resolve(users[token] ? { data: { user: users[token] } } : { data: {}, error: {} }),
