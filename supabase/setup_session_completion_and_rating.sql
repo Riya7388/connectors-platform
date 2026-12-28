@@ -1,3 +1,10 @@
+-- Stops here on a database that has the migrations.
+DO $$ BEGIN
+  IF to_regnamespace('private') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file is history. The files in supabase/migrations replace it, and running it again would undo them.';
+  END IF;
+END $$;
+
 -- =============================================================================
 -- Automatic Session Completion + Session Ratings
 -- Run this file manually in your Supabase SQL editor.

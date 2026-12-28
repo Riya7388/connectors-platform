@@ -15,6 +15,15 @@ interface FileUploadProps {
   value?: string;
 }
 
+/** A stored link with a stray % must not crash the form. */
+const readableName = (part: string) => {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+};
+
 export const FileUpload: React.FC<FileUploadProps> = ({
   label,
   helperText,
@@ -32,7 +41,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   const [fileName, setFileName] = useState<string | null>(() => {
     if (currentInitial) {
       const parts = currentInitial.split('/');
-      return decodeURIComponent(parts[parts.length - 1]);
+      return readableName(parts[parts.length - 1]);
     }
     return null;
   });
@@ -45,7 +54,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     if (val) {
       setFileUrl(val);
       const parts = val.split('/');
-      setFileName(decodeURIComponent(parts[parts.length - 1]));
+      setFileName(readableName(parts[parts.length - 1]));
     } else if (val === '') {
       setFileUrl(null);
       setFileName(null);

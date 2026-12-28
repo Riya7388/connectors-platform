@@ -535,6 +535,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
       setErrorMsg("Please provide at least 2 non-empty poll options.");
       return;
     }
+    const savedOptions = editingPollId ? (pollOptionsMap[editingPollId] || []).map((o) => o.label.trim()) : [];
+    const optionsChanged = JSON.stringify(savedOptions) !== JSON.stringify(validOptions);
+    if (editingPollId && optionsChanged && pollVotesMap[editingPollId]?.length) {
+      setErrorMsg("People have already voted, so the options can't change. Close this poll and create a new one instead.");
+      return;
+    }
 
     setSubmitting(true);
     setErrorMsg(null);
@@ -556,17 +562,20 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
         if (pollErr) throw pollErr;
 
-        // Delete old options and re-insert
-        await supabase.from("poll_options").delete().eq("poll_id", editingPollId);
+        // Votes belong to an option, so replacing the options would lose them.
+        if (optionsChanged) {
+          const { error: delErr } = await supabase.from("poll_options").delete().eq("poll_id", editingPollId);
+          if (delErr) throw delErr;
 
-        const optionsToInsert = validOptions.map((label, idx) => ({
-          poll_id: editingPollId,
-          label,
-          sort_order: idx,
-        }));
+          const optionsToInsert = validOptions.map((label, idx) => ({
+            poll_id: editingPollId,
+            label,
+            sort_order: idx,
+          }));
 
-        const { error: optErr } = await supabase.from("poll_options").insert(optionsToInsert);
-        if (optErr) throw optErr;
+          const { error: optErr } = await supabase.from("poll_options").insert(optionsToInsert);
+          if (optErr) throw optErr;
+        }
 
         setSuccessMsg("Poll updated successfully!");
       } else {
@@ -959,7 +968,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
       await fetchSessions();
     } catch (err: any) {
       console.error("Error deleting session:", err);
-      setErrorMsg("Failed to delete session.");
+      setErrorMsg(err.message || "Failed to delete session.");
+      setDeletingSession(null);
     } finally {
       setDeletingLoading(false);
     }

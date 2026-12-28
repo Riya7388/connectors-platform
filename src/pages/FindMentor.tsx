@@ -15,6 +15,7 @@ import {
   Gift,
   Globe,
 } from "lucide-react";
+import { getInitials } from "../lib/formatters";
 import { supabase } from "../supabase";
 import {
   AREAS_OF_EXPERTISE,
@@ -391,6 +392,15 @@ interface FindMentorProps {
   setActiveTab: (tab: string) => void;
 }
 
+/** Initials when there is no photo, drawn here so that names are not sent to an avatar service. */
+const OnlineAvatar: React.FC<{ name: string; photo?: string | null }> = ({ name, photo }) => {
+  const [failed, setFailed] = useState(false);
+  const frame = "h-10 w-10 rounded-full border-2 border-green-500/40";
+  return photo && !failed
+    ? <img src={photo} alt={name} onError={() => setFailed(true)} className={`${frame} object-cover`} />
+    : <span aria-hidden="true" className={`${frame} flex items-center justify-center bg-raised text-xs font-bold text-fg`}>{getInitials(name)}</span>;
+};
+
 const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
   const [mentors, setMentors] = useState<Mentor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -729,12 +739,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
                 >
                   <div className="flex items-center gap-3 mb-2">
                     <div className="relative">
-                      <img
-                        src={mentor.profile_photo_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.full_name || "M")}`}
-                        alt={mentor.full_name}
-                        onError={(e) => { (e.currentTarget as HTMLImageElement).src = `https://ui-avatars.com/api/?size=128&background=cccccc&color=ffffff&name=${encodeURIComponent(mentor.full_name || "M")}`; }}
-                        className="h-10 w-10 rounded-full object-cover border-2 border-green-500/40"
-                      />
+                      <OnlineAvatar name={mentor.full_name || "Mentor"} photo={mentor.profile_photo_url} />
                       <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-surface-container-low"></span>
                     </div>
                     <div className="min-w-0">

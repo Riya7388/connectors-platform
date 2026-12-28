@@ -1,3 +1,10 @@
+-- Stops here on a database that has the migrations.
+DO $$ BEGIN
+  IF to_regnamespace('private') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file is history. The files in supabase/migrations replace it, and running it again would undo them.';
+  END IF;
+END $$;
+
 -- SUPERSEDED by supabase/migrations. Kept for history: do not run it again, it would
 -- bring back triggers and jobs that the migrations replace.
 
