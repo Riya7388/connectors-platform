@@ -179,7 +179,7 @@ serve(async (req) => {
     if (!user) return reply(401, { error: "Please sign in to chat with Mentor Genie." })
 
     // 2. Validate input
-    const body = await req.json().catch(() => ({}))
+    const body = (await req.json().catch(() => null)) ?? {}
     const message = typeof body.message === 'string' ? body.message.trim() : ''
     const isFreeMode = Boolean(body.free_mode)
     if (!message || message.length > MAX_MESSAGE_CHARS) {

@@ -66,7 +66,7 @@ serve(async (req) => {
       )
     }
 
-    const body = await req.json().catch(() => ({}))
+    const body = (await req.json().catch(() => null)) ?? {}
     const { kind = "booking", bookingRequestId, session_id, registration_id } = body
 
     // Each call asks Razorpay, and renews the hold on a workshop seat.

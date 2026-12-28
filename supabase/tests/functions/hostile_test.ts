@@ -30,10 +30,12 @@ for (const name of NAMES) {
       const quiet = console.error; console.error = () => {}
       try {
         for (const body of [...bodies.map((b) => JSON.stringify(b)), "{not json", ""]) {
+          const before = paidCalls
           const res: Response = await handlers[name](new Request("http://x", { method: "POST", body, headers: token ? { Authorization: `Bearer ${token}` } : {} }))
           const text = await res.text()
           if (res.ok) throw new Error(`accepted ${body.slice(0, 120)} -> ${text}`)
           if (/secret-|\.ts|TypeError|at async|service_role/i.test(text)) throw new Error(`leaked: ${text}`)
+          if (res.status >= 500 && paidCalls === before) throw new Error(`crashed on ${body.slice(0, 120)}`)
           if (text.length > 1000) throw new Error("echoes the input back")
           if (!token && res.status === 200) throw new Error("no sign-in needed")
         }

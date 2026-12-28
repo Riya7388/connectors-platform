@@ -17,7 +17,7 @@ serve(async (req) => {
     const user = await getUser(req, admin)
     if (!user) return json(req, 401, { error: "Please sign in to compare colleges." })
 
-    const { college1, college2 } = await req.json().catch(() => ({}))
+    const { college1, college2 } = (await req.json().catch(() => null)) ?? {}
     if (typeof college1 !== "string" || typeof college2 !== "string" || college1 === college2) {
       return json(req, 400, { error: "Choose two different colleges." })
     }
