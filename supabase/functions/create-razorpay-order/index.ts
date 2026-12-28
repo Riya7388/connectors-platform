@@ -161,6 +161,17 @@ serve(async (req) => {
         )
       }
 
+      // An unpaid seat is only held for a while. Take it again, if there still is one.
+      const { data: hasSeat, error: seatError } = await supabaseAdmin
+        .rpc("hold_workshop_seat", { p_registration_id: reg.id })
+      if (seatError || !hasSeat) {
+        if (seatError) console.error("Could not hold the seat:", seatError)
+        return new Response(
+          JSON.stringify({ error: seatError ? "Could not start the payment. Please try again." : "This session is full." }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: seatError ? 500 : 400 }
+        )
+      }
+
       // 6. Create Razorpay order
       const orderData = await orderFor(
         "Basic " + btoa(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`), priceInPaise, reg.id, reg.razorpay_order_id,

@@ -362,6 +362,8 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
 
       const orderData = await orderRes.json();
 
+      // 409: Razorpay already has a payment for this registration, so it must stay.
+      if (orderRes.status === 409) charged = true;
       if (!orderRes.ok || !orderData.order_id) {
         throw new Error(orderData.error || "Failed to create payment order.");
       }

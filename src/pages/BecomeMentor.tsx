@@ -2567,7 +2567,7 @@ export const BecomeMentor: React.FC = () => {
                 {!FREE_MODE && (
                   <Panel as="section" className="z-[1] space-y-6 p-6 sm:p-10">
                     <h2 className="relative text-center text-2xl font-extrabold tracking-tight text-fg">Payout details</h2>
-                    <p className="text-xs text-on-surface-variant flex items-center gap-1.5"><ShieldCheck size={14} className="text-green-500" /> This information is encrypted and only used for payouts.</p>
+                    <p className="text-xs text-on-surface-variant flex items-center gap-1.5"><ShieldCheck size={14} className="text-green-500" /> Only you and our team can see this. We use it to pay you.</p>
                     
                     <div className="flex gap-4">
                       <label className="flex items-center cursor-pointer gap-2">

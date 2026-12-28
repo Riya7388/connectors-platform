@@ -193,7 +193,7 @@ export const Auth: React.FC<AuthProps> = ({ reason }) => {
                     className="input-soft pl-11"
                     placeholder="••••••••"
                     required
-                    minLength={6}
+                    minLength={isLogin ? undefined : 8}
                     autoComplete={isLogin ? "current-password" : "new-password"}
                   />
                   <Lock

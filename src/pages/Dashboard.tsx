@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { Clock, CheckCircle2, XCircle, MessageSquare, AlertCircle, Loader2, CalendarClock } from "lucide-react";
-import { needsOutcome, sendBookingEmail } from "../lib/bookings";
+import { needsOutcome, BOOKING_COLUMNS, sendBookingEmail } from "../lib/bookings";
 import { formatDateTime, formatSlot, sessionEnd } from "../lib/schedule";
 
 interface DashboardProps {
@@ -26,7 +26,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
       // 1. Fetch My Requests (Student side)
       const { data: studentRequests, error: studentReqError } = await supabase
         .from("booking_requests")
-        .select("*")
+        .select(BOOKING_COLUMNS)
         .eq("student_id", user.id)
         .order("created_at", { ascending: false });
 
@@ -76,7 +76,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
         // 3. Fetch Incoming Requests (Mentor side)
         const { data: mentorRequests } = await supabase
           .from("booking_requests")
-          .select("*")
+          .select(BOOKING_COLUMNS)
           .eq("mentor_id", approvedMentor.id)
           .order("created_at", { ascending: false });
 

@@ -3,7 +3,7 @@ import { supabase } from "../supabase";
 import { Loader2, Send, Calendar as CalendarIcon, Hourglass, ArrowLeft, CheckCircle2, MessageSquare, Link as LinkIcon, AlertTriangle, Video } from "lucide-react";
 import { FREE_MODE, FREE_MODE_DURATIONS } from "../lib/config";
 import { isPaidMentor } from "../lib/mentorPricing";
-import { sendBookingEmail } from "../lib/bookings";
+import { BOOKING_COLUMNS, sendBookingEmail } from "../lib/bookings";
 import { formatDateTime, formatSlot, googleCalendarUrl, scheduleProblem, sessionStart, todayIST } from "../lib/schedule";
 import { safeHttpsUrl } from "../lib/links";
 import { SessionFollowUp } from "../components/SessionFollowUp";
@@ -71,7 +71,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
       // Fetch request details
       const { data: reqData, error: reqErr } = await supabase
         .from("booking_requests")
-        .select("*")
+        .select(BOOKING_COLUMNS)
         .eq("id", id)
         .single();
 
@@ -89,7 +89,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
         .single();
 
       if (!mentorErr && mentorData) {
-        reqData.mentors = mentorData;
+        (reqData as any).mentors = mentorData;
       }
 
       setRequest(reqData);
@@ -295,7 +295,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
         confirmed_duration_minutes: parseInt(confirmDuration) || 30,
       })
       .eq("id", id)
-      .select()
+      .select(BOOKING_COLUMNS)
       .single();
     setConfirming(false);
 
@@ -328,7 +328,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
       .from("booking_requests")
       .update({ confirmed_date: confirmDate, confirmed_time: confirmTime })
       .eq("id", id)
-      .select()
+      .select(BOOKING_COLUMNS)
       .single();
     setConfirming(false);
 
@@ -381,7 +381,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
             });
             if (verifyError) throw verifyError;
             
-            setRequest((prev: any) => ({ ...prev, payment_status: 'paid', razorpay_payment_id: response.razorpay_payment_id }));
+            setRequest((prev: any) => ({ ...prev, payment_status: 'paid' }));
             alert("Payment successful! ✅");
           } catch (err) {
             console.error("Verification error", err);
@@ -615,7 +615,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
                 setRequest((prev: any) => ({ ...prev, ...changes }));
                 if (rating) setExistingRating(rating);
                 // Picks up needs_review, which the database may have set.
-                const { data } = await supabase.from("booking_requests").select("*").eq("id", id).maybeSingle();
+                const { data } = await supabase.from("booking_requests").select(BOOKING_COLUMNS).eq("id", id).maybeSingle();
                 if (data) setRequest((prev: any) => ({ ...prev, ...data }));
               }}
             />

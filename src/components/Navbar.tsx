@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Sun, Moon, Menu, X, LogOut, User, ChevronDown, LayoutDashboard, ShieldAlert } from "lucide-react";
 import { supabase } from "../supabase";
+import { forgetSession } from "../lib/personalData";
 
 interface NavbarProps {
   activeTab: string;
@@ -215,7 +216,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleSignOut = async () => {
     setProfileOpen(false);
     setMobileMenuOpen(false);
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) forgetSession();
     // App.tsx session guard handles redirect automatically
   };
 

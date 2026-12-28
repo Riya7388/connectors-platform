@@ -320,6 +320,40 @@ SELECT t.is('protected fields a paid, approved mentor can change',
 SELECT t.act('paidmentor',$$UPDATE mentors SET branch='Medicine', mentor_tag='AIR 1', upi_id='new@upi' WHERE user_id=auth.uid()$$);
 SELECT t.is('changed claims reach the admin log',(SELECT ARRAY['Branch','Mentor Tag','Payout Details'] <@ last_edited_fields FROM mentors WHERE id=:paid),true);
 
+-- Sixth audit ----------------------------------------------------------------------------------
+SELECT t.blocked('student reads our commission','student','SELECT platform_fee, mentor_payout FROM booking_requests','permission');
+SELECT t.blocked('payout reference','paidmentor','SELECT payout_reference FROM booking_requests','permission');
+SELECT t.blocked('student''s payment ID','paidmentor','SELECT razorpay_payment_id FROM booking_requests','permission');
+SELECT t.blocked('new requests handing back everything','student',$$UPDATE booking_requests SET status='x' RETURNING *$$,'permission');
+-- Keep in step with BOOKING_COLUMNS in src/lib/bookings.ts
+SELECT t.allowed('what the pages need','student','SELECT id, student_id, mentor_id, status, payment_status, initial_message, confirmed_date, confirmed_time, confirmed_duration_minutes, requested_duration_minutes, amount_due, is_free_intro, meet_link, payment_due_at, expires_at, created_at, updated_at, student_outcome, mentor_outcome, needs_review FROM booking_requests');
+UPDATE booking_requests SET payout_status='pending', mentor_payout=400 WHERE id IN ('20000000-0000-0000-0000-0000000000f1','20000000-0000-0000-0000-0000000000f2');
+\set f1 '\'20000000-0000-0000-0000-0000000000f1\''
+SELECT t.allowed('admin lists payouts','admin','SELECT * FROM admin_list_payouts()');
+SELECT t.blocked('pay out before the session took place','admin',$$SELECT admin_mark_payouts(ARRAY['20000000-0000-0000-0000-0000000000f2'::uuid],'UTR1')$$,'completed');
+UPDATE booking_requests SET status='completed' WHERE id IN ('20000000-0000-0000-0000-0000000000f1','20000000-0000-0000-0000-0000000000f2');
+SELECT t.blocked('pay out a session nobody paid for','admin',$$SELECT admin_mark_payouts(ARRAY['20000000-0000-0000-0000-0000000000f1'::uuid],'UTR1')$$,'completed');
+SELECT t.blocked('no reference','admin',$$SELECT admin_mark_payouts(ARRAY['20000000-0000-0000-0000-0000000000f2'::uuid],' ')$$,'reference');
+SELECT t.allowed('admin marks a payout','admin',$$SELECT admin_mark_payouts(ARRAY['20000000-0000-0000-0000-0000000000f2'::uuid],'UTR1')$$);
+SELECT t.blocked('same payout twice','admin',$$SELECT admin_mark_payouts(ARRAY['20000000-0000-0000-0000-0000000000f2'::uuid],'UTR2')$$,'completed');
+SELECT t.is('first reference kept',(SELECT payout_reference FROM booking_requests WHERE id='20000000-0000-0000-0000-0000000000f2'),'UTR1'::text);
+-- Unpaid seats and paid records
+INSERT INTO workshop_sessions (id,title,session_date,start_time,duration_minutes,access_type,price_amount,capacity,status) VALUES
+ ('30000000-0000-0000-0000-0000000000c7','One seat',current_date+2,'18:00',60,'paid_for_all',49900,1,'upcoming');
+\set seat 'INSERT INTO session_registrations (session_id,user_id,full_name) VALUES (\'30000000-0000-0000-0000-0000000000c7\',auth.uid(),\'N\')'
+SELECT t.allowed('takes the seat','student',:'seat');
+SELECT t.blocked('seat is held while paying','other',:'seat','full');
+SELECT t.act('student',$$UPDATE session_registrations SET seat_held_at=now()+interval '9 years'$$);
+UPDATE session_registrations SET seat_held_at=now()-interval '31 minutes' WHERE session_id='30000000-0000-0000-0000-0000000000c7' AND seat_held_at < now()+interval '1 day';
+SELECT t.allowed('unpaid seat is free again after half an hour','other',:'seat');
+SELECT t.is('count shows one seat taken',(SELECT registered FROM workshop_registration_counts() WHERE session_id='30000000-0000-0000-0000-0000000000c7'),1::bigint);
+SELECT t.blocked('visitors hold seats','student','SELECT hold_workshop_seat(gen_random_uuid())','permission');
+SELECT t.is('latecomer cannot pay for a taken seat',(SELECT hold_workshop_seat(id) FROM session_registrations WHERE session_id='30000000-0000-0000-0000-0000000000c7' AND user_id=:stu),false);
+SELECT t.is('holder can pay',(SELECT hold_workshop_seat(id) FROM session_registrations WHERE session_id='30000000-0000-0000-0000-0000000000c7' AND user_id<>:stu),true);
+UPDATE session_registrations SET payment_status='paid', seat_held_at=now()-interval '9 days' WHERE session_id='30000000-0000-0000-0000-0000000000c7' AND user_id<>:stu;
+SELECT t.is('paid seat stays taken',(SELECT registered FROM workshop_registration_counts() WHERE session_id='30000000-0000-0000-0000-0000000000c7'),1::bigint);
+SELECT t.blocked('delete a workshop people paid for','admin',$$DELETE FROM workshop_sessions WHERE id='30000000-0000-0000-0000-0000000000c7'$$,'paid');
+
 DO $$
 DECLARE r record; bad int := 0; n int;
 BEGIN

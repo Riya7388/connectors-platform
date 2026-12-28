@@ -37,7 +37,9 @@ export const createClient = () => ({
     },
     delete: () => ({ eq: (k: string, v: any) => { tables[name] = tables[name].filter((r) => r[k] !== v); return Promise.resolve({}) } }),
   }),
-  rpc: (_: string, args: any) => Promise.resolve({ data: args.p_secret === "db-secret" }),
+  rpc: (name: string, args: any) => Promise.resolve({
+    data: name === "hold_workshop_seat" ? !tables.workshop_sessions[0].full : args.p_secret === "db-secret",
+  }),
   auth: {
     getUser: (token: string) => Promise.resolve(users[token] ? { data: { user: users[token] } } : { data: {}, error: {} }),
     admin: { getUserById: (id: string) => Promise.resolve({ data: { user: Object.values(users).find((u) => u.id === id) } }) },

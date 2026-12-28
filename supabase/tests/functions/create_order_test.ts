@@ -53,6 +53,12 @@ for (const [name, body] of [["booking", booking], ["workshop", workshop]] as con
     eq(Object.keys(orders).length, 1)
   })
 }
+Deno.test("no payment for a seat that is gone", async () => {
+  reset()
+  tables.workshop_sessions[0].full = true
+  eq(await call("student", workshop), { status: 400, error: "This session is full." })
+  eq(Object.keys(orders).length, 0)
+})
 Deno.test("a changed price needs a new order", async () => {
   reset()
   await call("student", workshop)

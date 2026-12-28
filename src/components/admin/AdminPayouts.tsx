@@ -95,32 +95,11 @@ export const AdminPayouts: React.FC = () => {
     setErrorMsg(null);
     try {
       // 1. Fetch bookings that are paid and require or have payout tracking
-      const { data: bookingsData, error: bookingsError } = await supabase
-        .from("booking_requests")
-        .select(`
-          id,
-          student_id,
-          mentor_id,
-          status,
-          confirmed_date,
-          confirmed_time,
-          confirmed_duration_minutes,
-          amount_due,
-          payment_status,
-          platform_fee,
-          mentor_payout,
-          payout_status,
-          payout_reference,
-          payout_paid_at,
-          created_at
-        `)
-        .eq("payment_status", "paid")
-        .in("payout_status", ["pending", "paid"])
-        .order("created_at", { ascending: false });
+      const { data: bookingsData, error: bookingsError } = await supabase.rpc("admin_list_payouts");
 
       if (bookingsError) throw bookingsError;
 
-      const rawBookings = bookingsData || [];
+      const rawBookings: PayoutBooking[] = bookingsData || [];
       if (rawBookings.length === 0) {
         setBookings([]);
         setLoading(false);
@@ -230,14 +209,7 @@ export const AdminPayouts: React.FC = () => {
     setErrorMsg(null);
     try {
       const paidAt = new Date().toISOString();
-      const { error } = await supabase
-        .from("booking_requests")
-        .update({
-          payout_status: "paid",
-          payout_reference: payoutReference.trim(),
-          payout_paid_at: paidAt,
-        })
-        .eq("id", payoutModalBooking.id);
+      const { error } = await supabase.rpc("admin_mark_payouts", { p_ids: [payoutModalBooking.id], p_reference: payoutReference.trim() });
 
       if (error) throw error;
 
@@ -294,14 +266,7 @@ export const AdminPayouts: React.FC = () => {
       const paidAt = new Date().toISOString();
       const idsToUpdate = completedBookings.map((b) => b.id);
 
-      const { error } = await supabase
-        .from("booking_requests")
-        .update({
-          payout_status: "paid",
-          payout_reference: batchReference.trim(),
-          payout_paid_at: paidAt,
-        })
-        .in("id", idsToUpdate);
+      const { error } = await supabase.rpc("admin_mark_payouts", { p_ids: idsToUpdate, p_reference: batchReference.trim() });
 
       if (error) throw error;
 

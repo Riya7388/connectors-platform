@@ -1,6 +1,9 @@
 import { supabase } from "../supabase";
 import { sessionStart } from "./schedule";
 
+/** What a student or mentor may read of a booking. The rest, such as our fee, is for admins. */
+export const BOOKING_COLUMNS = "id, student_id, mentor_id, status, payment_status, initial_message, confirmed_date, confirmed_time, confirmed_duration_minutes, requested_duration_minutes, amount_due, is_free_intro, meet_link, payment_due_at, expires_at, created_at, updated_at, student_outcome, mentor_outcome, needs_review";
+
 type BookingEmail =
   | "new_request" | "request_accepted" | "request_declined" | "first_message"
   | "session_confirmed" | "session_rescheduled" | "issue_report";

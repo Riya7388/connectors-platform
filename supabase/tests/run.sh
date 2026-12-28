@@ -21,6 +21,9 @@ for f in setup_booking_schema add_requested_duration_minutes fix_rls_policies se
          setup_session_completion_and_rating; do run -f "$f.sql"; done
 for f in migrations/*.sql; do run -f "$f"; done
 for f in migrations/*.sql; do run -f "$f"; done   # running twice must be harmless
+for f in setup_session_completion_and_rating setup_notifications fix_triggers; do   # must refuse to undo the migrations
+  if run -f "$f.sql" 2>/dev/null; then echo "FAILED: $f.sql ran on top of the migrations"; exit 1; fi
+done
 PGOPTIONS='-c client_min_messages=notice' run -f tests/security_test.sql 2>&1 | sed -n 's/.*NOTICE:  //p; /ERROR/p; /CONTEXT/p' | tee "$DIR/out"
 grep -q '^ALL PASSED' "$DIR/out"
 . tests/race.sh
