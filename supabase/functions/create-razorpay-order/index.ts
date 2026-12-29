@@ -1,5 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3"
+import { orderFor } from "../_shared/razorpay.ts"
+
+const DAILY_LIMIT = 30
 
 const ALLOWED_ORIGINS = [
   "https://connectorsapp.info",
@@ -63,8 +66,19 @@ serve(async (req) => {
       )
     }
 
-    const body = await req.json().catch(() => ({}))
+    const body = (await req.json().catch(() => null)) ?? {}
     const { kind = "booking", bookingRequestId, session_id, registration_id } = body
+
+    // Each call asks Razorpay, and renews the hold on a workshop seat.
+    const { data: allowed, error: quotaError } = await supabaseAdmin
+      .rpc("consume_ai_quota", { p_user_id: user.id, p_feature: "payment-order", p_limit: DAILY_LIMIT })
+    if (quotaError) throw quotaError
+    if (!allowed) {
+      return new Response(
+        JSON.stringify({ error: "Too many payment attempts today. Please try again tomorrow or contact support." }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 429 }
+      )
+    }
 
     // =========================================================================
     // WORKSHOP SESSION PAYMENT FLOW
@@ -80,7 +94,7 @@ serve(async (req) => {
       // 1. Load workshop session
       const { data: session, error: sessionError } = await supabaseAdmin
         .from("workshop_sessions")
-        .select("id, access_type, price_amount")
+        .select("id, access_type, price_amount, status")
         .eq("id", session_id)
         .single()
 
@@ -88,6 +102,13 @@ serve(async (req) => {
         return new Response(
           JSON.stringify({ error: "Session not found" }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 404 }
+        )
+      }
+
+      if (!["upcoming", "live"].includes(session.status)) {
+        return new Response(
+          JSON.stringify({ error: "This session is no longer open for payment" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
         )
       }
 
@@ -117,7 +138,7 @@ serve(async (req) => {
       // 4. Load registration row and assert ownership
       const { data: reg, error: regError } = await supabaseAdmin
         .from("session_registrations")
-        .select("id, payment_status, user_id")
+        .select("id, payment_status, user_id, razorpay_order_id")
         .eq("id", registration_id)
         .eq("session_id", session_id)
         .single()
@@ -153,29 +174,25 @@ serve(async (req) => {
         )
       }
 
-      // 6. Create Razorpay order
-      const orderPayload = {
-        amount: priceInPaise,
-        currency: "INR",
-        receipt: registration_id.substring(0, 40),
+      // An unpaid seat is only held for a while. Take it again, if there still is one.
+      const { data: hasSeat, error: seatError } = await supabaseAdmin
+        .rpc("hold_workshop_seat", { p_registration_id: reg.id })
+      if (seatError || !hasSeat) {
+        if (seatError) console.error("Could not hold the seat:", seatError)
+        return new Response(
+          JSON.stringify({ error: seatError ? "Could not start the payment. Please try again." : "This session is full." }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: seatError ? 500 : 400 }
+        )
       }
 
-      const rzpResponse = await fetch("https://api.razorpay.com/v1/orders", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Basic " + btoa(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`),
-        },
-        body: JSON.stringify(orderPayload),
-      })
-
-      const orderData = await rzpResponse.json()
-
-      if (!rzpResponse.ok || !orderData.id) {
-        console.error("Razorpay Error:", orderData)
+      // 6. Create Razorpay order
+      const orderData = await orderFor(
+        "Basic " + btoa(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`), priceInPaise, reg.id, reg.razorpay_order_id,
+      )
+      if ("error" in orderData) {
         return new Response(
-          JSON.stringify({ error: "Failed to create payment order" }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+          JSON.stringify({ error: orderData.error }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: orderData.status }
         )
       }
 
@@ -217,7 +234,7 @@ serve(async (req) => {
     // 1. Fetch booking from DB
     const { data: booking, error: fetchError } = await supabaseAdmin
       .from("booking_requests")
-      .select("id, student_id, amount_due, status, payment_status")
+      .select("id, student_id, amount_due, status, payment_status, payment_due_at, razorpay_order_id")
       .eq("id", bookingRequestId)
       .single()
 
@@ -251,6 +268,13 @@ serve(async (req) => {
       )
     }
 
+    if (booking.payment_due_at && new Date(booking.payment_due_at) <= new Date()) {
+      return new Response(
+        JSON.stringify({ error: "The time to pay for this session has passed. Please send a new request." }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      )
+    }
+
     // 4. Use ONLY server-verified amount_due (never trust client fallback)
     const finalAmount = Number(booking.amount_due)
     if (!finalAmount || finalAmount <= 0) {
@@ -262,29 +286,13 @@ serve(async (req) => {
 
     const amountInPaise = Math.round(finalAmount * 100)
 
-    const orderPayload = {
-      amount: amountInPaise,
-      currency: "INR",
-      receipt: bookingRequestId.substring(0, 40),
-    }
-
-    // 5. Call Razorpay API
-    const response = await fetch("https://api.razorpay.com/v1/orders", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Basic " + btoa(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`),
-      },
-      body: JSON.stringify(orderPayload),
-    })
-
-    const orderData = await response.json()
-
-    if (!response.ok || !orderData.id) {
-      console.error("Razorpay Error:", orderData)
+    const orderData = await orderFor(
+      "Basic " + btoa(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`), amountInPaise, booking.id, booking.razorpay_order_id,
+    )
+    if ("error" in orderData) {
       return new Response(
-        JSON.stringify({ error: "Failed to create payment order" }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+        JSON.stringify({ error: orderData.error }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: orderData.status }
       )
     }
 

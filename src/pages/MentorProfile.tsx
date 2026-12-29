@@ -15,11 +15,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { FREE_MODE, FREE_MODE_DURATIONS } from "../lib/config";
+import { sendBookingEmail } from "../lib/bookings";
 import { toTitleCase, getInitials } from "../lib/formatters";
 import { isPaidMentor, getStartingPrice } from "../lib/mentorPricing";
 
 interface Mentor {
   id: string;
+  is_archived?: boolean;
   user_id: string;
   is_paid?: boolean | null;
   full_name: string;
@@ -101,6 +103,7 @@ function parseMilestones(raw: string | null | undefined): MilestoneItem[] {
 
 export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }) => {
   const [mentor, setMentor] = useState<Mentor | null>(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showConnectModal, setShowConnectModal] = useState(false);
@@ -163,7 +166,8 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
           top_achievement,
           journey_tags,
           help_statement,
-          milestones
+          milestones,
+          is_archived
         `)
         .eq("id", id)
         .maybeSingle();
@@ -186,25 +190,25 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#09090B] flex flex-col items-center justify-center p-8">
-        <div className="w-12 h-12 rounded-full border-4 border-[#FF9D2E] border-t-transparent animate-spin mb-4" />
-        <p className="text-[#A1A1AA] animate-pulse">Loading profile...</p>
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-8">
+        <div className="w-12 h-12 rounded-full border-4 border-fg border-t-transparent animate-spin mb-4" />
+        <p className="text-muted animate-pulse">Loading profile...</p>
       </div>
     );
   }
 
   if (error || !mentor) {
     return (
-      <div className="min-h-screen bg-[#09090B] py-16 px-6 flex flex-col items-center justify-center">
-        <div className="bg-[#141417] p-10 rounded-3xl max-w-lg w-full text-center space-y-6 border border-[rgba(255,255,255,0.08)]">
-          <div className="w-20 h-20 bg-[#1C1C21] mx-auto rounded-full flex items-center justify-center">
-            <ShieldCheck className="text-[#A1A1AA]" size={32} />
+      <div className="min-h-screen bg-background py-16 px-6 flex flex-col items-center justify-center">
+        <div className="bg-card p-10 rounded-3xl max-w-lg w-full text-center space-y-6 border border-fg/[0.08]">
+          <div className="w-20 h-20 bg-inset mx-auto rounded-full flex items-center justify-center">
+            <ShieldCheck className="text-muted" size={32} />
           </div>
-          <h2 className="text-2xl font-bold font-poppins text-white">Profile Unavailable</h2>
-          <p className="text-[#A1A1AA]">{error}</p>
+          <h2 className="text-2xl font-bold font-poppins text-fg">Profile Unavailable</h2>
+          <p className="text-muted">{error}</p>
           <button
             onClick={() => setActiveTab("find-mentor")}
-            className="px-6 py-2.5 rounded-full bg-[#1C1C21] hover:bg-white/[0.08] transition-colors text-sm font-semibold text-white mt-4"
+            className="px-6 py-2.5 rounded-full bg-inset hover:bg-fg/[0.08] transition-colors text-sm font-semibold text-fg mt-4"
           >
             ← Back to Mentors
           </button>
@@ -266,6 +270,10 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
     }
     if (currentUser.id === mentor.user_id) {
       setNotification({ message: "You cannot request a connection with yourself.", type: "error" });
+      return;
+    }
+    if (mentor.is_archived) {
+      setNotification({ message: `${mentor.full_name} is not taking new requests right now.`, type: "error" });
       return;
     }
 
@@ -367,40 +375,21 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
       status: "pending",
     };
 
-    let { error: insertError } = await supabase
+    const { data: booking, error: insertError } = await supabase
       .from("booking_requests")
       .insert(payload)
-      .select()
+      .select("id")
       .single();
-
-    if (insertError && insertError.message?.includes("requested_duration_minutes")) {
-      delete payload.requested_duration_minutes;
-      const fallback = await supabase
-        .from("booking_requests")
-        .insert(payload)
-        .select()
-        .single();
-      insertError = fallback.error;
-    }
 
     setConnectLoading(false);
 
     if (insertError) {
       console.error("Error creating request:", insertError);
-      setNotification({ message: "Failed to send request. Please try again.", type: "error" });
+      setNotification({ message: insertError.message || "Failed to send request. Please try again.", type: "error" });
       return;
     }
 
-    // Trigger email notification (fire and forget)
-    supabase.functions
-      .invoke("send-email", {
-        body: {
-          type: "new_request",
-          studentId: currentUser.id,
-          mentorId: mentor.id,
-        },
-      })
-      .catch(console.error);
+    sendBookingEmail("new_request", booking.id);
 
     setShowConnectModal(false);
     setInitialMessage("");
@@ -445,19 +434,19 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
   const isFree = !isPaidMentor(mentor);
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-[#FFFFFF] pb-24 relative overflow-x-hidden">
+    <div className="min-h-screen bg-background text-fg pb-24 relative overflow-x-hidden">
       {/* Toast Notification */}
       {notification && (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 animate-fade-in">
           <div
             className={`px-5 py-3 rounded-2xl shadow-2xl border text-sm font-semibold flex items-center gap-2.5 ${
               notification.type === "success"
-                ? "bg-[#141417] text-[#4ADE80] border-[rgba(34,197,94,0.35)]"
-                : "bg-[#141417] text-red-400 border-red-500/30"
+                ? "bg-card text-green-400 border-[rgba(34,197,94,0.35)]"
+                : "bg-card text-red-400 border-red-500/30"
             }`}
           >
             {notification.type === "success" ? (
-              <CheckCircle2 size={18} className="text-[#4ADE80]" />
+              <CheckCircle2 size={18} className="text-green-400" />
             ) : (
               <X size={18} className="text-red-400" />
             )}
@@ -471,18 +460,17 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
         <div
           className="absolute inset-0"
           style={{
-            background:
-              "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)",
+            background: "rgb(var(--raised))",
           }}
         />
         {/* Smooth gradient fade to page background #09090B */}
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#09090B]/30 to-[#09090B]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/30 to-background" />
 
         {/* Back button */}
         <div className="absolute top-6 left-4 sm:left-8 z-10">
           <button
             onClick={() => setActiveTab("find-mentor")}
-            className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#141417]/70 backdrop-blur-md text-[#D4D4D8] hover:text-white border border-[rgba(255,255,255,0.08)] text-xs font-medium transition-all group"
+            className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-card/70 backdrop-blur-md text-soft hover:text-fg border border-fg/[0.08] text-xs font-medium transition-all group"
           >
             <ChevronLeft size={16} className="group-hover:-translate-x-0.5 transition-transform" />
             Back to Directory
@@ -492,27 +480,21 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         {/* 2. Header Section: Avatar (168px desktop, 120px mobile) overlapping banner */}
-        <div className="-mt-20 sm:-mt-24 relative z-20 flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-[rgba(255,255,255,0.08)]">
+        <div className="-mt-20 sm:-mt-24 relative z-20 flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-fg/[0.08]">
           <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6 text-center sm:text-left">
             {/* Avatar with gradient ring */}
             <div className="relative shrink-0">
-              <div className="h-[120px] w-[120px] sm:h-[168px] sm:w-[168px] rounded-full p-[3px] sm:p-[4px] bg-gradient-to-tr from-[#FF9D2E] via-[#FF2D8F] to-[#4F46E5] shadow-2xl">
-                <div className="h-full w-full rounded-full overflow-hidden bg-[#1C1C21] flex items-center justify-center">
-                  {mentor.profile_photo_url ? (
+              <div className="h-[120px] w-[120px] sm:h-[168px] sm:w-[168px] rounded-full p-[3px] sm:p-[4px] bg-fg shadow-2xl">
+                <div className="h-full w-full rounded-full overflow-hidden bg-inset flex items-center justify-center">
+                  {mentor.profile_photo_url && !photoFailed ? (
                     <img
                       src={mentor.profile_photo_url}
                       alt={titleName}
                       className="h-full w-full object-cover"
-                      onError={(e) => {
-                        const target = e.currentTarget;
-                        target.style.display = "none";
-                        if (target.parentElement) {
-                          target.parentElement.innerHTML = `<span class="text-4xl font-bold font-poppins text-white/90">${initials}</span>`;
-                        }
-                      }}
+                      onError={() => setPhotoFailed(true)}
                     />
                   ) : (
-                    <div className="h-full w-full bg-gradient-to-br from-[#1C1C21] to-[#2A2A32] flex items-center justify-center text-4xl font-bold font-poppins text-white/90">
+                    <div className="h-full w-full bg-gradient-to-br from-inset to-raised flex items-center justify-center text-4xl font-bold font-poppins text-fg/90">
                       {initials}
                     </div>
                   )}
@@ -522,7 +504,7 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
               {/* Verified check badge on lower right */}
               {mentor.verified && (
                 <div
-                  className="absolute bottom-1 right-1 sm:bottom-2 sm:right-2 h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-[#16A34A] border-4 border-[#09090B] flex items-center justify-center shadow-lg"
+                  className="absolute bottom-1 right-1 sm:bottom-2 sm:right-2 h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-[#16A34A] border-4 border-background flex items-center justify-center shadow-lg"
                   title="Verified Profile"
                 >
                   <Check size={16} strokeWidth={3} className="text-white" />
@@ -533,11 +515,11 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
             {/* Name, Subtitle, Pills */}
             <div className="space-y-3 min-w-0">
               <div>
-                <h1 className="font-poppins text-2xl sm:text-[36px] font-bold text-white tracking-tight leading-tight">
+                <h1 className="font-poppins text-2xl sm:text-[36px] font-bold text-fg tracking-tight leading-tight">
                   {titleName}
                 </h1>
                 {collegeSubtitle && (
-                  <p className="text-sm sm:text-base text-[#D4D4D8] mt-1 font-normal">
+                  <p className="text-sm sm:text-base text-soft mt-1 font-normal">
                     {collegeSubtitle}
                   </p>
                 )}
@@ -546,29 +528,29 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
               {/* Pill row: New Mentor, location, exam, Verified pill */}
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                 {isNewMentor && (
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold text-[#C4A0FF] bg-[rgba(168,85,247,0.14)] border border-[rgba(168,85,247,0.4)]">
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold text-soft bg-fg/[0.14] border border-fg/40">
                     New Mentor
                   </span>
                 )}
                 {mentor.rating !== null && mentor.rating !== undefined && (
-                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#1C1C21] text-[#FFFFFF] border border-[rgba(255,255,255,0.08)]">
-                    <Star size={13} className="text-[#FF9D2E] fill-[#FF9D2E]" />
+                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-inset text-fg border border-fg/[0.08]">
+                    <Star size={13} className="text-fg fill-fg" />
                     <span>{mentor.rating.toFixed(1)}</span>
                   </div>
                 )}
                 {mentor.city && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#1C1C21] text-[#D4D4D8] border border-[rgba(255,255,255,0.08)]">
-                    <MapPin size={12} className="text-[#A1A1AA]" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-inset text-soft border border-fg/[0.08]">
+                    <MapPin size={12} className="text-muted" />
                     {mentor.city}
                   </span>
                 )}
-                <span className="px-3 py-1 rounded-full text-xs font-medium bg-[#1C1C21] text-[#D4D4D8] border border-[rgba(255,255,255,0.08)]">
+                <span className="px-3 py-1 rounded-full text-xs font-medium bg-inset text-soft border border-fg/[0.08]">
                   {examTag}
                 </span>
 
                 {/* Single green Identity + College Verified pill */}
                 {mentor.verified && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-[#4ADE80] bg-[rgba(34,197,94,0.12)] border border-[rgba(34,197,94,0.35)]">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-green-400 bg-[rgba(34,197,94,0.12)] border border-[rgba(34,197,94,0.35)]">
                     <ShieldCheck size={14} className="shrink-0" />
                     Identity + College Verified
                   </span>
@@ -581,7 +563,7 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
                   {mentor.journey_tags.map((tag) => (
                     <span
                       key={tag}
-                      className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-[#1C1C21] text-[#A1A1AA] border border-[rgba(255,255,255,0.06)]"
+                      className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-inset text-muted border border-fg/[0.06]"
                     >
                       {JOURNEY_TAG_LABELS[tag] || tag}
                     </span>
@@ -596,7 +578,7 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
             <button
               onClick={handleConnectClick}
               disabled={connectLoading}
-              className="brand-gradient-bg px-8 py-3.5 rounded-full text-white font-poppins font-bold text-base shadow-[0_4px_25px_rgba(255,45,143,0.25)] hover:scale-105 active:scale-95 transition-all disabled:opacity-50 flex items-center gap-2"
+              className="brand-gradient-bg px-8 py-3.5 rounded-full text-on-fg font-poppins font-bold text-base shadow-[0_4px_25px_rgb(var(--fg)/0.25)] hover:scale-105 active:scale-95 transition-all disabled:opacity-50 flex items-center gap-2"
             >
               {connectLoading && <Loader2 size={18} className="animate-spin" />}
               Connect with {firstName}
@@ -607,14 +589,14 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
         {/* 3. Top Achievement Strip (full width under header, hidden if empty) */}
         {mentor.top_achievement && mentor.top_achievement.trim() !== "" && (
           <div className="gradient-border-box rounded-2xl p-4 sm:p-5 flex items-start sm:items-center gap-3.5 sm:gap-4 my-6">
-            <div className="p-2 sm:p-2.5 rounded-xl bg-[#FF9D2E]/15 text-[#FF9D2E] shrink-0">
+            <div className="p-2 sm:p-2.5 rounded-xl bg-fg/15 text-fg shrink-0">
               <Trophy size={20} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#FF9D2E]">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-fg">
                 Top Achievement
               </p>
-              <p className="text-sm sm:text-base font-semibold text-white mt-0.5 leading-snug">
+              <p className="text-sm sm:text-base font-semibold text-fg mt-0.5 leading-snug">
                 {mentor.top_achievement}
               </p>
             </div>
@@ -627,9 +609,9 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
           <div className="lg:col-span-2 space-y-6">
             {/* "In my words" pull-quote card (hidden when empty) */}
             {mentor.help_statement && mentor.help_statement.trim() !== "" && (
-              <div className="bg-[#141417] rounded-2xl p-6 border border-[rgba(255,255,255,0.08)] space-y-4">
-                <h3 className="font-poppins text-lg font-bold text-white">In my words</h3>
-                <div className="border-l-4 border-purple-500 pl-4 py-2 italic text-[#D4D4D8] text-base leading-relaxed bg-[#1C1C21]/50 rounded-r-xl">
+              <div className="bg-card rounded-2xl p-6 border border-fg/[0.08] space-y-4">
+                <h3 className="font-poppins text-lg font-bold text-fg">In my words</h3>
+                <div className="border-l-4 border-purple-500 pl-4 py-2 italic text-soft text-base leading-relaxed bg-inset/50 rounded-r-xl">
                   "{mentor.help_statement}"
                 </div>
               </div>
@@ -637,32 +619,32 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
 
             {/* "My journey" (the existing bio/journey + vertical timeline) */}
             {((mentor.bio && mentor.bio.trim() !== "") || parsedMilestones.length > 0) && (
-              <div className="bg-[#141417] rounded-2xl p-6 border border-[rgba(255,255,255,0.08)] space-y-5">
-                <h3 className="font-poppins text-lg font-bold text-white">My journey</h3>
+              <div className="bg-card rounded-2xl p-6 border border-fg/[0.08] space-y-5">
+                <h3 className="font-poppins text-lg font-bold text-fg">My journey</h3>
 
                 {mentor.bio && mentor.bio.trim() !== "" && (
-                  <p className="text-[#D4D4D8] text-sm sm:text-base leading-relaxed whitespace-pre-wrap">
+                  <p className="text-soft text-sm sm:text-base leading-relaxed whitespace-pre-wrap">
                     {mentor.bio}
                   </p>
                 )}
 
                 {/* Vertical Timeline if milestones exist */}
                 {parsedMilestones.length > 0 && (
-                  <div className="pt-4 border-t border-[rgba(255,255,255,0.08)] space-y-4">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#71717A]">
+                  <div className="pt-4 border-t border-fg/[0.08] space-y-4">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-faint">
                       Career Milestones
                     </h4>
-                    <div className="relative pl-6 space-y-5 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-[2px] before:bg-gradient-to-b before:from-[#FF9D2E] before:via-[#FF2D8F] before:to-[#A855F7]">
+                    <div className="relative pl-6 space-y-5 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-[2px] before:bg-fg/25">
                       {parsedMilestones.map((m, idx) => (
                         <div key={idx} className="relative group">
                           {/* Timeline dot */}
-                          <div className="absolute -left-6 top-1 h-3.5 w-3.5 rounded-full bg-[#1C1C21] border-2 border-[#FF9D2E]" />
+                          <div className="absolute -left-6 top-1 h-3.5 w-3.5 rounded-full bg-inset border-2 border-fg" />
                           {m.year && (
-                            <span className="font-poppins font-bold text-xs text-[#FF9D2E] block">
+                            <span className="font-poppins font-bold text-xs text-fg block">
                               {m.year}
                             </span>
                           )}
-                          <p className="text-sm text-[#D4D4D8] mt-0.5 leading-relaxed font-medium">
+                          <p className="text-sm text-soft mt-0.5 leading-relaxed font-medium">
                             {m.text}
                           </p>
                         </div>
@@ -675,21 +657,21 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
 
             {/* "Key achievements" list rows on #1C1C21 (hidden if empty) */}
             {mentor.achievements && mentor.achievements.length > 0 && (
-              <div className="bg-[#141417] rounded-2xl p-6 border border-[rgba(255,255,255,0.08)] space-y-4">
+              <div className="bg-card rounded-2xl p-6 border border-fg/[0.08] space-y-4">
                 <div className="flex items-center gap-2">
-                  <Trophy size={18} className="text-[#FF9D2E]" />
-                  <h3 className="font-poppins text-lg font-bold text-white">Key achievements</h3>
+                  <Trophy size={18} className="text-fg" />
+                  <h3 className="font-poppins text-lg font-bold text-fg">Key achievements</h3>
                 </div>
                 <div className="space-y-2.5">
                   {mentor.achievements.map((item, idx) => (
                     <div
                       key={idx}
-                      className="flex items-start gap-3 p-3.5 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.06)]"
+                      className="flex items-start gap-3 p-3.5 rounded-xl bg-inset border border-fg/[0.06]"
                     >
-                      <div className="p-1 rounded-md bg-[#FF9D2E]/15 text-[#FF9D2E] shrink-0 mt-0.5">
+                      <div className="p-1 rounded-md bg-fg/15 text-fg shrink-0 mt-0.5">
                         <Check size={14} strokeWidth={3} />
                       </div>
-                      <p className="text-sm text-[#D4D4D8] font-medium leading-relaxed">{item}</p>
+                      <p className="text-sm text-soft font-medium leading-relaxed">{item}</p>
                     </div>
                   ))}
                 </div>
@@ -702,7 +684,7 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
             {/* Booking Card with Gradient Outline */}
             <div className="gradient-border-box rounded-2xl p-6 space-y-5">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-faint">
                   Session Price
                 </p>
                 <div className="mt-1">
@@ -711,22 +693,22 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
                       <span className="font-poppins font-black text-3xl brand-gradient-text tracking-wide">
                         FREE
                       </span>
-                      <p className="text-xs text-[#4ADE80] font-semibold mt-1">
+                      <p className="text-xs text-green-400 font-semibold mt-1">
                         Completely free 1:1 mentorship session
                       </p>
                     </div>
                   ) : (
                     <div>
                       <div className="flex items-baseline gap-2">
-                        <span className="font-poppins font-black text-3xl text-white">
+                        <span className="font-poppins font-black text-3xl text-fg">
                           ₹{Object.values(mentor.pricing || {})[0] || "99"}
                         </span>
-                        <span className="text-xs text-[#A1A1AA]">
+                        <span className="text-xs text-muted">
                           / {Object.keys(mentor.pricing || {})[0] || "30 min"}
                         </span>
                       </div>
                       {mentor.free_intro_session && (
-                        <span className="inline-block mt-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#4ADE80]/15 text-[#4ADE80] border border-[#4ADE80]/30">
+                        <span className="inline-block mt-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#4ADE80]/15 text-green-400 border border-[#4ADE80]/30">
                           Free 15-min Intro Available
                         </span>
                       )}
@@ -737,16 +719,16 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
 
               {/* Availability */}
               {mentor.availability_time && (
-                <div className="flex items-center gap-2.5 text-xs text-[#D4D4D8] pt-3 border-t border-[rgba(255,255,255,0.08)]">
-                  <Clock size={15} className="text-[#FF9D2E] shrink-0" />
+                <div className="flex items-center gap-2.5 text-xs text-soft pt-3 border-t border-fg/[0.08]">
+                  <Clock size={15} className="text-fg shrink-0" />
                   <span>Available: {mentor.availability_time}</span>
                 </div>
               )}
 
               {/* Languages */}
               {mentor.languages_known && mentor.languages_known.length > 0 && (
-                <div className="space-y-2 pt-3 border-t border-[rgba(255,255,255,0.08)]">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#71717A]">
+                <div className="space-y-2 pt-3 border-t border-fg/[0.08]">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-faint">
                     <Globe size={13} />
                     <span>Mentors in</span>
                   </div>
@@ -754,7 +736,7 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
                     {mentor.languages_known.map((lang) => (
                       <span
                         key={lang}
-                        className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#141417] text-[#D4D4D8] border border-[rgba(255,255,255,0.08)]"
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium bg-card text-soft border border-fg/[0.08]"
                       >
                         {lang}
                       </span>
@@ -765,9 +747,9 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
 
               {/* Personal Guidance Block (for paid mentors) */}
               {isPaidMentor(mentor) && (
-                <div className="pt-3 border-t border-[rgba(255,255,255,0.08)] space-y-3">
+                <div className="pt-3 border-t border-fg/[0.08] space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#FF2D8F] flex items-center gap-1.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-soft flex items-center gap-1.5">
                       <Sparkles size={13} />
                       Personal Guidance
                     </span>
@@ -779,13 +761,13 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
                     {getAvailableDurations(mentor).map((opt) => (
                       <div
                         key={opt.mins}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-[#141417] border border-[rgba(255,255,255,0.06)]"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-card border border-fg/[0.06]"
                       >
                         <div className="flex items-center gap-2">
-                          <Clock size={13} className="text-[#A1A1AA]" />
-                          <span className="text-xs font-medium text-white">{opt.label}</span>
+                          <Clock size={13} className="text-muted" />
+                          <span className="text-xs font-medium text-fg">{opt.label}</span>
                         </div>
-                        <span className="text-xs font-extrabold text-[#FF9D2E]">
+                        <span className="text-xs font-extrabold text-fg">
                           {opt.priceText}
                         </span>
                       </div>
@@ -798,7 +780,7 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
               <button
                 onClick={handleConnectClick}
                 disabled={connectLoading}
-                className="w-full brand-gradient-bg py-3.5 rounded-full text-white font-poppins font-bold text-sm shadow-[0_4px_20px_rgba(255,45,143,0.25)] hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full brand-gradient-bg py-3.5 rounded-full text-on-fg font-poppins font-bold text-sm shadow-[0_4px_20px_rgb(var(--fg)/0.25)] hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {connectLoading && <Loader2 size={16} className="animate-spin" />}
                 Connect with {firstName}
@@ -807,15 +789,15 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
 
             {/* "Can help with" Chips Card (hidden if empty) */}
             {mentor.areas_of_expertise && mentor.areas_of_expertise.length > 0 && (
-              <div className="bg-[#141417] rounded-2xl p-6 border border-[rgba(255,255,255,0.08)] space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#71717A]">
+              <div className="bg-card rounded-2xl p-6 border border-fg/[0.08] space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-faint">
                   Can help with
                 </h4>
                 <div className="flex flex-wrap gap-1.5">
                   {mentor.areas_of_expertise.map((exp, idx) => (
                     <span
                       key={idx}
-                      className="px-3 py-1 rounded-lg text-xs font-medium bg-[#1C1C21] text-[#D4D4D8] border border-[rgba(255,255,255,0.08)]"
+                      className="px-3 py-1 rounded-lg text-xs font-medium bg-inset text-soft border border-fg/[0.08]"
                     >
                       {exp}
                     </span>
@@ -825,8 +807,8 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
             )}
 
             {/* Verification Card */}
-            <div className="bg-[#141417] rounded-2xl p-6 border border-[rgba(255,255,255,0.08)] space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#71717A]">
+            <div className="bg-card rounded-2xl p-6 border border-fg/[0.08] space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-faint">
                 Verification Status
               </h4>
               <div className="space-y-2">
@@ -835,8 +817,8 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
                     <Check size={14} strokeWidth={3} />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-[#4ADE80]">Identity Verified</p>
-                    <p className="text-[11px] text-[#A1A1AA]">Govt. ID verified by Connectors</p>
+                    <p className="text-xs font-bold text-green-400">Identity Verified</p>
+                    <p className="text-[11px] text-muted">Govt. ID verified by Connectors</p>
                   </div>
                 </div>
 
@@ -845,8 +827,8 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
                     <Check size={14} strokeWidth={3} />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-[#4ADE80]">College Verified</p>
-                    <p className="text-[11px] text-[#A1A1AA]">
+                    <p className="text-xs font-bold text-green-400">College Verified</p>
+                    <p className="text-[11px] text-muted">
                       Student / Alumni credentials confirmed
                     </p>
                   </div>
@@ -858,11 +840,11 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
       </div>
 
       {/* 5. Mobile Sticky Bottom Bar (360px compatible) */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 p-3.5 bg-[#141417]/95 backdrop-blur-md border-t border-[rgba(255,255,255,0.08)] md:hidden flex items-center justify-between gap-3">
+      <div className="fixed bottom-0 left-0 right-0 z-40 p-3.5 bg-card/95 backdrop-blur-md border-t border-fg/[0.08] md:hidden flex items-center justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase font-bold text-[#71717A]">Session</p>
+          <p className="text-[10px] uppercase font-bold text-faint">Session</p>
           {isPaidMentor(mentor) ? (
-            <p className="font-poppins font-extrabold text-base text-white">
+            <p className="font-poppins font-extrabold text-base text-fg">
               From ₹{getStartingPrice(mentor.pricing)?.price}
             </p>
           ) : (
@@ -874,7 +856,7 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
         <button
           onClick={handleConnectClick}
           disabled={connectLoading}
-          className="brand-gradient-bg px-6 py-2.5 rounded-full text-white font-poppins font-bold text-sm shadow-md hover:scale-105 active:scale-95 transition-all disabled:opacity-50 flex items-center gap-2"
+          className="brand-gradient-bg px-6 py-2.5 rounded-full text-on-fg font-poppins font-bold text-sm shadow-md hover:scale-105 active:scale-95 transition-all disabled:opacity-50 flex items-center gap-2"
         >
           {connectLoading && <Loader2 size={15} className="animate-spin" />}
           Connect
@@ -884,23 +866,23 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
       {/* 6. Connect Modal */}
       {showConnectModal && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center px-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] rounded-3xl w-full max-w-md p-6 sm:p-8 relative shadow-2xl animate-scale-in max-h-[90vh] overflow-y-auto">
+          <div className="bg-inset border border-fg/[0.12] rounded-3xl w-full max-w-md p-6 sm:p-8 relative shadow-2xl animate-scale-in max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setShowConnectModal(false)}
-              className="absolute top-6 right-6 text-[#A1A1AA] hover:text-white transition-colors"
+              className="absolute top-6 right-6 text-muted hover:text-fg transition-colors"
             >
               <X size={20} />
             </button>
 
-            <h3 className="text-xl sm:text-2xl font-bold font-poppins text-white mb-1.5">
+            <h3 className="text-xl sm:text-2xl font-bold font-poppins text-fg mb-1.5">
               Connect with {firstName}
             </h3>
-            <p className="text-[#A1A1AA] text-xs sm:text-sm mb-5">
+            <p className="text-muted text-xs sm:text-sm mb-5">
               Select your session duration and include a brief note about what you'd like guidance on.
             </p>
 
             <div className="mb-4">
-              <label className="block text-xs font-bold text-[#71717A] mb-2 uppercase tracking-wider">
+              <label className="block text-xs font-bold text-faint mb-2 uppercase tracking-wider">
                 Session Duration
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -911,12 +893,12 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
                     onClick={() => setSelectedDuration(opt.mins)}
                     className={`p-3 rounded-xl text-left border transition-all ${
                       selectedDuration === opt.mins
-                        ? "bg-gradient-to-r from-[#FF9D2E]/20 via-[#FF2D8F]/20 to-[#A855F7]/20 border-[#FF9D2E] text-white"
-                        : "bg-[#141417] border-[rgba(255,255,255,0.08)] text-[#D4D4D8] hover:border-[rgba(255,255,255,0.2)]"
+                        ? "bg-fg/10 border-fg text-fg"
+                        : "bg-card border-fg/[0.08] text-soft hover:border-fg/20"
                     }`}
                   >
                     <p className="font-semibold text-sm">{opt.label}</p>
-                    <p className="text-[11px] text-[#FF9D2E] font-medium mt-0.5">
+                    <p className="text-[11px] text-fg font-medium mt-0.5">
                       {isPaidMentor(mentor) ? opt.priceText : (FREE_MODE ? "Free" : opt.priceText)}
                     </p>
                   </button>
@@ -925,19 +907,19 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
             </div>
 
             <div className="mb-5">
-              <label className="block text-xs font-bold text-[#71717A] mb-2 uppercase tracking-wider">
+              <label className="block text-xs font-bold text-faint mb-2 uppercase tracking-wider">
                 Your Note / Goals (Optional)
               </label>
               <textarea
                 value={initialMessage}
                 onChange={(e) => setInitialMessage(e.target.value)}
                 placeholder={`Hi ${firstName}, I'd love help with study planning and mock test strategies...`}
-                className="w-full bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-xl p-3.5 text-white placeholder:text-[#71717A] text-sm focus:outline-none focus:border-purple-500/50 min-h-[100px] resize-none"
+                className="w-full bg-card border border-fg/[0.08] rounded-xl p-3.5 text-fg placeholder:text-faint text-sm focus:outline-none focus:border-purple-500/50 min-h-[100px] resize-none"
               />
             </div>
 
             <div className="mb-5">
-              <label className="block text-xs font-bold text-[#71717A] mb-2 uppercase tracking-wider">
+              <label className="block text-xs font-bold text-faint mb-2 uppercase tracking-wider">
                 WhatsApp Number *
               </label>
               <input
@@ -951,9 +933,9 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
                   if (phoneError) setPhoneError(null);
                 }}
                 placeholder="98765 43210"
-                className="w-full bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-xl p-3.5 text-white placeholder:text-[#71717A] text-sm focus:outline-none focus:border-purple-500/50"
+                className="w-full bg-card border border-fg/[0.08] rounded-xl p-3.5 text-fg placeholder:text-faint text-sm focus:outline-none focus:border-purple-500/50"
               />
-              <p className="text-[11px] text-[#71717A] mt-2 leading-relaxed">
+              <p className="text-[11px] text-faint mt-2 leading-relaxed">
                 Used for mentor replies and session reminders. Our team may WhatsApp or call you to remind you about your session. Your number is never shown to mentors.
               </p>
               {phoneError && (
@@ -964,7 +946,7 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
             <button
               onClick={handleSendRequest}
               disabled={connectLoading}
-              className="w-full py-3.5 brand-gradient-bg rounded-full text-white font-poppins font-bold text-sm flex items-center justify-center gap-2 hover:opacity-95 shadow-lg shadow-purple-500/20 active:scale-95 transition-all disabled:opacity-50"
+              className="w-full py-3.5 brand-gradient-bg rounded-full text-on-fg font-poppins font-bold text-sm flex items-center justify-center gap-2 hover:opacity-95 shadow-lg shadow-purple-500/20 active:scale-95 transition-all disabled:opacity-50"
             >
               {connectLoading && <Loader2 size={16} className="animate-spin" />}
               Send Request to {firstName}

@@ -6,7 +6,7 @@ export const uploadFile = async (
   path: string
 ): Promise<string> => {
   const fileExt = file.name.split('.').pop();
-  const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
+  const fileName = `${crypto.randomUUID()}.${fileExt}`;
   const filePath = `${path}/${fileName}`;
 
   const { error } = await supabase.storage
@@ -17,6 +17,7 @@ export const uploadFile = async (
     throw error;
   }
 
+  // For the private ID buckets this is only a reference: opening it needs getSignedUrl.
   const { data } = supabase.storage
     .from(bucket)
     .getPublicUrl(filePath);
@@ -52,7 +53,8 @@ export const getSignedUrl = async (
 
   if (error || !data) {
     console.warn(`Failed to generate signed URL for ${path} in ${bucket}:`, error);
-    return fullUrlOrPath;
+    // Never the stored link itself: applicants write it, so it could lead anywhere.
+    return '';
   }
   return data.signedUrl;
 };

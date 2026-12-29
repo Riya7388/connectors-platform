@@ -15,6 +15,7 @@ import {
   Gift,
   Globe,
 } from "lucide-react";
+import { getInitials } from "../lib/formatters";
 import { supabase } from "../supabase";
 import {
   AREAS_OF_EXPERTISE,
@@ -147,7 +148,7 @@ const EmptyState = ({
     </div>
     <button
       onClick={onReset}
-      className="px-5 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition"
+      className="px-5 py-2.5 rounded-xl bg-primary text-on-fg font-semibold text-sm hover:bg-primary/90 transition"
     >
       Reset All Filters
     </button>
@@ -204,7 +205,7 @@ const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
       <label className="block mb-1.5 text-xs font-semibold uppercase text-on-surface-variant tracking-wider">
         {label}
         {selected.length > 0 && (
-          <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-white rounded-full px-1">
+          <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-on-fg rounded-full px-1">
             {selected.length}
           </span>
         )}
@@ -215,7 +216,7 @@ const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
         className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-sm transition-all ${
           open
             ? "border-primary bg-primary/5"
-            : "border-white/10 bg-surface-container-high/30 hover:border-primary/30"
+            : "border-fg/10 bg-surface-container-high/30 hover:border-primary/30"
         }`}
       >
         <span className="text-on-surface-variant text-xs truncate">
@@ -274,7 +275,7 @@ const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
                     {isChecked && (
                       <svg
                         viewBox="0 0 12 12"
-                        className="w-2.5 h-2.5 text-white"
+                        className="w-2.5 h-2.5 text-fg"
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="2.5"
@@ -315,7 +316,7 @@ const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
    Filter Section Divider
 ------------------------------------------------- */
 const FilterDivider = () => (
-  <div className="border-t border-white/5 -mx-6 px-6" />
+  <div className="border-t border-fg/5 -mx-6 px-6" />
 );
 
 /* -------------------------------------------------
@@ -390,6 +391,15 @@ const renderMentorBadge = (mentor: Mentor) => {
 interface FindMentorProps {
   setActiveTab: (tab: string) => void;
 }
+
+/** Initials when there is no photo, drawn here so that names are not sent to an avatar service. */
+const OnlineAvatar: React.FC<{ name: string; photo?: string | null }> = ({ name, photo }) => {
+  const [failed, setFailed] = useState(false);
+  const frame = "h-10 w-10 rounded-full border-2 border-green-500/40";
+  return photo && !failed
+    ? <img src={photo} alt={name} onError={() => setFailed(true)} className={`${frame} object-cover`} />
+    : <span aria-hidden="true" className={`${frame} flex items-center justify-center bg-raised text-xs font-bold text-fg`}>{getInitials(name)}</span>;
+};
 
 const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
   const [mentors, setMentors] = useState<Mentor[]>([]);
@@ -470,6 +480,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
             top_achievement,
             journey_tags
           `)
+          .eq("is_archived", false)
           .order("id", { ascending: true }),
         supabase.from("branches").select("name").order("name", { ascending: true }),
         supabase.from("colleges").select("name").order("name", { ascending: true }),
@@ -724,16 +735,11 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
                 <div
                   key={mentor.id}
                   onClick={() => setActiveTab("mentor-profile/" + mentor.id)}
-                  className="flex-shrink-0 w-48 bg-surface-container-low/60 border border-white/5 rounded-xl p-4 cursor-pointer hover:border-green-500/30 hover:-translate-y-0.5 transition-all group"
+                  className="flex-shrink-0 w-48 bg-surface-container-low/60 border border-fg/5 rounded-xl p-4 cursor-pointer hover:border-green-500/30 hover:-translate-y-0.5 transition-all group"
                 >
                   <div className="flex items-center gap-3 mb-2">
                     <div className="relative">
-                      <img
-                        src={mentor.profile_photo_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.full_name || "M")}`}
-                        alt={mentor.full_name}
-                        onError={(e) => { (e.currentTarget as HTMLImageElement).src = `https://ui-avatars.com/api/?size=128&background=cccccc&color=ffffff&name=${encodeURIComponent(mentor.full_name || "M")}`; }}
-                        className="h-10 w-10 rounded-full object-cover border-2 border-green-500/40"
-                      />
+                      <OnlineAvatar name={mentor.full_name || "Mentor"} photo={mentor.profile_photo_url} />
                       <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-surface-container-low"></span>
                     </div>
                     <div className="min-w-0">
@@ -761,12 +767,12 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
         <button
           type="button"
           onClick={() => setFiltersOpen(!filtersOpen)}
-          className="lg:hidden flex items-center gap-2 glass-card rounded-xl px-4 py-3 border border-white/10 w-full justify-center"
+          className="lg:hidden flex items-center gap-2 glass-card rounded-xl px-4 py-3 border border-fg/10 w-full justify-center"
         >
           <Filter size={16} className="text-primary" />
           <span className="text-sm font-semibold">Filters</span>
           {activeFilterCount > 0 && (
-            <span className="inline-flex items-center justify-center min-w-[20px] h-5 text-[10px] font-bold bg-primary text-white rounded-full px-1.5">
+            <span className="inline-flex items-center justify-center min-w-[20px] h-5 text-[10px] font-bold bg-primary text-on-fg rounded-full px-1.5">
               {activeFilterCount}
             </span>
           )}
@@ -774,14 +780,14 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
 
         {/* ---- Sidebar ---- */}
         <aside className={`w-full lg:w-72 flex-shrink-0 ${filtersOpen ? "block" : "hidden lg:block"}`}>
-          <div className="glass-card rounded-2xl p-6 sticky top-24 space-y-5 border border-white/10 max-h-[calc(100vh-120px)] overflow-y-auto custom-scrollbar">
+          <div className="glass-card rounded-2xl p-6 sticky top-24 space-y-5 border border-fg/10 max-h-[calc(100vh-120px)] overflow-y-auto custom-scrollbar">
             {/* Header */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Filter className="text-primary" size={16} />
                 <h3 className="font-bold text-lg">Filters</h3>
                 {activeFilterCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 text-[10px] font-bold bg-primary text-white rounded-full px-1.5">
+                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 text-[10px] font-bold bg-primary text-on-fg rounded-full px-1.5">
                     {activeFilterCount}
                   </span>
                 )}
@@ -878,8 +884,8 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
                 role="switch"
               >
                 <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                    verifiedOnly ? "translate-x-5" : "translate-x-0.5"
+                  className={`inline-block h-5 w-5 transform rounded-full shadow transition ${
+                    verifiedOnly ? "bg-on-fg translate-x-5" : "bg-fg translate-x-0.5"
                   } mt-0.5`}
                 />
               </button>
@@ -892,7 +898,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
               <label className="block mb-2 text-xs font-semibold uppercase text-on-surface-variant tracking-wider">
                 Expertise / Topic
                 {selectedExpertise.length > 0 && (
-                  <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-white rounded-full px-1">
+                  <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-on-fg rounded-full px-1">
                     {selectedExpertise.length}
                   </span>
                 )}
@@ -915,7 +921,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
                         {isChecked && (
                           <svg
                             viewBox="0 0 12 12"
-                            className="w-2.5 h-2.5 text-white"
+                            className="w-2.5 h-2.5 text-fg"
                             fill="none"
                             stroke="currentColor"
                             strokeWidth="2.5"
@@ -1011,8 +1017,8 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
                     role="switch"
                   >
                     <span
-                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                        freeIntroOnly ? "translate-x-5" : "translate-x-0.5"
+                      className={`inline-block h-5 w-5 transform rounded-full shadow transition ${
+                        freeIntroOnly ? "bg-on-fg translate-x-5" : "bg-fg translate-x-0.5"
                       } mt-0.5`}
                     />
                   </button>
@@ -1029,7 +1035,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
                   <Globe size={13} className="text-on-surface-variant" />
                   Language
                   {selectedLanguages.length > 0 && (
-                    <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-white rounded-full px-1">
+                    <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-bold bg-primary text-on-fg rounded-full px-1">
                       {selectedLanguages.length}
                     </span>
                   )}
@@ -1052,7 +1058,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
                       className={`px-2.5 py-1 text-[11px] rounded-full border transition-all ${
                         isChecked
                           ? "bg-primary/20 border-primary text-primary font-semibold"
-                          : "bg-surface-container-high/30 border-white/10 text-on-surface-variant hover:border-primary/30"
+                          : "bg-surface-container-high/30 border-fg/10 text-on-surface-variant hover:border-primary/30"
                       }`}
                     >
                       {lang}
@@ -1122,7 +1128,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
         {/* ---- Main Content ---- */}
         <main className="flex-1 space-y-6">
           {/* Search Bar */}
-          <div className="glass-card flex items-center gap-3 rounded-2xl p-4 border border-white/10">
+          <div className="glass-card flex items-center gap-3 rounded-2xl p-4 border border-fg/10">
             <Search className="text-on-surface-variant" size={20} />
             <input
               type="text"
@@ -1237,7 +1243,7 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
               {filteredMentors.length < totalFilteredMentors && (
                 <button
                   onClick={() => setCurrentPage((p) => p + 1)}
-                  className="px-5 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-on-fg font-semibold text-sm hover:bg-primary/90 transition"
                 >
                   Load more
                 </button>

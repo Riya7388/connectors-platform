@@ -1,13 +1,29 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3"
+import { adminClient, corsHeaders, getUser, json } from "../_shared/http.ts"
+
+// Who may cause which email
+//   * The database, which proves itself with x-internal-secret.
+//   * A signed-in participant of the booking the email is about.
+//   * The workshop mailers in the live database, which hold only the public anon
+//     key. They are trusted with nothing but "this registrant, this workshop".
+// Recipients and content always come from the database, never from the request.
+// The previous version sent any HTML to any address for anyone with the anon key.
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const FROM_EMAIL = 'Connectors <noreply@connectorsapp.info>'
+const SITE_URL = 'https://www.connectorsapp.info'
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+class Refused extends Error {
+  constructor(message: string, public status = 403) { super(message) }
 }
+
+const esc = (value: unknown) =>
+  String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+/** Header-safe: no line breaks, sensible length. */
+const subjectText = (value: string) => value.replace(/[\r\n]+/g, ' ').slice(0, 200)
+
+const httpsUrl = (value: unknown) => /^https:\/\/[^\s<>"]+$/i.test(String(value ?? '').trim()) ? String(value).trim() : undefined
 
 const getWorkshopEmailHtml = ({
   badge,
@@ -36,6 +52,9 @@ const getWorkshopEmailHtml = ({
   buttonText?: string
   footerNote?: string
 }) => {
+  ;[title, subtitle, speakerName, sessionTitle, sessionDateTime, footerNote] =
+    [title, subtitle, speakerName, sessionTitle, sessionDateTime, footerNote].map((v) => v && esc(v)) as string[]
+  meetLink = httpsUrl(meetLink) && esc(meetLink)
   return `
 <!DOCTYPE html>
 <html>
@@ -144,287 +163,327 @@ const getWorkshopEmailHtml = ({
 `
 }
 
-serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+const page = (paragraphs: string[], button?: { label: string; url: string }) => `
+  <div style="font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;line-height:1.6;color:#18181b;max-width:560px">
+    ${paragraphs.map((p) => `<p>${p}</p>`).join('')}
+    ${button ? `<p><a href="${esc(button.url)}" style="display:inline-block;background:#4F46E5;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700">${esc(button.label)}</a></p>` : ''}
+    <p style="color:#71717a;font-size:13px">Connectors &bull; connectorsapp.info</p>
+  </div>`
+
+/** Names are chosen by users. Broken up, so that "Verify at evil.com" is not a link in our email. */
+const plainName = (value: unknown) =>
+  String(value ?? '').replace(/[\r\n<>]+/g, ' ').replace(/[:/\\@]+/g, ' ').replace(/\.(?=\S)/g, '. ').trim().slice(0, 60)
+
+interface Mail { to: string; subject: string; html: string }
+
+// ---------------------------------------------------------------------------
+// Resend
+// ---------------------------------------------------------------------------
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function deliver(mail: Mail) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${RESEND_API_KEY}` },
+      body: JSON.stringify({ from: FROM_EMAIL, to: [mail.to], subject: subjectText(mail.subject), html: mail.html }),
+    })
+    if (res.ok) return
+    const data = await res.json().catch(() => ({}))
+    // Resend allows 2 requests a second.
+    if (res.status === 429 && attempt < 3) {
+      const retryAfter = Number(res.headers.get('retry-after') ?? NaN)
+      await wait((Number.isFinite(retryAfter) ? Math.min(retryAfter, 10) * 1000 : 1500) + Math.random() * 500)
+      continue
+    }
+    throw new Error(`Resend refused the email: status=${res.status} name=${data?.name ?? 'unknown'}`)
+  }
+}
+
+type Admin = ReturnType<typeof adminClient>
+
+/** Sends once per key and recipient. A failed attempt may be repeated. */
+async function sendOnce(admin: Admin, key: string, mails: Mail[]) {
+  let sent = 0
+  let failure: unknown
+  for (const mail of mails) {
+    const logKey = `${key}:${mail.to.toLowerCase()}`
+    const { error } = await admin.from('email_log').insert({ key: logKey })
+    if (error?.code === '23505') continue
+    if (error) throw error
+    try {
+      if (sent > 0) await wait(600)
+      await deliver(mail)
+      sent++
+    } catch (err) {
+      await admin.from('email_log').delete().eq('key', logKey)
+      failure = err
+    }
+  }
+  if (failure) throw failure
+  return sent
+}
+
+// ---------------------------------------------------------------------------
+// Bookings
+// ---------------------------------------------------------------------------
+const FROM_STUDENT = ['new_request']
+const FROM_MENTOR = ['request_accepted', 'request_declined', 'session_confirmed', 'session_rescheduled']
+const FROM_EITHER = ['first_message', 'issue_report']
+const FROM_DATABASE = ['payment_success', 'payment_expired', 'session_reminder', 'session_reminder_day', 'session_feedback']
+
+const istTime = (date: string, time: string) => new Date(`${date}T${time.slice(0, 5)}:00+05:30`)
+
+function formatSlot(date: string, time: string) {
+  return new Intl.DateTimeFormat('en-IN', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+    hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata',
+  }).format(istTime(date, time)) + ' IST'
+}
+
+async function bookingMails(admin: Admin, type: string, bookingId: string, callerId: string | null) {
+  const { data: b } = await admin.from('booking_requests').select('*').eq('id', bookingId).maybeSingle()
+  if (!b) throw new Refused('Booking not found', 404)
+  const { data: m } = await admin.from('mentors').select('user_id, full_name').eq('id', b.mentor_id).maybeSingle()
+  if (!m) throw new Refused('Booking not found', 404)
+
+  if (callerId) {
+    const permitted =
+      (FROM_STUDENT.includes(type) && callerId === b.student_id) ||
+      (FROM_MENTOR.includes(type) && callerId === m.user_id) ||
+      (FROM_EITHER.includes(type) && (callerId === b.student_id || callerId === m.user_id))
+    if (!permitted) throw new Refused('Not allowed')
   }
 
+  const account = async (id: string) => {
+    const { data, error } = await admin.auth.admin.getUserById(id)
+    if (error || !data.user?.email) throw new Error(`No account for user ${id}`)
+    return { email: data.user.email, name: plainName(data.user.user_metadata?.full_name || data.user.email.split('@')[0]) }
+  }
+  const student = await account(b.student_id)
+  const mentor = { email: (await account(m.user_id)).email, name: plainName(m.full_name) || 'Your mentor' }
+  const S = esc(student.name), M = esc(mentor.name)
+  const slot = b.confirmed_date && b.confirmed_time ? formatSlot(b.confirmed_date, b.confirmed_time) : ''
+  const chat = `${SITE_URL}/#chat/${b.id}`
+  const open = { label: 'Open the conversation', url: chat }
+  const link = httpsUrl(b.meet_link)
+
+  // The email has to be true, whoever asks for it.
+  const requireStatus = (...allowed: string[]) => {
+    if (!allowed.includes(b.status)) throw new Refused('Not applicable to this booking', 409)
+  }
+  let key = `${type}:${b.id}`
+
+  switch (type) {
+    case 'new_request':
+      requireStatus('pending')
+      return { key, mails: [{ to: mentor.email, subject: `New mentorship request from ${student.name}`,
+        html: page([`Hi ${M},`, `<strong>${S}</strong> has asked for a mentorship session with you.`, 'Please accept or decline within 48 hours.'],
+          { label: 'View the request', url: `${SITE_URL}/#mentor` }) }] }
+    case 'request_accepted':
+      requireStatus('accepted', 'time_confirmed')
+      return { key, mails: [{ to: student.email, subject: `${mentor.name} accepted your request`,
+        html: page([`Hi ${S},`, `<strong>${M}</strong> accepted your request. Agree on a time in the chat within 7 days.`], open) }] }
+    case 'request_declined':
+      requireStatus('declined')
+      return { key, mails: [{ to: student.email, subject: 'Update on your mentorship request',
+        html: page([`Hi ${S},`, `<strong>${M}</strong> is unable to connect right now. There are other mentors who can help.`],
+          { label: 'Browse mentors', url: `${SITE_URL}/#find-mentor` }) }] }
+    case 'first_message': {
+      const { count } = await admin.from('chat_messages').select('id', { count: 'exact', head: true })
+        .eq('booking_request_id', b.id).eq('sender_id', callerId).eq('is_system', false)
+      if (!count) throw new Refused('Not applicable to this booking', 409)
+      const fromStudent = callerId === b.student_id
+      const [from, to] = fromStudent ? [student, mentor] : [mentor, student]
+      return { key, mails: [{ to: to.email, subject: `New message from ${from.name} on Connectors`,
+        html: page([`Hi ${esc(to.name)},`, `<strong>${esc(from.name)}</strong> sent you a message.`], open) }] }
+    }
+    case 'session_confirmed':
+    case 'session_rescheduled': {
+      requireStatus('time_confirmed')
+      key += `:${b.confirmed_date}T${b.confirmed_time}`
+      const moved = type === 'session_rescheduled'
+      const subject = `${moved ? 'Session moved to' : 'Session confirmed for'} ${slot}`
+      const owes = b.payment_status === 'pending'
+      const due = b.payment_due_at
+        ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(b.payment_due_at)) + ' IST'
+        : ''
+      const when = (other: string) => `Your session with <strong>${other}</strong> is ${moved ? 'now' : 'set for'} <strong>${esc(slot)}</strong> (${esc(b.confirmed_duration_minutes)} minutes).`
+      return { key, mails: [
+        { to: student.email, subject, html: page([`Hi ${S},`, when(M),
+          ...(owes ? [`<strong>Pay ₹${esc(b.amount_due)} by ${esc(due)}</strong> to keep this slot. It is released if it is not paid for.`] : [])],
+          owes ? { label: 'Pay and secure the slot', url: chat } : open) },
+        { to: mentor.email, subject, html: page([`Hi ${M},`, when(S),
+          owes ? 'We will let you add the meeting link once the student has paid.' : 'Please add the meeting link in the chat.'], open) },
+      ] }
+    }
+    case 'issue_report': {
+      const { data: report } = await admin.from('session_reports').select('id, reason, details')
+        .eq('booking_request_id', b.id).eq('reported_by', callerId).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      if (!report) throw new Refused('Not applicable to this booking', 409)
+      const { data: admins } = await admin.from('admins').select('user_id')
+      const inboxes = await Promise.all((admins ?? []).map((a) => account(a.user_id)))
+      const reporter = callerId === b.student_id ? `${student.name} (student)` : `${mentor.name} (mentor)`
+      return { key: `${type}:${report.id}`, mails: inboxes.map((inbox) => ({ to: inbox.email,
+        subject: `[Issue report] ${plainName(report.reason)} from ${reporter}`,
+        html: page([`<strong>From:</strong> ${esc(reporter)}`, `<strong>Student:</strong> ${S}<br><strong>Mentor:</strong> ${M}`,
+          `<strong>Reason:</strong> ${esc(report.reason)}`, `<strong>Details:</strong> ${esc(report.details || 'None given')}`, `<strong>Booking:</strong> ${esc(b.id)}`],
+          { label: 'Open the admin console', url: `${SITE_URL}/#admin` }) })) }
+    }
+    case 'payment_success':
+      return { key, mails: [
+        { to: student.email, subject: `Payment received: session with ${mentor.name}`,
+          html: page([`Hi ${S},`, `We received your payment of ₹${esc(b.amount_due)}. Your session with <strong>${M}</strong> on <strong>${esc(slot)}</strong> is booked.`], open) },
+        { to: mentor.email, subject: `${student.name} has paid: please add your meeting link`,
+          html: page([`Hi ${M},`, `Your session with <strong>${S}</strong> on <strong>${esc(slot)}</strong> is booked. Please add the meeting link now.`], { label: 'Add the link', url: chat }) },
+      ] }
+    case 'payment_expired':
+      return { key, mails: [
+        { to: student.email, subject: 'Your session slot was released',
+          html: page([`Hi ${S},`, `We did not receive payment for your session with <strong>${M}</strong> on ${esc(slot)}, so the slot has been released. You can send a new request at any time.`],
+            { label: 'Request again', url: `${SITE_URL}/#mentor-profile/${b.mentor_id}` }) },
+        { to: mentor.email, subject: 'A session slot was released',
+          html: page([`Hi ${M},`, `The student did not pay in time for the session on ${esc(slot)}, so you are free then.`]) },
+      ] }
+    case 'session_reminder':
+    case 'session_reminder_day': {
+      requireStatus('time_confirmed')
+      key += `:${b.confirmed_date}T${b.confirmed_time}`
+      const minutes = Math.max(1, Math.round((istTime(b.confirmed_date, b.confirmed_time).getTime() - Date.now()) / 60000))
+      const soon = type === 'session_reminder'
+      const subject = soon ? `Reminder: your session starts in ${minutes} minutes` : `Reminder: session on ${slot}`
+      const line = (other: string) => `Your session with <strong>${other}</strong> starts ${soon ? `in about ${minutes} minutes` : 'soon'}: <strong>${esc(slot)}</strong>.`
+      const join = link ? { label: 'Join the session', url: link } : open
+      return { key, mails: [
+        { to: student.email, subject, html: page([`Hi ${S},`, line(M), ...(link ? [] : ['Your mentor will add the meeting link in the chat.'])], join) },
+        { to: mentor.email, subject, html: page([`Hi ${M},`, line(S), ...(link ? [] : ['<strong>You have not added a meeting link yet.</strong> The student cannot join without it.'])],
+          link ? join : { label: 'Add the link', url: chat }) },
+      ] }
+    }
+    case 'session_feedback':
+      requireStatus('time_confirmed')
+      key += `:${b.confirmed_date}T${b.confirmed_time}`
+      return { key, mails: [
+        { to: student.email, subject: `How was your session with ${mentor.name}?`,
+          html: page([`Hi ${S},`, `Did your session with <strong>${M}</strong> take place? Tell us and leave a rating. It takes a few seconds and helps other students.`], { label: 'Rate the session', url: chat }) },
+        { to: mentor.email, subject: `Did your session with ${student.name} take place?`,
+          html: page([`Hi ${M},`, `Please confirm whether your session with <strong>${S}</strong> on ${esc(slot)} took place.`], { label: 'Confirm', url: chat }) },
+      ] }
+  }
+  throw new Refused('Unknown email type', 400)
+}
+
+// ---------------------------------------------------------------------------
+// Mentor applications
+// ---------------------------------------------------------------------------
+async function mentorMails(admin: Admin, type: string, mentorId: string) {
+  const { data: m } = await admin.from('mentors').select('user_id, full_name, review_note, reviewed_at').eq('id', mentorId).maybeSingle()
+  if (!m) throw new Refused('Mentor not found', 404)
+  const { data } = await admin.auth.admin.getUserById(m.user_id)
+  if (!data.user?.email) throw new Error('Mentor has no account email')
+  const key = `${type}:${mentorId}:${m.reviewed_at ?? ''}`
+  const name = esc(plainName(m.full_name))
+  if (type === 'mentor_approved') {
+    return { key, mails: [{ to: data.user.email, subject: 'Welcome to Connectors: your mentor profile is live',
+      html: page([`Congratulations ${name}!`, 'Your mentor application has been approved and students can now book sessions with you.'],
+        { label: 'Go to your mentor page', url: `${SITE_URL}/#mentor` }) }] }
+  }
+  return { key, mails: [{ to: data.user.email, subject: 'Your Connectors mentor application needs changes',
+    html: page([`Hi ${name},`, 'We could not approve your mentor application yet.', `<strong>Reason:</strong> ${esc(m.review_note)}`, 'You can update your details and submit it again.'],
+      { label: 'Update your application', url: `${SITE_URL}/#become-mentor` }) }] }
+}
+
+// ---------------------------------------------------------------------------
+// Workshops
+// ---------------------------------------------------------------------------
+async function sendWorkshopMails(admin: Admin, type: string, body: any) {
+  const emails = [body.to].flat().filter((e): e is string => typeof e === 'string').slice(0, 100)
+  const title = typeof body.data?.session_title === 'string' ? body.data.session_title : ''
+  if (!emails.length || !title) throw new Refused('Not a workshop registration', 400)
+
+  const { data: rows, error } = await admin.from('session_registrations')
+    .select('id, full_name, email, payment_status, session:workshop_sessions!inner(title, session_date, start_time, duration_minutes, meet_link, status, speaker:speakers(full_name))')
+    .in('email', emails).eq('session.title', title).in('payment_status', ['paid', 'not_required'])
+  if (error) throw error
+
+  let sent = 0
+  for (const row of rows ?? []) {
+    const s = row.session as any
+    const start = istTime(s.session_date, s.start_time).getTime()
+    const end = start + s.duration_minutes * 60000
+    const now = Date.now()
+    // Without this, anyone who knows an address could trigger "Live now" early.
+    if (s.status === 'cancelled' || now > end) continue
+    if (type === 'workshop_reminder' && now < start - 26 * 3600000) continue
+    if (type === 'workshop_started' && now < start - 20 * 60000 && s.status !== 'live') continue
+
+    const name = plainName(row.full_name) || 'there'
+    const common = {
+      sessionTitle: s.title, speakerName: s.speaker?.full_name || 'Connectors Team',
+      sessionDateTime: formatSlot(s.session_date, s.start_time), durationMinutes: s.duration_minutes,
+    }
+    const meetLink = httpsUrl(s.meet_link)
+    const mail = type === 'workshop_registered' ? {
+      subject: `Registration Confirmed: ${s.title}`,
+      html: getWorkshopEmailHtml({ ...common, badge: 'Registration Confirmed', badgeBg: 'rgba(16, 185, 129, 0.15)', badgeColor: '#10B981',
+        title: `You're registered, ${name}!`, subtitle: 'Your seat has been reserved.',
+        footerNote: "We'll email you the direct Google Meet link before the session starts. Zero spam." }),
+    } : type === 'workshop_reminder' ? {
+      subject: `⏰ Starting Soon: ${s.title}`,
+      html: getWorkshopEmailHtml({ ...common, badge: 'Starting Soon', badgeBg: 'rgba(255, 157, 46, 0.15)', badgeColor: '#FF9D2E',
+        title: 'Workshop Starting Soon!', subtitle: `Hi ${name}, get ready! The masterclass is about to begin.`, meetLink, buttonText: 'Join Live Workshop',
+        footerNote: meetLink ? 'Please join on time to get the most out of the interactive Q&A.' : 'The live session link will follow shortly.' }),
+    } : {
+      subject: `🔴 LIVE NOW: ${s.title}`,
+      html: getWorkshopEmailHtml({ ...common, badge: '🔴 Live Now', badgeBg: 'rgba(239, 68, 68, 0.15)', badgeColor: '#EF4444',
+        title: "We're Live Now!", subtitle: `Hi ${name}, the workshop has started. Join the room below:`, meetLink, buttonText: 'Enter Live Room',
+        footerNote: meetLink ? 'Please note: This link is personal to your registration.' : 'The live session link will follow shortly.' }),
+    }
+    // The bulk mailers space their calls out with delay_ms.
+    // Not if it went out before, or anyone could keep this function busy for free.
+    const key = `${type}:${row.id}:${s.session_date}T${s.start_time}`
+    const { data: before } = await admin.from('email_log').select('key').eq('key', `${key}:${String(row.email).toLowerCase()}`).maybeSingle()
+    if (before) continue
+    if (sent === 0 && Number.isFinite(body.delay_ms)) await wait(Math.min(Math.max(body.delay_ms, 0), 100000))
+    sent += await sendOnce(admin, key, [{ to: row.email, ...mail }])
+  }
+  return sent
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) })
+
   try {
+    const admin = adminClient()
+    const body = (await req.json().catch(() => null)) ?? {}
+    const type = String(body.type ?? '')
+
     if (!RESEND_API_KEY) {
-      console.log('RESEND_API_KEY not set. Skipping email send (mock mode).');
-      return new Response(
-        JSON.stringify({ message: "Emails mocked successfully (key missing)" }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
-      )
+      console.log('RESEND_API_KEY not set. Skipping email.')
+      return json(req, 200, { sent: 0 })
+    }
+    if (['workshop_registered', 'workshop_reminder', 'workshop_started'].includes(type)) {
+      return json(req, 200, { sent: await sendWorkshopMails(admin, type, body) })
     }
 
-    const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+    const secret = req.headers.get('x-internal-secret')
+    const internal = secret !== null && (await admin.rpc('verify_internal_secret', { p_secret: secret })).data === true
 
-    const body = await req.json()
-    const { 
-      type, 
-      studentId, 
-      mentorId, 
-      senderId, 
-      recipientId, 
-      date, 
-      time, 
-      reporterId, 
-      reason, 
-      details, 
-      bookingId, 
-      meet_link, 
-      amount,
-      to: directTo,
-      data,
-      delay_ms
-    } = body
-
-    // Helper to get user email and name
-    const getUserData = async (uid: string) => {
-      const { data: { user }, error } = await supabaseAdmin.auth.admin.getUserById(uid)
-      if (error || !user) throw new Error(`User not found: ${uid}`)
-      return {
-        email: user.email,
-        name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User'
-      }
-    }
-
-    // Helper to get mentor user_id from mentor table if mentorId is the mentor table UUID
-    const getMentorUserId = async (mid: string) => {
-      const { data, error } = await supabaseAdmin.from('mentors').select('user_id, full_name, is_online').eq('id', mid).single()
-      if (error || !data) throw new Error(`Mentor not found: ${mid}`)
-      return { user_id: data.user_id, name: data.full_name, is_online: data.is_online }
-    }
-
-    let to = []
-    let subject = ''
-    let html = ''
-
-    if (type === 'new_request') {
-      const student = await getUserData(studentId)
-      const mentorData = await getMentorUserId(mentorId)
-      const mentor = await getUserData(mentorData.user_id)
-
-      to = [mentor.email]
-      subject = `New Mentorship Request from ${student.name}`
-      const onlineNote = mentorData.is_online ? `<p><em>(Note: This mentor is currently online and available!)</em></p>` : ''
-      html = `<p>Hi ${mentorData.name},</p><p>You have a new mentorship request from <strong>${student.name}</strong> on Connectors.</p>${onlineNote}<p>Log in to view and accept the request.</p>`
-    } 
-    else if (type === 'request_accepted') {
-      const student = await getUserData(studentId)
-      const mentorData = await getMentorUserId(mentorId)
-
-      to = [student.email]
-      subject = `${mentorData.name} accepted your request!`
-      html = `<p>Hi ${student.name},</p><p>Great news! <strong>${mentorData.name}</strong> accepted your request! Head to the Connectors chat to schedule a time.</p>`
-    }
-    else if (type === 'request_declined') {
-      const student = await getUserData(studentId)
-      const mentorData = await getMentorUserId(mentorId)
-
-      to = [student.email]
-      subject = `Update on your mentorship request`
-      html = `<p>Hi ${student.name},</p><p><strong>${mentorData.name}</strong> is unable to connect right now. Browse other mentors on Connectors to find your perfect match.</p>`
-    }
-    else if (type === 'first_message') {
-      const sender = await getUserData(senderId)
-      const recipient = await getUserData(recipientId)
-
-      to = [recipient.email]
-      subject = `New message from ${sender.name} on Connectors`
-      html = `<p>Hi ${recipient.name},</p><p><strong>${sender.name}</strong> sent you a message.</p><p>Head over to Connectors to reply and schedule your session.</p>`
-    }
-    else if (type === 'session_confirmed') {
-      const student = await getUserData(studentId)
-      const mentorData = await getMentorUserId(mentorId)
-      const mentor = await getUserData(mentorData.user_id)
-
-      to = [student.email, mentor.email]
-      subject = `Mentorship Session Confirmed: ${date} at ${time}`
-      html = `<p>Your mentorship session is confirmed!</p>
-              <p><strong>Mentor:</strong> ${mentorData.name}<br/>
-              <strong>Student:</strong> ${student.name}<br/>
-              <strong>Date:</strong> ${date}<br/>
-              <strong>Time:</strong> ${time}</p>
-              <p>Log in to Connectors for more details.</p>`
-    } else if (type === 'session_rescheduled') {
-      const student = await getUserData(studentId)
-      const mentorData = await getMentorUserId(mentorId)
-
-      to = [student.email]
-      subject = `Session Rescheduled: ${date} at ${time}`
-      html = `<p>Hi ${student.name},</p>
-              <p><strong>${mentorData.name}</strong> has rescheduled your mentorship session.</p>
-              <p><strong>New date:</strong> ${date}<br/>
-              <strong>New time:</strong> ${time} (IST)</p>
-              <p>Log in to Connectors for more details.</p>`
-    } else if (type === 'issue_report') {
-      const reporter = await getUserData(reporterId)
-      const student = studentId ? await getUserData(studentId) : { name: 'Unknown' }
-      const mentorData = mentorId ? await getMentorUserId(mentorId) : { name: 'Unknown' }
-
-      to = ['riyasah3091@gmail.com']
-      subject = `[Issue Report] ${reason} reported by ${reporter.name}`
-      html = `<p>A new issue has been reported.</p>
-              <p><strong>Reporter:</strong> ${reporter.name}</p>
-              <p><strong>Student:</strong> ${student.name}</p>
-              <p><strong>Mentor:</strong> ${mentorData.name}</p>
-              <p><strong>Reason:</strong> ${reason}</p>
-              <p><strong>Details:</strong> ${details || 'None provided'}</p>
-              <p><strong>Booking ID:</strong> ${bookingId}</p>`
-    } else if (type === 'mentor_approved') {
-      const mentorData = await getMentorUserId(mentorId)
-      const mentor = await getUserData(mentorData.user_id)
-      
-      to = [mentor.email]
-      subject = `Welcome to Connectors, ${mentorData.name}! Your profile is now live.`
-      html = `<p>Congratulations ${mentorData.name}!</p>
-              <p>Your mentor application has been approved and you are now live on Connectors. You can now start receiving booking requests from students.</p>
-              <p>Log in to view your profile and manage your availability.</p>`
-    } else if (type === 'payment_success') {
-      const student = await getUserData(studentId)
-      const mentorData = await getMentorUserId(mentorId)
-      
-      to = [student.email]
-      subject = `Payment Confirmation: Session with ${mentorData.name}`
-      html = `<p>Hi ${student.name},</p>
-              <p>We have successfully received your payment for your upcoming mentorship session.</p>
-              <p><strong>Mentor:</strong> ${mentorData.name}<br/>
-              <strong>Date:</strong> ${date}<br/>
-              <strong>Amount Paid:</strong> ₹${amount || 'N/A'}</p>
-              <p>Thank you for using Connectors!</p>`
-    } else if (type === 'session_reminder') {
-      const student = await getUserData(studentId)
-      const mentorData = await getMentorUserId(mentorId)
-      const mentor = await getUserData(mentorData.user_id)
-      
-      to = [student.email, mentor.email]
-      subject = `⏰ Reminder: Your session starts in 30 minutes!`
-      html = `<p>Hi there,</p>
-              <p>This is a quick reminder that your mentorship session starts in about 30 minutes at ${time}.</p>
-              <p><strong>Join here:</strong> <a href="${meet_link}">${meet_link}</a></p>
-              <p>See you soon!</p>`
-    } else if (type === 'workshop_registered') {
-      to = Array.isArray(directTo) ? directTo : [directTo]
-      subject = `Registration Confirmed: ${data?.session_title || 'Workshop Session'}`
-      html = getWorkshopEmailHtml({
-        badge: 'Registration Confirmed',
-        badgeBg: 'rgba(16, 185, 129, 0.15)',
-        badgeColor: '#10B981',
-        title: `You're registered, ${data?.full_name || 'Student'}!`,
-        subtitle: `Your seat has been reserved. Session link will be sent to your email before the start.`,
-        sessionTitle: data?.session_title || 'Workshop Session',
-        speakerName: data?.speaker_name || 'Connectors Team',
-        sessionDateTime: data?.session_datetime_ist || 'Scheduled Soon',
-        durationMinutes: data?.duration_minutes,
-        meetLink: undefined,
-        footerNote: `We'll email you the direct Google Meet link before the session starts. Zero spam.`
-      })
-    } else if (type === 'workshop_reminder') {
-      to = Array.isArray(directTo) ? directTo : [directTo]
-      subject = `⏰ Starting Soon: ${data?.session_title || 'Workshop Session'}`
-      html = getWorkshopEmailHtml({
-        badge: 'Starting Soon',
-        badgeBg: 'rgba(255, 157, 46, 0.15)',
-        badgeColor: '#FF9D2E',
-        title: `Workshop Starting Soon!`,
-        subtitle: `Hi ${data?.full_name || 'there'}, get ready! The masterclass is about to begin.`,
-        sessionTitle: data?.session_title || 'Workshop Session',
-        speakerName: data?.speaker_name || 'Connectors Team',
-        sessionDateTime: data?.session_datetime_ist || 'Scheduled Soon',
-        durationMinutes: data?.duration_minutes,
-        meetLink: data?.meet_link?.trim() || undefined,
-        buttonText: 'Join Live Workshop',
-        footerNote: data?.meet_link?.trim()
-          ? 'Please join on time to get the most out of the interactive Q&A.'
-          : 'The live session link will follow shortly.'
-      })
-    } else if (type === 'workshop_started') {
-      to = Array.isArray(directTo) ? directTo : [directTo]
-      subject = `🔴 LIVE NOW: ${data?.session_title || 'Workshop Session'}`
-      html = getWorkshopEmailHtml({
-        badge: '🔴 Live Now',
-        badgeBg: 'rgba(239, 68, 68, 0.15)',
-        badgeColor: '#EF4444',
-        title: `We're Live Now!`,
-        subtitle: `Hi ${data?.full_name || 'there'}, the workshop has started. Join the room below:`,
-        sessionTitle: data?.session_title || 'Workshop Session',
-        speakerName: data?.speaker_name || 'Connectors Team',
-        sessionDateTime: data?.session_datetime_ist || 'Happening Now',
-        durationMinutes: data?.duration_minutes,
-        meetLink: data?.meet_link?.trim() || undefined,
-        buttonText: 'Enter Live Room',
-        footerNote: data?.meet_link?.trim()
-          ? 'Please note: This link is personal to your registration.'
-          : 'The live session link will follow shortly.'
-      })
+    let batch
+    if (internal && ['mentor_approved', 'mentor_rejected'].includes(type)) {
+      batch = await mentorMails(admin, type, String(body.mentorId))
+    } else if (internal && FROM_DATABASE.includes(type)) {
+      batch = await bookingMails(admin, type, String(body.bookingId), null)
     } else {
-      throw new Error(`Unknown email type: ${type}`)
+      const user = await getUser(req, admin)
+      if (!user) throw new Refused('Unauthorized', 401)
+      if (typeof body.bookingId !== 'string') throw new Refused('Missing bookingId', 400)
+      batch = await bookingMails(admin, type, body.bookingId, user.id)
     }
-
-    // Optional pacing delay, supplied by the bulk workshop mailers so requests
-    // stay under Resend's 2 requests/second limit. Ignored if not a number.
-    if (typeof delay_ms === 'number' && Number.isFinite(delay_ms)) {
-      const clampedDelayMs = Math.min(Math.max(delay_ms, 0), 100000)
-      await new Promise((resolve) => setTimeout(resolve, clampedDelayMs))
-    }
-
-    // Call Resend API
-    const resendBody = JSON.stringify({
-      from: FROM_EMAIL,
-      to,
-      subject,
-      html
-    })
-
-    const resendRequest = () => fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${RESEND_API_KEY}`
-      },
-      body: resendBody
-    })
-
-    let res = await resendRequest()
-
-    // Resend rate-limits at 2 requests/second (429). Back off and retry a few
-    // times, honouring retry-after when present, otherwise ~1.5s + jitter.
-    const MAX_RESEND_RETRIES = 3
-    for (let attempt = 0; attempt < MAX_RESEND_RETRIES && res.status === 429; attempt++) {
-      const retryAfterHeader = res.headers.get('retry-after')
-      const retryAfterSeconds = retryAfterHeader === null ? NaN : Number(retryAfterHeader)
-      const baseWaitMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
-        ? retryAfterSeconds * 1000
-        : 1500
-      const jitterMs = Math.floor(Math.random() * 501)
-
-      await new Promise((resolve) => setTimeout(resolve, baseWaitMs + jitterMs))
-      res = await resendRequest()
-    }
-
-    const resData = await res.json()
-
-    if (!res.ok) {
-      // Log status + Resend error name only (never the email body).
-      const resendErrorName = resData?.name ?? resData?.error?.name ?? 'unknown'
-      console.error(`Resend API Error: status=${res.status} name=${resendErrorName}`)
-      // We don't throw to avoid breaking the client flow, just log it
-    }
-
-    return new Response(
-      JSON.stringify(resData),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
-    )
-  } catch (error) {
-    console.error('Error in send-email function:', error)
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
-    )
+    return json(req, 200, { sent: await sendOnce(admin, batch.key, batch.mails) })
+  } catch (err) {
+    if (err instanceof Refused) return json(req, err.status, { error: err.message })
+    console.error('send-email failed:', err)
+    return json(req, 500, { error: 'The email could not be sent.' })
   }
 })

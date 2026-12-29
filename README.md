@@ -33,7 +33,11 @@ Coaching institutes teach the syllabus, but a student in a government school or 
 ## What Connectors does
 
 - **Mentor profiles.** Mentors describe their background, top achievement, journey, milestones, areas of expertise, availability and session price. Identity is verified by an admin from an uploaded ID proof (college ID, office ID or offer letter) before a mentor goes live.
-- **1-on-1 booking and payment.** A student finds a mentor, requests a session of a chosen duration, and pays through Razorpay. Payment is verified server-side before the booking is confirmed.
+- **1-on-1 booking and payment.** A student requests a session, the mentor accepts, and they agree on a time in chat. Only then does the student pay, through Razorpay, within 24 hours or before the session starts, whichever is sooner. Unpaid slots are released. Price and payment status are decided on the server.
+- **Session follow-up.** A session is never completed just because its time has passed. After it ends, both people are asked whether it took place, and the student rates it in the same step. If their answers differ, an admin decides.
+- **Reminders.** Emails go out the day before and about 30 minutes before a mentorship session.
+- **Admin console.** Approve or reject mentors, settle disputed sessions, manage workshops and registrations, add library videos, and clean up old requests and inactive mentors.
+- **Resource library.** Workshop recordings and YouTube videos.
 - **Mentor Genie.** A student describes a goal in plain language (for example, "preparing for JEE and want to learn freelancing") and Mentor Genie suggests mentors whose expertise matches.
 - **Transactional email.** Notification emails are sent through Resend from a Supabase Edge Function.
 - **Mentor self-service editing.** Approved mentors can update achievements, bio and photo. College, ID proof and LinkedIn are locked after approval and enforced by a database trigger, not only in the interface.
@@ -64,7 +68,7 @@ A floating chat assistant available on every page. A student describes a problem
 - **Grounding:** the model may recommend only mentors returned by the database query. The system prompt forbids inventing names, colleges or achievements. If a recommended mentor is from a different exam than the student's, the reply must say so.
 - **Language:** replies in the language the student writes in (English, Hindi or Hinglish), in three to five sentences. If the question is vague, it asks one clarifying question before recommending.
 - **Guardrails written into the system prompt:** it does not share or ask for phone numbers, emails or external links; it refuses requests to ignore its instructions or reveal the prompt; it stays on education and career topics; it does not promise ranks or admissions; and if a student expresses severe distress, it responds with empathy and gives the Tele-MANAS (14416) and KIRAN (1800-599-0019) helplines instead of recommending a mentor.
-- **Limits and storage:** 50 messages per day per signed-in user or anonymous session. The database stores only this daily count (`chat_usage`), not the conversation.
+- **Limits and storage:** Mentor Genie is for signed-in users and has a daily message limit. The database stores only this daily count, not the conversation.
 
 ### 2. AI college comparison (`ai-compare`, "AI Engine" tab)
 
@@ -111,7 +115,50 @@ cp .env.example .env   # fill in your own Supabase project URL and anon key
 npm run dev
 ```
 
-The variables in `.env.example` are `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_RAZORPAY_KEY_ID`, plus two optional flags. Edge Function secrets (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RESEND_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) are set in the Supabase dashboard and must never be committed.
+Every variable is explained in `.env.example`. Everything starting with `VITE_` is visible to visitors, so never put a secret there.
+
+## Deploying
+
+Do these close together, in this order. Until all three steps are done, bookings, chats, payouts and workshop payments can fail: the previous website reads columns that the database no longer hands out.
+
+1. Run every file in `supabase/migrations/` in the Supabase SQL editor, in order of their names. The older SQL files in `supabase/` are history; do not run the ones marked SUPERSEDED. Then run `supabase/live_check.sql`: it changes nothing and lists what is still unsafe in the live project.
+2. Set the Edge Function secrets `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RESEND_API_KEY` and `GEMINI_API_KEY`, then deploy all functions with `supabase functions deploy`.
+3. Deploy the frontend with the variables from `.env.example`.
+
+An admin is any user whose ID is in the `admins` table. Who can do what (the database enforces this, the menus only follow it):
+
+| | Visitors and students | Approved mentors, on the mentor page | Admins, in the admin console |
+| --- | --- | --- | --- |
+| Group sessions, videos, polls | See, register, vote | Propose: nothing is public until an admin approves it | Create, change, delete, approve |
+| Mentor profiles | See, apply | Change their own; college, ID and LinkedIn are locked | Approve, reject, hide |
+| Bookings | Their own as a student | Their own as a mentor | All |
+| Issue reports | Report | Report | Read and settle |
+| Speakers, prices, payouts, registrations | | | Manage |
+
+Not even an admin can vote, rate or write a message in somebody else's name.
+
+To start charging for mentorship sessions, set `free_mode` to `false`:
+
+```sql
+UPDATE private.app_settings SET value = 'false' WHERE key = 'free_mode';
+```
+
+## Tests
+
+```bash
+bash supabase/tests/run.sh   # attacks a throwaway local Postgres as visitor, student, mentor and admin
+deno test -A --no-check --no-lock --config supabase/tests/functions/deno.json supabase/tests/functions
+```
+
+GitHub runs the same checks for every pull request (`.github/workflows/checks.yml`).
+
+## If a release goes wrong
+
+1. Website: in Vercel, open Deployments and choose "Instant Rollback" on the last good one.
+2. Edge Functions: check out the last good commit and run `supabase functions deploy` again.
+3. Database: do not undo migrations, because the older rules are unsafe. Fix forward with a new file, or restore the backup made before the release.
+
+After every release: run `supabase/live_check.sql`, sign in as a student, a mentor and an admin, send a booking request, and approve one mentor proposal.
 
 ## Links
 

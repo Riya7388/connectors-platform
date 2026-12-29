@@ -21,6 +21,7 @@ import {
   Phone
 } from "lucide-react";
 import { AdminFollowUps } from "./AdminFollowUps";
+import { formatSlot, sessionEnd } from "../../lib/schedule";
 
 export interface AdminBookingRequest {
   id: string;
@@ -42,6 +43,10 @@ export interface AdminBookingRequest {
   student_email: string | null;
   student_name: string | null;
   student_phone?: string | null;
+  student_outcome?: string | null;
+  mentor_outcome?: string | null;
+  needs_review?: boolean;
+  removable?: boolean;
 }
 
 interface MentorSummary {
@@ -102,7 +107,7 @@ function normalizePhone(raw: string | null | undefined): string {
   return digits.length === 10 ? `91${digits}` : digits;
 }
 
-export const AdminRequests: React.FC = () => {
+export const AdminRequests: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
   const [requests, setRequests] = useState<AdminBookingRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -117,72 +122,12 @@ export const AdminRequests: React.FC = () => {
   const fetchRequests = async () => {
     setErrorMsg(null);
     try {
-      // 1. Try calling the SECURITY DEFINER RPC function
-      const { data, error } = await supabase.rpc("get_admin_booking_requests");
-
-      if (!error && Array.isArray(data)) {
-        setRequests(data as AdminBookingRequest[]);
-        return;
-      }
-
-      // 2. Fallback in case RPC is not yet created or direct query is needed
-      console.warn("RPC get_admin_booking_requests failed, falling back to direct table query:", error?.message);
-      
-      const { data: bData, error: bErr } = await supabase
-        .from("booking_requests")
-        .select(`
-          id,
-          created_at,
-          status,
-          initial_message,
-          confirmed_date,
-          confirmed_time,
-          confirmed_duration_minutes,
-          requested_duration_minutes,
-          payment_status,
-          amount_due,
-          expires_at,
-          updated_at,
-          mentor_id,
-          student_id
-        `)
-        .order("created_at", { ascending: false });
-
-      if (bErr) throw bErr;
-
-      const rawBookings = bData || [];
-      if (rawBookings.length === 0) {
-        setRequests([]);
-        return;
-      }
-
-      // Fetch mentors
-      const mentorIds = [...new Set(rawBookings.map((b: any) => b.mentor_id).filter(Boolean))];
-      const { data: mentorsData } = await supabase
-        .from("mentors")
-        .select("id, full_name, profile_photo_url")
-        .in("id", mentorIds);
-
-      const mentorsMap: Record<string, { full_name: string; profile_photo_url: string | null }> = {};
-      (mentorsData || []).forEach((m: any) => {
-        mentorsMap[m.id] = m;
-      });
-
-      const mapped: AdminBookingRequest[] = rawBookings.map((b: any) => ({
-        ...b,
-        mentor_name: mentorsMap[b.mentor_id]?.full_name || "Unknown Mentor",
-        mentor_photo: mentorsMap[b.mentor_id]?.profile_photo_url || null,
-        student_name: "Student (" + (b.student_id ? b.student_id.slice(0, 8) : "N/A") + ")",
-        student_email: null
-      }));
-
-      setRequests(mapped);
+      const { data, error } = await supabase.rpc("admin_list_bookings");
+      if (error) throw error;
+      setRequests((data as AdminBookingRequest[]) || []);
     } catch (err: any) {
       console.error("Error loading admin requests:", err);
-      setErrorMsg(
-        err.message ||
-        "Failed to load booking requests. Make sure the 'get_admin_booking_requests' function has been created in Supabase SQL Editor."
-      );
+      setErrorMsg(err.message || "Failed to load booking requests.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -192,6 +137,27 @@ export const AdminRequests: React.FC = () => {
   useEffect(() => {
     fetchRequests();
   }, []);
+
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [pendingResolution, setPendingResolution] = useState<{ id: string; resolution: string } | null>(null);
+
+  const handleResolve = async () => {
+    if (!pendingResolution) return;
+    setResolvingId(pendingResolution.id);
+    setErrorMsg(null);
+    const { error } = await supabase.rpc("admin_resolve_booking", { p_id: pendingResolution.id, p_resolution: pendingResolution.resolution });
+    setResolvingId(null);
+    setPendingResolution(null);
+    if (error) return setErrorMsg(error.message);
+    onChanged();
+    fetchRequests();
+  };
+
+  // A confirmed session whose time has passed can be settled when nobody answers.
+  const isOverdue = (r: AdminBookingRequest) => {
+    const end = sessionEnd(r.confirmed_date, r.confirmed_time, r.confirmed_duration_minutes);
+    return r.status === "time_confirmed" && ["paid", "not_required"].includes(r.payment_status || "") && !!end && end.getTime() < Date.now();
+  };
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -332,11 +298,7 @@ export const AdminRequests: React.FC = () => {
 
       // Status filter
       if (statusFilter !== "all") {
-        if (statusFilter === "pending" && r.status !== "pending") return false;
-        if (statusFilter === "accepted" && r.status !== "accepted") return false;
-        if (statusFilter === "time_confirmed" && r.status !== "time_confirmed") return false;
-        if (statusFilter === "completed" && r.status !== "completed") return false;
-        if (statusFilter === "declined" && r.status !== "declined") return false;
+        if (statusFilter === "needs_review" ? !r.needs_review : r.status !== statusFilter) return false;
       }
 
       // Search term
@@ -392,8 +354,8 @@ export const AdminRequests: React.FC = () => {
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[#1C1C21] text-[#A1A1AA] border border-[rgba(255,255,255,0.08)]">
-            {status}
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-inset text-muted border border-fg/[0.08]">
+            {status.replace("_", " ")}
           </span>
         );
     }
@@ -403,7 +365,7 @@ export const AdminRequests: React.FC = () => {
     return (
       <div className="py-20 flex flex-col items-center justify-center space-y-4">
         <div className="w-10 h-10 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-        <p className="text-sm text-[#A1A1AA] animate-pulse">Loading mentorship requests & mentor summaries...</p>
+        <p className="text-sm text-muted animate-pulse">Loading mentorship requests & mentor summaries...</p>
       </div>
     );
   }
@@ -411,17 +373,17 @@ export const AdminRequests: React.FC = () => {
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Top Header & Actions Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(255,255,255,0.08)] pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-fg/[0.08] pb-6">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[rgba(255,45,143,0.15)] text-[#FF2D8F] border border-[rgba(255,45,143,0.3)]">
+            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-fg/15 text-soft border border-fg/30">
               Requests & Backlog
             </span>
           </div>
-          <h2 className="text-2xl font-extrabold tracking-tight mt-1 text-white flex items-center gap-2">
-            <Inbox size={24} className="text-[#FF9D2E]" /> Mentorship Requests
+          <h2 className="text-2xl font-extrabold tracking-tight mt-1 text-fg flex items-center gap-2">
+            <Inbox size={24} className="text-amber-400" /> Mentorship Requests
           </h2>
-          <p className="text-sm text-[#A1A1AA] mt-1">
+          <p className="text-sm text-muted mt-1">
             Monitor mentor response activity, pending backlogs, and individual session requests across the platform.
           </p>
         </div>
@@ -429,7 +391,7 @@ export const AdminRequests: React.FC = () => {
         <button
           onClick={handleRefresh}
           disabled={refreshing}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#1C1C21] text-white hover:bg-[#25252b] border border-[rgba(255,255,255,0.12)] transition-colors shrink-0 disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-inset text-fg hover:bg-raised border border-fg/[0.12] transition-colors shrink-0 disabled:opacity-50"
         >
           <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
           Refresh
@@ -440,7 +402,7 @@ export const AdminRequests: React.FC = () => {
         <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-start gap-3">
           <AlertCircle size={18} className="shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-semibold">Unable to fetch complete request details</p>
+            <p className="font-semibold">Something went wrong</p>
             <p className="text-xs text-red-300/80">{errorMsg}</p>
           </div>
         </div>
@@ -448,27 +410,27 @@ export const AdminRequests: React.FC = () => {
 
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-        <div className="bg-[#141417] p-4 rounded-xl border border-[rgba(255,255,255,0.08)] space-y-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#71717A]">Total Requests</span>
-          <p className="text-2xl font-extrabold text-white">{totalStats.total}</p>
+        <div className="bg-card p-4 rounded-xl border border-fg/[0.08] space-y-1">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-faint">Total Requests</span>
+          <p className="text-2xl font-extrabold text-fg">{totalStats.total}</p>
         </div>
-        <div className="bg-[#141417] p-4 rounded-xl border border-[rgba(255,255,255,0.08)] space-y-1">
+        <div className="bg-card p-4 rounded-xl border border-fg/[0.08] space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">Pending</span>
           <p className="text-2xl font-extrabold text-amber-400">{totalStats.pending}</p>
         </div>
-        <div className="bg-[#141417] p-4 rounded-xl border border-[rgba(255,255,255,0.08)] space-y-1">
+        <div className="bg-card p-4 rounded-xl border border-fg/[0.08] space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400">Accepted</span>
           <p className="text-2xl font-extrabold text-blue-400">{totalStats.accepted}</p>
         </div>
-        <div className="bg-[#141417] p-4 rounded-xl border border-[rgba(255,255,255,0.08)] space-y-1">
+        <div className="bg-card p-4 rounded-xl border border-fg/[0.08] space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-green-400">Confirmed</span>
           <p className="text-2xl font-extrabold text-green-400">{totalStats.confirmed}</p>
         </div>
-        <div className="bg-[#141417] p-4 rounded-xl border border-[rgba(255,255,255,0.08)] space-y-1">
+        <div className="bg-card p-4 rounded-xl border border-fg/[0.08] space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-purple-400">Completed</span>
           <p className="text-2xl font-extrabold text-purple-400">{totalStats.completed}</p>
         </div>
-        <div className="bg-[#141417] p-4 rounded-xl border border-[rgba(255,255,255,0.08)] space-y-1">
+        <div className="bg-card p-4 rounded-xl border border-fg/[0.08] space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">Zero-Done Alert</span>
           <p className="text-2xl font-extrabold text-rose-400">{totalStats.highlightedMentors}</p>
         </div>
@@ -482,10 +444,10 @@ export const AdminRequests: React.FC = () => {
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <User size={18} className="text-[#FF9D2E]" /> Per-Mentor Summary
+            <h3 className="text-lg font-bold text-fg flex items-center gap-2">
+              <User size={18} className="text-amber-400" /> Per-Mentor Summary
             </h3>
-            <p className="text-xs text-[#A1A1AA] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Ranked by most pending requests. Rows highlighted in amber indicate mentors with pending requests who have not yet completed any session.
             </p>
           </div>
@@ -500,16 +462,16 @@ export const AdminRequests: React.FC = () => {
         </div>
 
         {mentorSummaries.length === 0 ? (
-          <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-10 text-center">
-            <MessageSquare size={36} className="text-[#71717A] mx-auto mb-3" />
-            <p className="text-sm text-white font-bold">No mentor requests found</p>
-            <p className="text-xs text-[#A1A1AA] mt-1">When students request sessions, summary analytics will appear here.</p>
+          <div className="bg-card border border-fg/[0.08] rounded-2xl p-10 text-center">
+            <MessageSquare size={36} className="text-faint mx-auto mb-3" />
+            <p className="text-sm text-fg font-bold">No mentor requests found</p>
+            <p className="text-xs text-muted mt-1">When students request sessions, summary analytics will appear here.</p>
           </div>
         ) : (
-          <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl overflow-hidden shadow-xl">
+          <div className="bg-card border border-fg/[0.08] rounded-2xl overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-[rgba(255,255,255,0.06)] text-left text-sm">
-                <thead className="bg-[#1C1C21]/60 text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
+              <table className="min-w-full divide-y divide-fg/[0.06] text-left text-sm">
+                <thead className="bg-inset/60 text-[11px] font-bold uppercase tracking-wider text-faint">
                   <tr>
                     <th scope="col" className="px-6 py-4">Mentor Name</th>
                     <th scope="col" className="px-6 py-4">Total Requests</th>
@@ -519,7 +481,7 @@ export const AdminRequests: React.FC = () => {
                     <th scope="col" className="px-6 py-4 text-right">Filter</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[rgba(255,255,255,0.04)]">
+                <tbody className="divide-y divide-fg/[0.04]">
                   {mentorSummaries.map((m) => {
                     const isSelected = selectedMentorId === m.mentor_id;
                     return (
@@ -529,8 +491,8 @@ export const AdminRequests: React.FC = () => {
                           m.is_highlighted
                             ? "bg-amber-500/[0.08] hover:bg-amber-500/[0.12] border-l-4 border-l-amber-500"
                             : isSelected
-                            ? "bg-[rgba(255,45,143,0.08)] hover:bg-[rgba(255,45,143,0.12)] border-l-4 border-l-[#FF2D8F]"
-                            : "hover:bg-[#1C1C21]/40"
+                            ? "bg-fg/[0.08] hover:bg-fg/[0.12] border-l-4 border-l-soft"
+                            : "hover:bg-inset/40"
                         }`}
                       >
                         <td className="px-6 py-4">
@@ -539,16 +501,16 @@ export const AdminRequests: React.FC = () => {
                               <img
                                 src={m.mentor_photo}
                                 alt={m.mentor_name}
-                                className="w-9 h-9 rounded-full object-cover border border-white/10 shrink-0"
+                                className="w-9 h-9 rounded-full object-cover border border-fg/10 shrink-0"
                               />
                             ) : (
-                              <div className="w-9 h-9 rounded-full bg-[#1C1C21] border border-white/10 flex items-center justify-center text-xs font-bold text-white shrink-0">
+                              <div className="w-9 h-9 rounded-full bg-inset border border-fg/10 flex items-center justify-center text-xs font-bold text-fg shrink-0">
                                 {m.mentor_name.charAt(0).toUpperCase()}
                               </div>
                             )}
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-white truncate">{m.mentor_name}</span>
+                                <span className="font-semibold text-fg truncate">{m.mentor_name}</span>
                                 {m.is_highlighted && (
                                   <span
                                     title="Mentor has pending requests but 0 completed sessions"
@@ -561,7 +523,7 @@ export const AdminRequests: React.FC = () => {
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-white font-semibold">
+                        <td className="px-6 py-4 whitespace-nowrap text-fg font-semibold">
                           {m.total_requests}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
@@ -570,7 +532,7 @@ export const AdminRequests: React.FC = () => {
                               <Clock size={12} /> {m.pending_count}
                             </span>
                           ) : (
-                            <span className="text-xs text-[#71717A]">0</span>
+                            <span className="text-xs text-faint">0</span>
                           )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
@@ -579,7 +541,7 @@ export const AdminRequests: React.FC = () => {
                               <CheckCircle2 size={12} /> {m.completed_count}
                             </span>
                           ) : (
-                            <span className="text-xs text-[#71717A]">0</span>
+                            <span className="text-xs text-faint">0</span>
                           )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
@@ -588,13 +550,13 @@ export const AdminRequests: React.FC = () => {
                               className={`text-xs font-semibold ${
                                 m.oldest_pending_age.includes("day")
                                   ? "text-rose-400 font-bold"
-                                  : "text-[#A1A1AA]"
+                                  : "text-muted"
                               }`}
                             >
                               {m.oldest_pending_age}
                             </span>
                           ) : (
-                            <span className="text-xs text-[#71717A]">—</span>
+                            <span className="text-xs text-faint">—</span>
                           )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-right">
@@ -604,8 +566,8 @@ export const AdminRequests: React.FC = () => {
                             }
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
                               isSelected
-                                ? "bg-primary text-white border-primary"
-                                : "bg-[#1C1C21] text-white hover:bg-[#25252b] border-[rgba(255,255,255,0.12)]"
+                                ? "bg-primary text-on-fg border-primary"
+                                : "bg-inset text-fg hover:bg-raised border-fg/[0.12]"
                             }`}
                           >
                             {isSelected ? "Showing" : "View Requests"}
@@ -624,34 +586,37 @@ export const AdminRequests: React.FC = () => {
       {/* ===================================================================== */}
       {/* SECTION 2: ALL REQUESTS LIST */}
       {/* ===================================================================== */}
-      <div className="space-y-4 pt-4 border-t border-[rgba(255,255,255,0.08)]">
+      <div className="space-y-4 pt-4 border-t border-fg/[0.08]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <MessageSquare size={18} className="text-[#FF2D8F]" /> All Mentorship Requests ({filteredRequests.length})
+            <h3 className="text-lg font-bold text-fg flex items-center gap-2">
+              <MessageSquare size={18} className="text-soft" /> All Mentorship Requests ({filteredRequests.length})
             </h3>
-            <p className="text-xs text-[#A1A1AA] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Full log of mentorship requests including student identity, timing, and messages.
             </p>
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: "all", label: "All" },
+              { id: "needs_review", label: `Needs review (${requests.filter((r) => r.needs_review).length})` },
               { id: "pending", label: "Pending" },
               { id: "accepted", label: "Accepted" },
               { id: "time_confirmed", label: "Confirmed" },
               { id: "completed", label: "Completed" },
               { id: "declined", label: "Declined" },
+              { id: "expired", label: "Expired" },
+              { id: "not_held", label: "Not held" },
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setStatusFilter(tab.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                   statusFilter === tab.id
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.2)] shadow-sm"
-                    : "text-[#71717A] hover:text-white"
+                    ? "bg-inset text-fg border border-fg/20 shadow-sm"
+                    : "text-faint hover:text-fg"
                 }`}
               >
                 {tab.label}
@@ -663,25 +628,25 @@ export const AdminRequests: React.FC = () => {
         {/* Search & Active Filters Bar */}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
             <input
               type="text"
               placeholder="Search by mentor, student name, email, or message text..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-xl text-xs sm:text-sm text-white placeholder-[#71717A] focus:outline-none focus:border-primary transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 bg-card border border-fg/[0.08] rounded-xl text-xs sm:text-sm text-fg placeholder-faint focus:outline-none focus:border-primary transition-colors"
             />
           </div>
 
           {selectedMentorId && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] rounded-xl text-xs text-white">
+            <div className="flex items-center gap-2 px-3 py-2 bg-inset border border-fg/[0.12] rounded-xl text-xs text-fg">
               <span>Filtered by mentor:</span>
-              <span className="font-bold text-[#FF9D2E]">
+              <span className="font-bold text-amber-400">
                 {mentorSummaries.find((m) => m.mentor_id === selectedMentorId)?.mentor_name || "Selected"}
               </span>
               <button
                 onClick={() => setSelectedMentorId(null)}
-                className="ml-1 text-[#A1A1AA] hover:text-white"
+                className="ml-1 text-muted hover:text-fg"
               >
                 <XCircle size={14} />
               </button>
@@ -691,20 +656,20 @@ export const AdminRequests: React.FC = () => {
 
         {/* Requests Table */}
         {filteredRequests.length === 0 ? (
-          <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center space-y-2">
-            <Inbox size={32} className="text-[#71717A] mx-auto mb-2" />
-            <p className="text-sm font-bold text-white">No requests match criteria</p>
-            <p className="text-xs text-[#A1A1AA]">
+          <div className="bg-card border border-fg/[0.08] rounded-2xl p-12 text-center space-y-2">
+            <Inbox size={32} className="text-faint mx-auto mb-2" />
+            <p className="text-sm font-bold text-fg">No requests match criteria</p>
+            <p className="text-xs text-muted">
               {searchTerm || statusFilter !== "all" || selectedMentorId
                 ? "Try clearing your search filters to view all requests."
                 : "No session requests have been submitted yet."}
             </p>
           </div>
         ) : (
-          <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl overflow-hidden shadow-xl">
+          <div className="bg-card border border-fg/[0.08] rounded-2xl overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-[rgba(255,255,255,0.06)] text-left text-sm">
-                <thead className="bg-[#1C1C21]/60 text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
+              <table className="min-w-full divide-y divide-fg/[0.06] text-left text-sm">
+                <thead className="bg-inset/60 text-[11px] font-bold uppercase tracking-wider text-faint">
                   <tr>
                     <th scope="col" className="px-6 py-4">Date</th>
                     <th scope="col" className="px-6 py-4">Mentor Name</th>
@@ -713,24 +678,24 @@ export const AdminRequests: React.FC = () => {
                     <th scope="col" className="px-6 py-4">Message</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[rgba(255,255,255,0.04)]">
+                <tbody className="divide-y divide-fg/[0.04]">
                   {filteredRequests.map((req) => {
                     const isExpanded = expandedRequestId === req.id;
                     const msg = req.initial_message || "";
                     const isLongMsg = msg.length > 90;
 
                     return (
-                      <tr key={req.id} className="hover:bg-[#1C1C21]/30 transition-colors">
+                      <tr key={req.id} className="hover:bg-inset/30 transition-colors">
                         {/* Date */}
-                        <td className="px-6 py-4 whitespace-nowrap text-xs text-[#A1A1AA]">
+                        <td className="px-6 py-4 whitespace-nowrap text-xs text-muted">
                           <div className="flex items-center gap-1.5">
-                            <Calendar size={13} className="text-[#71717A]" />
+                            <Calendar size={13} className="text-faint" />
                             <span>{formatDate(req.created_at)}</span>
                           </div>
                           {req.confirmed_date && (
                             <div className="text-[11px] text-green-400 mt-1 flex items-center gap-1 font-medium">
                               <Clock size={11} />
-                              Confirmed: {req.confirmed_date} {req.confirmed_time || ""}
+                              {formatSlot(req.confirmed_date, req.confirmed_time)}
                             </div>
                           )}
                         </td>
@@ -742,38 +707,38 @@ export const AdminRequests: React.FC = () => {
                               <img
                                 src={req.mentor_photo}
                                 alt={req.mentor_name}
-                                className="w-7 h-7 rounded-full object-cover border border-white/10 shrink-0"
+                                className="w-7 h-7 rounded-full object-cover border border-fg/10 shrink-0"
                               />
                             ) : (
-                              <div className="w-7 h-7 rounded-full bg-[#1C1C21] border border-white/10 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
+                              <div className="w-7 h-7 rounded-full bg-inset border border-fg/10 flex items-center justify-center text-[10px] font-bold text-fg shrink-0">
                                 {req.mentor_name ? req.mentor_name.charAt(0).toUpperCase() : "M"}
                               </div>
                             )}
-                            <span className="font-semibold text-white text-xs">{req.mentor_name}</span>
+                            <span className="font-semibold text-fg text-xs">{req.mentor_name}</span>
                           </div>
                         </td>
 
                         {/* Student */}
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="space-y-0.5">
-                            <p className="font-semibold text-white text-xs flex items-center gap-1.5">
-                              <User size={12} className="text-[#A1A1AA]" />
+                            <p className="font-semibold text-fg text-xs flex items-center gap-1.5">
+                              <User size={12} className="text-muted" />
                               {req.student_name || "Student"}
                             </p>
                             {req.student_email ? (
-                              <p className="text-[11px] text-[#A1A1AA] flex items-center gap-1.5">
-                                <Mail size={11} className="text-[#71717A]" />
+                              <p className="text-[11px] text-muted flex items-center gap-1.5">
+                                <Mail size={11} className="text-faint" />
                                 {req.student_email}
                               </p>
                             ) : (
-                              <p className="text-[10px] text-[#71717A] italic">Email hidden</p>
+                              <p className="text-[10px] text-faint italic">Email hidden</p>
                             )}
                             {normalizePhone(req.student_phone) ? (
-                              <p className="text-[11px] text-[#A1A1AA] flex items-center gap-1.5">
-                                <Phone size={11} className="text-[#71717A]" />
+                              <p className="text-[11px] text-muted flex items-center gap-1.5">
+                                <Phone size={11} className="text-faint" />
                                 <a
                                   href={`tel:+${normalizePhone(req.student_phone)}`}
-                                  className="hover:text-white transition-colors"
+                                  className="hover:text-fg transition-colors"
                                 >
                                   {req.student_phone}
                                 </a>
@@ -787,7 +752,7 @@ export const AdminRequests: React.FC = () => {
                                 </a>
                               </p>
                             ) : (
-                              <p className="text-[10px] text-[#71717A] italic">No number</p>
+                              <p className="text-[10px] text-faint italic">No number</p>
                             )}
                           </div>
                         </td>
@@ -795,10 +760,37 @@ export const AdminRequests: React.FC = () => {
                         {/* Status */}
                         <td className="px-6 py-4 whitespace-nowrap">
                           {renderStatusBadge(req.status)}
+                          {(req.student_outcome || req.mentor_outcome) && (
+                            <p className="mt-2 text-[11px] text-muted">
+                              Student: {req.student_outcome === "happened" ? "happened" : req.student_outcome ? "did not happen" : "no answer"}<br />
+                              Mentor: {req.mentor_outcome === "happened" ? "happened" : req.mentor_outcome ? "did not happen" : "no answer"}
+                            </p>
+                          )}
+                          {(req.needs_review || isOverdue(req)) && (
+                            <div className="mt-2 space-y-1.5">
+                              <p className="text-[11px] font-bold text-amber-400">{req.needs_review ? "Needs your decision" : "Time passed, not settled"}</p>
+                              {pendingResolution?.id === req.id ? (
+                                <div className="space-y-1.5">
+                                  {pendingResolution.resolution === "refunded" && (
+                                    <p className="max-w-[14rem] whitespace-normal text-[11px] text-fg">Refund the payment in Razorpay first. This only records it.</p>
+                                  )}
+                                  <button onClick={handleResolve} disabled={resolvingId === req.id} className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-fg text-on-fg disabled:opacity-50">Confirm</button>
+                                  <button onClick={() => setPendingResolution(null)} className="px-2.5 py-1 text-[11px] font-bold text-muted">Cancel</button>
+                                </div>
+                              ) : (
+                                <div className="flex gap-1.5">
+                                  <button onClick={() => setPendingResolution({ id: req.id, resolution: "completed" })} className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-inset text-fg border border-fg/10">It happened</button>
+                                  <button onClick={() => setPendingResolution({ id: req.id, resolution: req.payment_status === "paid" ? "refunded" : "not_held" })} className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-inset text-fg border border-fg/10">
+                                    {req.payment_status === "paid" ? "It didn't, refunded" : "It didn't"}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </td>
 
                         {/* Message */}
-                        <td className="px-6 py-4 max-w-xs text-xs text-[#D4D4D8]">
+                        <td className="px-6 py-4 max-w-xs text-xs text-soft">
                           {msg ? (
                             <div>
                               <p className="leading-relaxed">
@@ -824,7 +816,7 @@ export const AdminRequests: React.FC = () => {
                               )}
                             </div>
                           ) : (
-                            <span className="text-[#71717A] italic">No initial message</span>
+                            <span className="text-faint italic">No initial message</span>
                           )}
                         </td>
                       </tr>

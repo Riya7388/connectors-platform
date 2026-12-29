@@ -236,7 +236,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
     setVerifiedUserId(null);
 
     try {
-      const { data: userId, error } = await supabase.rpc("admin_find_user_by_email", {
+      const { data: userId, error } = await supabase.rpc("admin_lookup_user_id", {
         p_email: accountEmail.trim(),
       });
 
@@ -471,20 +471,20 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
       {/* Header & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <Sparkles size={18} className="text-[#A855F7]" />
+          <h3 className="text-lg font-bold text-fg flex items-center gap-2">
+            <Sparkles size={18} className="text-fg" />
             Paid Speaker-Mentors
           </h3>
-          <p className="text-xs text-[#A1A1AA] mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             Manage professional speakers offering paid 1-on-1 mentorship sessions and their payout rates.
           </p>
         </div>
 
         <button
           onClick={handleOpenAdd}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-on-fg shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           style={{
-            background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)",
+            background: "rgb(var(--fg))",
           }}
         >
           <Plus size={15} /> Add Paid Speaker
@@ -492,47 +492,47 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="flex items-center gap-3 bg-[#141417] p-3 rounded-xl border border-[rgba(255,255,255,0.08)]">
-        <Search size={16} className="text-[#A1A1AA] shrink-0" />
+      <div className="flex items-center gap-3 bg-card p-3 rounded-xl border border-fg/[0.08]">
+        <Search size={16} className="text-muted shrink-0" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search by speaker name, company, or bio..."
-          className="w-full bg-transparent text-xs text-white placeholder:text-[#71717A] outline-none"
+          className="w-full bg-transparent text-xs text-fg placeholder:text-faint outline-none"
         />
-        <span className="text-[11px] text-[#71717A] shrink-0 px-2">
+        <span className="text-[11px] text-faint shrink-0 px-2">
           {filteredMentors.length} {filteredMentors.length === 1 ? "speaker" : "speakers"}
         </span>
       </div>
 
       {/* Table / List View */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-20 bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl">
-          <Loader2 className="animate-spin text-[#A855F7] mb-3" size={30} />
-          <p className="text-xs text-[#A1A1AA]">Loading paid speakers...</p>
+        <div className="flex flex-col items-center justify-center py-20 bg-card border border-fg/[0.08] rounded-2xl">
+          <Loader2 className="animate-spin text-fg mb-3" size={30} />
+          <p className="text-xs text-muted">Loading paid speakers...</p>
         </div>
       ) : filteredMentors.length === 0 ? (
-        <div className="text-center py-16 bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-6">
-          <div className="w-12 h-12 rounded-xl bg-[#1C1C21] flex items-center justify-center text-[#A1A1AA] mx-auto mb-3">
+        <div className="text-center py-16 bg-card border border-fg/[0.08] rounded-2xl p-6">
+          <div className="w-12 h-12 rounded-xl bg-inset flex items-center justify-center text-muted mx-auto mb-3">
             <User size={24} />
           </div>
-          <h4 className="text-sm font-bold text-white mb-1">No Paid Speakers Found</h4>
-          <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto mb-4">
+          <h4 className="text-sm font-bold text-fg mb-1">No Paid Speakers Found</h4>
+          <p className="text-xs text-muted max-w-sm mx-auto mb-4">
             Add a professional speaker by linking their account email and configuring their session rates.
           </p>
           <button
             onClick={handleOpenAdd}
-            className="px-4 py-2 bg-[#1C1C21] hover:bg-[#25252b] border border-[rgba(255,255,255,0.12)] rounded-xl text-xs font-semibold text-white transition-colors"
+            className="px-4 py-2 bg-inset hover:bg-raised border border-fg/[0.12] rounded-xl text-xs font-semibold text-fg transition-colors"
           >
             + Add First Paid Speaker
           </button>
         </div>
       ) : (
-        <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl overflow-hidden">
+        <div className="bg-card border border-fg/[0.08] rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-[#A1A1AA]">
-              <thead className="bg-[#1C1C21] uppercase font-bold text-[#A1A1AA] tracking-wider border-b border-[rgba(255,255,255,0.08)] text-[11px]">
+            <table className="w-full text-left text-xs text-muted">
+              <thead className="bg-inset uppercase font-bold text-muted tracking-wider border-b border-fg/[0.08] text-[11px]">
                 <tr>
                   <th className="px-5 py-3.5">Speaker</th>
                   <th className="px-5 py-3.5">Role & Company</th>
@@ -542,28 +542,28 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[rgba(255,255,255,0.06)]">
+              <tbody className="divide-y divide-fg/[0.06]">
                 {filteredMentors.map((m) => {
                   const pricingEntries = Object.entries(m.pricing || {});
                   const ps = m.payout_settings;
 
                   return (
-                    <tr key={m.id} className="hover:bg-[#1C1C21]/50 transition-colors">
+                    <tr key={m.id} className="hover:bg-inset/50 transition-colors">
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
                           {m.profile_photo_url ? (
                             <img
                               src={m.profile_photo_url}
                               alt={m.full_name}
-                              className="w-9 h-9 rounded-full object-cover border border-[rgba(255,255,255,0.12)] shrink-0"
+                              className="w-9 h-9 rounded-full object-cover border border-fg/[0.12] shrink-0"
                             />
                           ) : (
-                            <div className="w-9 h-9 rounded-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] flex items-center justify-center font-bold text-[#A855F7] shrink-0">
-                              {m.full_name.charAt(0)}
+                            <div className="w-9 h-9 rounded-full bg-inset border border-fg/[0.12] flex items-center justify-center font-bold text-fg shrink-0">
+                              {(m.full_name || "M").charAt(0)}
                             </div>
                           )}
                           <div className="min-w-0">
-                            <p className="font-bold text-white text-xs truncate">{m.full_name}</p>
+                            <p className="font-bold text-fg text-xs truncate">{m.full_name}</p>
                             <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mt-0.5">
                               Approved & Verified
                             </span>
@@ -573,11 +573,11 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
 
                       <td className="px-5 py-4">
                         <div className="space-y-0.5">
-                          <p className="text-white font-medium text-xs truncate">
+                          <p className="text-fg font-medium text-xs truncate">
                             {m.current_organization || "Independent Professional"}
                           </p>
                           {m.years_of_experience && (
-                            <p className="text-[11px] text-[#71717A] truncate">
+                            <p className="text-[11px] text-faint truncate">
                               {m.years_of_experience}
                             </p>
                           )}
@@ -590,9 +590,9 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                             pricingEntries.map(([dur, price]) => (
                               <span
                                 key={dur}
-                                className="px-2 py-0.5 rounded-md bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-[11px] font-medium"
+                                className="px-2 py-0.5 rounded-md bg-inset border border-fg/[0.08] text-fg text-[11px] font-medium"
                               >
-                                {dur}: <strong className="text-[#FF9D2E]">₹{price}</strong>
+                                {dur}: <strong className="text-amber-400">₹{price}</strong>
                               </span>
                             ))
                           ) : (
@@ -602,7 +602,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       </td>
 
                       <td className="px-5 py-4">
-                        <span className="px-2 py-1 rounded-md text-xs font-bold bg-[rgba(168,85,247,0.12)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]">
+                        <span className="px-2 py-1 rounded-md text-xs font-bold bg-fg/[0.12] text-fg border border-fg/30">
                           {ps?.commission_percent != null ? `${ps.commission_percent}%` : "Not set"}
                         </span>
                       </td>
@@ -610,15 +610,15 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       <td className="px-5 py-4">
                         <div className="text-[11px] space-y-0.5">
                           {ps?.payout_type === "upi" ? (
-                            <p className="text-white truncate">
-                              <span className="text-[#71717A]">UPI:</span> {ps.upi_id || "None"}
+                            <p className="text-fg truncate">
+                              <span className="text-faint">UPI:</span> {ps.upi_id || "None"}
                             </p>
                           ) : ps?.payout_type === "bank" ? (
-                            <p className="text-white truncate">
-                              <span className="text-[#71717A]">Bank:</span> A/C ...{ps.bank_account_number?.slice(-4)} ({ps.bank_ifsc})
+                            <p className="text-fg truncate">
+                              <span className="text-faint">Bank:</span> A/C ...{ps.bank_account_number?.slice(-4)} ({ps.bank_ifsc})
                             </p>
                           ) : (
-                            <span className="text-[#71717A]">Not provided</span>
+                            <span className="text-faint">Not provided</span>
                           )}
                         </div>
                       </td>
@@ -626,7 +626,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       <td className="px-5 py-4 text-right whitespace-nowrap">
                         <button
                           onClick={() => handleOpenEdit(m)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1C1C21] text-white hover:bg-[#25252b] border border-[rgba(255,255,255,0.12)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-inset text-fg hover:bg-raised border border-fg/[0.12] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <Edit3 size={12} /> Edit
                         </button>
@@ -643,21 +643,21 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
       {/* Add / Edit Paid Speaker Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto animate-fade-in">
-          <div className="bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl my-auto">
+          <div className="bg-card border border-fg/[0.12] rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl my-auto">
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-[rgba(255,255,255,0.08)] pb-4">
+            <div className="flex items-center justify-between border-b border-fg/[0.08] pb-4">
               <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Sparkles size={18} className="text-[#A855F7]" />
+                <h3 className="text-lg font-bold text-fg flex items-center gap-2">
+                  <Sparkles size={18} className="text-fg" />
                   {editingMentorId ? "Edit Paid Speaker-Mentor" : "Add Paid Speaker-Mentor"}
                 </h3>
-                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                <p className="text-xs text-muted mt-0.5">
                   Configure professional guidance pricing, platform commission, and private payout details.
                 </p>
               </div>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-2 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#1C1C21] transition-colors"
+                className="p-2 rounded-xl text-muted hover:text-fg hover:bg-inset transition-colors"
               >
                 <X size={18} />
               </button>
@@ -679,12 +679,12 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
 
             <form onSubmit={handleSave} className="space-y-6">
               {/* Step 1: Account Lookup (Required for Add, read-only for Edit) */}
-              <div className="bg-[#1C1C21] p-4 rounded-xl border border-[rgba(255,255,255,0.08)] space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#A855F7] flex items-center gap-1.5">
+              <div className="bg-inset p-4 rounded-xl border border-fg/[0.08] space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-fg flex items-center gap-1.5">
                   <User size={13} />
                   1. Connectors Account Link
                 </h4>
-                <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                <p className="text-xs text-muted leading-relaxed">
                   Speakers must sign up on Connectors first with their email to host 1-on-1 chats and accept sessions.
                 </p>
 
@@ -696,7 +696,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                         value={accountEmail}
                         onChange={(e) => setAccountEmail(e.target.value)}
                         placeholder="speaker@example.com"
-                        className="flex-1 bg-[#141417] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                        className="flex-1 bg-card border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-xs text-fg placeholder:text-faint outline-none"
                       />
                       <button
                         type="button"
@@ -732,14 +732,14 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
 
               {/* Step 2: Public Profile Fields */}
               <div className="space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#A855F7] flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-fg flex items-center gap-1.5">
                   <Briefcase size={13} />
                   2. Public Profile Information
                 </h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5 sm:col-span-2">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">
+                    <label className="text-xs font-semibold text-muted">
                       Full Name <span className="text-red-400">*</span>
                     </label>
                     <input
@@ -748,40 +748,40 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="e.g. Sundar Pichai"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-xs text-fg placeholder:text-faint outline-none"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">Current Organization / Company</label>
+                    <label className="text-xs font-semibold text-muted">Current Organization / Company</label>
                     <input
                       type="text"
                       value={currentOrg}
                       onChange={(e) => setCurrentOrg(e.target.value)}
                       placeholder="e.g. Google, Microsoft, Founder"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-xs text-fg placeholder:text-faint outline-none"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">Headline / Years of Experience</label>
+                    <label className="text-xs font-semibold text-muted">Headline / Years of Experience</label>
                     <input
                       type="text"
                       value={yearsExp}
                       onChange={(e) => setYearsExp(e.target.value)}
                       placeholder="e.g. 8+ years, Tech Lead"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-xs text-fg placeholder:text-faint outline-none"
                     />
                   </div>
 
                   <div className="space-y-1.5 sm:col-span-2">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">LinkedIn URL</label>
+                    <label className="text-xs font-semibold text-muted">LinkedIn URL</label>
                     <input
                       type="text"
                       value={linkedinUrl}
                       onChange={(e) => setLinkedinUrl(e.target.value)}
                       placeholder="https://linkedin.com/in/username"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-xs text-fg placeholder:text-faint outline-none"
                     />
                   </div>
 
@@ -798,31 +798,31 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                   </div>
 
                   <div className="space-y-1.5 sm:col-span-2">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">Short Bio</label>
+                    <label className="text-xs font-semibold text-muted">Short Bio</label>
                     <textarea
                       rows={3}
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       placeholder="Brief overview of background, leadership, and technical focus..."
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl p-3 text-xs text-white placeholder:text-[#71717A] outline-none resize-none"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl p-3 text-xs text-fg placeholder:text-faint outline-none resize-none"
                     />
                   </div>
 
                   <div className="space-y-1.5 sm:col-span-2">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">Career Milestones / Highlights</label>
+                    <label className="text-xs font-semibold text-muted">Career Milestones / Highlights</label>
                     <textarea
                       rows={2}
                       value={milestones}
                       onChange={(e) => setMilestones(e.target.value)}
                       placeholder="e.g. 2021: Founded TechStartup&#10;2024: Acquired by Unicorn"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl p-3 text-xs text-white placeholder:text-[#71717A] outline-none resize-none"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl p-3 text-xs text-fg placeholder:text-faint outline-none resize-none"
                     />
                   </div>
                 </div>
 
                 {/* Areas of Expertise Chips */}
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">Areas of Expertise</label>
+                  <label className="text-xs font-semibold text-muted">Areas of Expertise</label>
                   <div className="flex flex-wrap gap-1.5 mb-2">
                     {COMMON_EXPERTISE.map((tag) => (
                       <button
@@ -834,7 +834,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
                           expertise.includes(tag)
                             ? "bg-purple-500/20 border-purple-500 text-purple-300"
-                            : "bg-[#1C1C21] border-[rgba(255,255,255,0.08)] text-[#A1A1AA] hover:text-white"
+                            : "bg-inset border-fg/[0.08] text-muted hover:text-fg"
                         }`}
                       >
                         {tag} {expertise.includes(tag) ? "✓" : "+"}
@@ -854,12 +854,12 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                         }
                       }}
                       placeholder="Add custom expertise and press Enter..."
-                      className="flex-1 bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] rounded-xl px-3 py-2 text-xs text-white placeholder:text-[#71717A] outline-none"
+                      className="flex-1 bg-inset border border-fg/[0.12] rounded-xl px-3 py-2 text-xs text-fg placeholder:text-faint outline-none"
                     />
                     <button
                       type="button"
                       onClick={addCustomExpertise}
-                      className="px-3 py-2 bg-[#1C1C21] hover:bg-[#25252b] border border-[rgba(255,255,255,0.12)] rounded-xl text-xs text-white"
+                      className="px-3 py-2 bg-inset hover:bg-raised border border-fg/[0.12] rounded-xl text-xs text-fg"
                     >
                       Add
                     </button>
@@ -868,18 +868,18 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
               </div>
 
               {/* Step 3: Pricing, Commission & Payout Details */}
-              <div className="space-y-4 pt-4 border-t border-[rgba(255,255,255,0.08)]">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#A855F7] flex items-center gap-1.5">
+              <div className="space-y-4 pt-4 border-t border-fg/[0.08]">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-fg flex items-center gap-1.5">
                   <CreditCard size={13} />
                   3. Session Pricing & Payout Configuration
                 </h4>
 
                 {/* Session Durations & Rates */}
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="text-xs font-semibold text-muted">
                     Durations & Student Price (INR) <span className="text-red-400">*</span>
                   </label>
-                  <p className="text-[11px] text-[#71717A]">
+                  <p className="text-[11px] text-faint">
                     Check each duration this mentor will offer and enter their rate. Paid mentors have no free intro session.
                   </p>
 
@@ -889,31 +889,31 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                         key={dur}
                         className={`p-3 rounded-xl border transition-all ${
                           selectedDurations.includes(dur)
-                            ? "bg-[#1C1C21] border-[#A855F7]/40"
-                            : "bg-[#141417] border-[rgba(255,255,255,0.06)] opacity-60"
+                            ? "bg-inset border-fg/40"
+                            : "bg-card border-fg/[0.06] opacity-60"
                         }`}
                       >
                         <div className="flex items-center justify-between mb-2">
-                          <label className="text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer">
+                          <label className="text-xs font-bold text-fg flex items-center gap-1.5 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={selectedDurations.includes(dur)}
                               onChange={() => toggleDuration(dur)}
-                              className="rounded bg-[#141417] border-white/20"
+                              className="rounded bg-card border-fg/20"
                             />
                             {dur}
                           </label>
                         </div>
                         {selectedDurations.includes(dur) && (
-                          <div className="flex items-center gap-1 bg-[#141417] rounded-lg px-2.5 py-1.5 border border-[rgba(255,255,255,0.08)]">
-                            <span className="text-xs font-bold text-[#FF9D2E]">₹</span>
+                          <div className="flex items-center gap-1 bg-card rounded-lg px-2.5 py-1.5 border border-fg/[0.08]">
+                            <span className="text-xs font-bold text-amber-400">₹</span>
                             <input
                               type="number"
                               min="1"
                               value={prices[dur] || ""}
                               onChange={(e) => handlePriceChange(dur, e.target.value)}
                               placeholder="Price"
-                              className="w-full bg-transparent text-xs text-white font-bold outline-none"
+                              className="w-full bg-transparent text-xs text-fg font-bold outline-none"
                             />
                           </div>
                         )}
@@ -924,14 +924,14 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
 
                 {/* Commission Percent */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="text-xs font-semibold text-muted">
                     Platform Commission % <span className="text-red-400">*</span>
                   </label>
-                  <p className="text-[11px] text-[#71717A]">
+                  <p className="text-[11px] text-faint">
                     Percentage of each paid booking retained by Connectors. The remaining amount will be tracked as pending payout to the mentor.
                   </p>
-                  <div className="flex items-center gap-2 max-w-xs bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] rounded-xl px-3 py-2">
-                    <DollarSign size={14} className="text-[#A855F7]" />
+                  <div className="flex items-center gap-2 max-w-xs bg-inset border border-fg/[0.12] rounded-xl px-3 py-2">
+                    <DollarSign size={14} className="text-fg" />
                     <input
                       type="number"
                       required
@@ -941,27 +941,27 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       value={commissionPercent}
                       onChange={(e) => setCommissionPercent(e.target.value)}
                       placeholder="e.g. 15"
-                      className="w-full bg-transparent text-xs text-white font-bold outline-none"
+                      className="w-full bg-transparent text-xs text-fg font-bold outline-none"
                     />
-                    <span className="text-xs text-[#71717A] font-bold">%</span>
+                    <span className="text-xs text-faint font-bold">%</span>
                   </div>
                 </div>
 
                 {/* Payout Details (Admin Only) */}
-                <div className="bg-[#1C1C21] p-4 rounded-xl border border-[rgba(255,255,255,0.08)] space-y-3">
+                <div className="bg-inset p-4 rounded-xl border border-fg/[0.08] space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                      <CreditCard size={13} className="text-[#FF9D2E]" />
+                    <label className="text-xs font-bold text-fg uppercase tracking-wider flex items-center gap-1.5">
+                      <CreditCard size={13} className="text-amber-400" />
                       Mentor Payout Destination (Admin Visible Only)
                     </label>
                     <span className="text-[10px] text-amber-400 font-medium">Never public</span>
                   </div>
-                  <p className="text-[11px] text-[#71717A]">
+                  <p className="text-[11px] text-faint">
                     These details are stored in an isolated table accessible exclusively to administrators.
                   </p>
 
                   <div className="flex gap-4">
-                    <label className="flex items-center gap-2 text-xs text-white cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs text-fg cursor-pointer">
                       <input
                         type="radio"
                         name="payoutType"
@@ -971,7 +971,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                       />
                       UPI ID
                     </label>
-                    <label className="flex items-center gap-2 text-xs text-white cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs text-fg cursor-pointer">
                       <input
                         type="radio"
                         name="payoutType"
@@ -985,45 +985,45 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
 
                   {payoutType === "upi" ? (
                     <div className="space-y-1.5">
-                      <label className="text-xs text-[#A1A1AA]">UPI ID / VPA</label>
+                      <label className="text-xs text-muted">UPI ID / VPA</label>
                       <input
                         type="text"
                         value={upiId}
                         onChange={(e) => setUpiId(e.target.value)}
                         placeholder="speaker@okhdfcbank"
-                        className="w-full bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-xl px-3 py-2 text-xs text-white outline-none"
+                        className="w-full bg-card border border-fg/[0.12] rounded-xl px-3 py-2 text-xs text-fg outline-none"
                       />
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5 sm:col-span-2">
-                        <label className="text-xs text-[#A1A1AA]">Account Holder Name</label>
+                        <label className="text-xs text-muted">Account Holder Name</label>
                         <input
                           type="text"
                           value={bankAccountHolder}
                           onChange={(e) => setBankAccountHolder(e.target.value)}
                           placeholder="As per bank passbook"
-                          className="w-full bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-xl px-3 py-2 text-xs text-white outline-none"
+                          className="w-full bg-card border border-fg/[0.12] rounded-xl px-3 py-2 text-xs text-fg outline-none"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="text-xs text-[#A1A1AA]">Account Number</label>
+                        <label className="text-xs text-muted">Account Number</label>
                         <input
                           type="text"
                           value={bankAccountNumber}
                           onChange={(e) => setBankAccountNumber(e.target.value)}
                           placeholder="Account Number"
-                          className="w-full bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-xl px-3 py-2 text-xs text-white outline-none"
+                          className="w-full bg-card border border-fg/[0.12] rounded-xl px-3 py-2 text-xs text-fg outline-none"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="text-xs text-[#A1A1AA]">IFSC Code</label>
+                        <label className="text-xs text-muted">IFSC Code</label>
                         <input
                           type="text"
                           value={bankIfsc}
                           onChange={(e) => setBankIfsc(e.target.value)}
                           placeholder="e.g. HDFC0001234"
-                          className="w-full bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-xl px-3 py-2 text-xs text-white outline-none uppercase"
+                          className="w-full bg-card border border-fg/[0.12] rounded-xl px-3 py-2 text-xs text-fg outline-none uppercase"
                         />
                       </div>
                     </div>
@@ -1032,20 +1032,20 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
               </div>
 
               {/* Submit Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[rgba(255,255,255,0.08)]">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-fg/[0.08]">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-[#1C1C21] hover:bg-[#25252b] text-xs font-semibold text-white transition-colors"
+                  className="px-4 py-2.5 rounded-xl bg-inset hover:bg-raised text-xs font-semibold text-fg transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-6 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl text-xs font-bold text-on-fg shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 flex items-center gap-2"
                   style={{
-                    background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)",
+                    background: "rgb(var(--fg))",
                   }}
                 >
                   {submitting && <Loader2 size={14} className="animate-spin" />}

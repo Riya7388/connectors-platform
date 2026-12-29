@@ -30,7 +30,7 @@ export const FaqAccordion: React.FC<FaqAccordionProps> = ({
             className={`rounded-2xl border transition-all duration-300 motion-reduce:transition-none overflow-hidden ${
               isOpen
                 ? "bg-surface-container-low border-primary/40 shadow-lg shadow-primary/5"
-                : "bg-surface-container-lowest/50 border-white/10 hover:border-white/20 hover:bg-surface-container-low/60"
+                : "bg-surface-container-lowest/50 border-fg/10 hover:border-fg/20 hover:bg-surface-container-low/60"
             }`}
           >
             <button
@@ -48,8 +48,8 @@ export const FaqAccordion: React.FC<FaqAccordionProps> = ({
               <div
                 className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-transform duration-300 motion-reduce:transition-none ${
                   isOpen
-                    ? "bg-primary text-white rotate-180"
-                    : "bg-white/5 text-on-surface-variant hover:bg-white/10"
+                    ? "bg-primary text-on-fg rotate-180"
+                    : "bg-fg/5 text-on-surface-variant hover:bg-fg/10"
                 }`}
               >
                 <ChevronDown size={18} />
@@ -68,7 +68,7 @@ export const FaqAccordion: React.FC<FaqAccordionProps> = ({
               }`}
             >
               <div className="overflow-hidden">
-                <div className="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 text-sm sm:text-base text-on-surface-variant leading-relaxed border-t border-white/5">
+                <div className="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 text-sm sm:text-base text-on-surface-variant leading-relaxed border-t border-fg/5">
                   {item.answer}
                 </div>
               </div>

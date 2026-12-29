@@ -1,32 +1,186 @@
+@import "@carrot-kpi/switzer-font/latin-400.css";
+@import "@carrot-kpi/switzer-font/latin-500.css";
+@import "@carrot-kpi/switzer-font/latin-600.css";
+@import "@carrot-kpi/switzer-font/latin-700.css";
+@import "@carrot-kpi/switzer-font/latin-800.css";
+@import "@carrot-kpi/switzer-font/latin-900.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  /* Light mode. Each value is "red green blue" so Tailwind can add transparency. */
+  :root {
+    color-scheme: light;
+    --fg: 15 16 17;
+    --on-fg: 255 255 255;
+    --soft: 52 53 55;
+    --muted: 84 85 88;
+    --faint: 104 105 109;
+    --background: 244 244 242;
+    --card: 255 255 255;
+    --inset: 240 240 238;
+    --raised: 228 228 225;
+    --raised-more: 214 214 210;
+    --line: 217 217 214;
+    --good: 21 112 56;
+    --warn: 146 82 4;
+    --bad: 185 28 28;
+    --info: 29 78 216;
+    --error: 179 38 30;
+    --error-container: 253 226 223;
+  }
+  .dark {
+    color-scheme: dark;
+    --fg: 244 244 242;
+    --on-fg: 15 16 17;
+    --soft: 212 212 216;
+    --muted: 178 178 176;
+    --faint: 142 142 146;
+    --background: 15 16 17;
+    --card: 27 27 29;
+    --inset: 34 34 37;
+    --raised: 44 44 47;
+    --raised-more: 58 58 61;
+    --line: 62 63 66;
+    --good: 74 222 128;
+    --warn: 251 191 36;
+    --bad: 248 113 113;
+    --info: 96 165 250;
+    --error: 255 180 171;
+    --error-container: 147 0 10;
+  }
+
   body {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    @apply bg-background text-on-surface antialiased overflow-x-hidden;
+    @apply font-sans bg-background text-on-surface antialiased overflow-x-hidden;
+  }
+
+  /* Dragging or double-clicking the interface should not highlight it.
+     Pages with something worth copying opt back in with "select-text". */
+  body,
+  button,
+  label,
+  summary,
+  [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input,
+  textarea,
+  select,
+  [role="alert"],
+  a[href^="mailto:"],
+  a[href^="tel:"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
+/* ---- Landing page type and buttons ---- */
+@layer components {
+  .display-1 {
+    @apply font-medium text-balance;
+    font-size: clamp(2.5rem, 6.7vw, 6rem);
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+  }
+  .display-2 {
+    @apply font-medium text-balance;
+    font-size: clamp(2.1rem, 4.5vw, 4rem);
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+  }
+  .label {
+    @apply text-[11px] font-medium uppercase leading-relaxed tracking-[0.14em];
+  }
+  /* A section of the landing page */
+  .band {
+    @apply px-4 py-20 sm:px-8 lg:py-28;
+  }
+  .btn-square {
+    @apply inline-flex min-h-12 items-center justify-center rounded-none px-5 py-3 text-[13px] font-medium uppercase tracking-[0.08em] transition-colors;
+  }
+  .btn-square:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -5px;
+  }
+  .field {
+    @apply w-full rounded-none border border-line bg-card px-4 py-3.5 text-[15px] text-fg placeholder:text-fg/60;
+  }
+  .field:focus-visible {
+    outline: 2px solid rgb(var(--fg));
+    outline-offset: 0;
+  }
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: rgb(var(--fg));
+}
+
+/* ---- Glass cards, fields and buttons shared by login and the inner pages ---- */
+@layer components {
+  .glass-panel {
+    @apply rounded-3xl border border-fg/10 shadow-2xl shadow-black/10 dark:shadow-black/40;
+    background: rgb(var(--card) / 0.75);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .label-soft {
+    @apply text-xs font-bold uppercase tracking-widest text-muted;
+  }
+  .input-soft {
+    @apply w-full rounded-full border border-line bg-inset/50 px-5 py-3 text-sm text-fg outline-none transition-all duration-200 placeholder:text-faint focus:border-fg focus:ring-1 focus:ring-fg;
+  }
+  .input-soft:focus {
+    box-shadow: 0 0 0 1px rgb(var(--fg)), 0 0 14px rgb(var(--fg) / 0.2);
+  }
+  textarea.input-soft {
+    @apply rounded-2xl;
+  }
+  .btn-main,
+  .btn-soft {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-main {
+    @apply bg-fg text-on-fg shadow-lg shadow-fg/20 hover:shadow-xl hover:shadow-fg/30 active:scale-[0.98];
+  }
+  .btn-soft {
+    @apply border border-fg/15 bg-fg/5 font-semibold text-fg hover:border-fg/30 hover:bg-fg/10;
+  }
+  .btn-main:focus-visible,
+  .btn-soft:focus-visible,
+  .tab-soft:focus-visible {
+    outline: 2px solid rgb(var(--fg));
+    outline-offset: 3px;
+  }
+  .tab-soft {
+    @apply flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-bold text-muted transition-colors hover:text-fg sm:px-5 sm:text-sm;
+  }
+  .tab-soft[aria-pressed="true"] {
+    @apply bg-fg text-on-fg;
   }
 }
 
 .kinetic-gradient {
-  background: linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%);
+  background: rgb(var(--fg));
 }
 
 .brand-gradient-bg {
-  background: linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%);
+  background: rgb(var(--fg));
 }
 
 .brand-gradient-text {
-  background: linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: rgb(var(--fg));
 }
 
 /* Gradient outline box for Top Achievement & Booking Card */
 .gradient-border-box {
   position: relative;
-  background: #1C1C21;
+  background: rgb(var(--inset));
 }
 .gradient-border-box::before {
   content: "";
@@ -34,7 +188,7 @@
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%);
+  background: rgb(var(--fg));
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -43,23 +197,23 @@
 
 .brand-avatar-ring {
   padding: 3px;
-  background: linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%);
+  background: rgb(var(--fg));
 }
 
 .glass-card {
-  background: rgba(21, 25, 40, 0.65);
+  background: rgb(var(--card) / 0.75);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgb(var(--fg) / 0.08);
+  border-left: 1px solid rgb(var(--fg) / 0.08);
 }
 
 .neon-glow-primary {
-  box-shadow: 0 0 20px rgba(255, 122, 0, 0.15);
+  box-shadow: 0 0 20px rgb(var(--fg) / 0.08);
 }
 
 .neon-glow-secondary {
-  box-shadow: 0 0 20px rgba(111, 0, 190, 0.2);
+  box-shadow: 0 0 20px rgb(var(--fg) / 0.08);
 }
 
 .floating {
@@ -82,16 +236,16 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(var(--fg) / 0.02);
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgb(var(--fg) / 0.15);
   border-radius: 4px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgb(var(--fg) / 0.3);
 }
 
 /* AI Neural scanner glow effect */
@@ -105,7 +259,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 122, 0, 0.1),
+    rgb(var(--fg) / 0.08),
     transparent
   );
   animation: scanning 2s infinite linear;
@@ -123,7 +277,7 @@
 }
 
 .filter-pill button {
-  @apply hover:text-white hover:bg-primary rounded-full p-0.5 transition-colors;
+  @apply hover:text-on-fg hover:bg-primary rounded-full p-0.5 transition-colors;
 }
 
 /* ---- Fade-in animation for dropdowns ---- */
@@ -140,34 +294,5 @@
 
 .animate-fade-in {
   animation: fade-in 0.15s ease-out;
-}
-
-@keyframes marquee-right {
-  0% { transform: translateX(-50%); }
-  100% { transform: translateX(0%); }
-}
-
-.animate-marquee-right {
-  animation: marquee-right 25s linear infinite;
-}
-
-.animate-marquee-right-slow {
-  animation: marquee-right 30s linear infinite;
-}
-
-/* ---- Speaker-hint bobbing hand ---- */
-@keyframes speaker-bob {
-  0%,  100% { transform: translateY(0); }
-  45%        { transform: translateY(-7px); }
-}
-
-.animate-speaker-bob {
-  animation: speaker-bob 1.5s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-speaker-bob {
-    animation: none;
-  }
 }
 

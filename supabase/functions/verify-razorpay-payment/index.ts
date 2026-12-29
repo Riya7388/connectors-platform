@@ -42,6 +42,14 @@ async function generateHmac(message: string, secret: string) {
     .join("")
 }
 
+// Compares without stopping at the first difference, so timing reveals nothing.
+function safeEqual(a: string, b: string) {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req)
 
@@ -85,7 +93,7 @@ serve(async (req) => {
       )
     }
 
-    const body = await req.json().catch(() => ({}))
+    const body = (await req.json().catch(() => null)) ?? {}
     const {
       kind = "booking",
       bookingRequestId,
@@ -108,7 +116,7 @@ serve(async (req) => {
       RAZORPAY_KEY_SECRET
     )
 
-    if (generatedSignature !== razorpay_signature) {
+    if (!safeEqual(generatedSignature, String(razorpay_signature))) {
       console.error("Payment signature mismatch for order:", razorpay_order_id)
       return new Response(
         JSON.stringify({ error: "Payment signature verification failed" }),
@@ -121,7 +129,7 @@ serve(async (req) => {
     const MAX_RETRIES = 3
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-      const rzpResponse = await fetch(`https://api.razorpay.com/v1/payments/${razorpay_payment_id}`, {
+      const rzpResponse = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpay_payment_id)}`, {
         method: "GET",
         headers: {
           "Authorization": "Basic " + btoa(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`),
@@ -130,8 +138,8 @@ serve(async (req) => {
 
       paymentData = await rzpResponse.json()
 
-      if (!rzpResponse.ok || !paymentData.id) {
-        console.error("Failed to fetch payment details from Razorpay:", paymentData)
+      if (!rzpResponse.ok || !paymentData?.id) {
+        console.error("Failed to fetch payment details from Razorpay:", rzpResponse.status, paymentData?.error?.code)
         return new Response(
           JSON.stringify({ error: "Failed to verify payment status with gateway" }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
@@ -232,6 +240,13 @@ serve(async (req) => {
         )
       }
 
+      if (reg.payment_status === "paid") {
+        return new Response(
+          JSON.stringify({ success: true }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
+        )
+      }
+
       const verifiedAmount = (reg.session as any)?.price_amount || 0
 
       // Assert payment amount matches session price
@@ -280,10 +295,10 @@ serve(async (req) => {
       )
     }
 
-    // 1. Fetch booking to verify ownership, order_id, amount_due, and mentor details
+    // 1. Fetch booking to verify ownership, order_id, and amount_due
     const { data: booking, error: fetchBookingError } = await supabaseAdmin
       .from("booking_requests")
-      .select("id, student_id, amount_due, mentor_id, razorpay_order_id, payment_status, mentors:mentor_id(id, is_paid)")
+      .select("id, student_id, amount_due, mentor_id, razorpay_order_id, payment_status, status")
       .eq("id", bookingRequestId)
       .single()
 
@@ -311,7 +326,15 @@ serve(async (req) => {
       )
     }
 
-    const mentor = booking.mentors as any
+    // Repeating a verified payment must not run the update below again: it would
+    // set payout_status back to 'pending' and the mentor could be paid twice.
+    if (booking.payment_status === "paid" || booking.payment_status === "refunded") {
+      return new Response(
+        JSON.stringify({ success: true }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
+      )
+    }
+
     const amountDue = Number(booking.amount_due) || 0
     const expectedAmountPaise = Math.round(amountDue * 100)
 
@@ -328,8 +351,10 @@ serve(async (req) => {
     let mentorPayout: number | null = null
     let payoutStatus: "pending" | "not_applicable" = "not_applicable"
 
-    // 5. Phase 13 logic: If mentor is paid, read commission_percent from mentor_payout_settings
-    if (mentor?.is_paid && amountDue > 0) {
+    // 5. Work out what the mentor is owed. Without a commission the amount stays open,
+    // but the booking is still 'pending', so that it shows up on the payouts page.
+    if (amountDue > 0) {
+      payoutStatus = "pending"
       const { data: payoutSettings } = await supabaseAdmin
         .from("mentor_payout_settings")
         .select("commission_percent")
@@ -340,10 +365,9 @@ serve(async (req) => {
         ? Number(payoutSettings.commission_percent)
         : null
 
-      if (commissionPercent != null && commissionPercent >= 0) {
+      if (commissionPercent != null && commissionPercent >= 0 && commissionPercent <= 100) {
         platformFee = Math.round((amountDue * (commissionPercent / 100)) * 100) / 100
         mentorPayout = Math.round((amountDue - platformFee) * 100) / 100
-        payoutStatus = "pending"
       }
     }
 
@@ -356,9 +380,12 @@ serve(async (req) => {
         platform_fee: platformFee,
         mentor_payout: mentorPayout,
         payout_status: payoutStatus,
+        // Paid just as the hold ran out: the money arrived, so keep the slot.
+        ...(booking.status === "expired" ? { status: "time_confirmed" } : {}),
       })
       .eq("id", bookingRequestId)
       .eq("razorpay_order_id", razorpay_order_id)
+      .eq("payment_status", "pending")
       .select("id")
       .maybeSingle()
 

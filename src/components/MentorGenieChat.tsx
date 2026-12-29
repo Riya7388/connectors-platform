@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { GENIE_STORAGE_KEY } from "../lib/personalData";
 import { Sparkles, X, Send, Bot, AlertCircle, ShieldCheck, Star, ArrowUpRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "../supabase";
@@ -39,22 +40,12 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [sessionId, setSessionId] = useState("");
-
   const chatEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
-  // 1. Generate/Retrieve session ID for anonymous rate limiting
   useEffect(() => {
-    let sId = sessionStorage.getItem("mentor_genie_session_id");
-    if (!sId) {
-      sId = crypto.randomUUID();
-      sessionStorage.setItem("mentor_genie_session_id", sId);
-    }
-    setSessionId(sId);
-
-    // 2. Load message history from sessionStorage if available
-    const savedHistory = sessionStorage.getItem("mentor_genie_history");
+    // Load message history from sessionStorage if available
+    const savedHistory = sessionStorage.getItem(GENIE_STORAGE_KEY);
     if (savedHistory) {
       try {
         setMessages(JSON.parse(savedHistory));
@@ -76,7 +67,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
   // Save history to session storage whenever it changes
   useEffect(() => {
     if (messages.length > 0) {
-      sessionStorage.setItem("mentor_genie_history", JSON.stringify(messages));
+      sessionStorage.setItem(GENIE_STORAGE_KEY, JSON.stringify(messages));
     }
     // Scroll ONLY this panel's messages container, and only when open.
     // scrollIntoView here would scroll the window on any route, since this
@@ -122,15 +113,16 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
         body: {
           message: userMessage,
           history: messages, // Send history for context
-          sessionId: sessionId,
           free_mode: FREE_MODE,
         }
       });
 
       if (invokeError) {
         console.error("Invoke error:", invokeError);
-        const errMsg = invokeError.message || "";
-        if (errMsg.includes("rate_limited") || (invokeError as any).status === 429) {
+        const status = (invokeError as any).context?.status;
+        if (status === 401) {
+          setError("Please log in to chat with Mentor Genie.");
+        } else if (status === 429) {
           setError("You've reached today's chat limit. Please try again tomorrow, or book a session with a mentor for detailed help!");
         } else {
           setError("Something went wrong. Please try again.");
@@ -193,17 +185,17 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
             className="glass-card w-[400px] max-w-[calc(100vw-32px)] h-[560px] max-h-[calc(100vh-100px)] rounded-3xl shadow-2xl flex flex-col overflow-hidden mb-4 border border-outline-variant/30 bg-surface/95 dark:bg-surface-dim/95 backdrop-blur-xl"
           >
             {/* Header */}
-            <div className="kinetic-gradient p-4 flex justify-between items-center text-white shadow-md">
+            <div className="kinetic-gradient p-4 flex justify-between items-center text-on-fg shadow-md">
               <div className="flex items-center gap-2.5">
-                <div className="bg-white/20 p-1.5 rounded-xl backdrop-blur-sm">
-                  <Bot size={20} className="text-white" />
+                <div className="bg-on-fg/20 p-1.5 rounded-xl backdrop-blur-sm">
+                  <Bot size={20} className="text-on-fg" />
                 </div>
                 <div>
                   <h3 className="font-bold text-sm tracking-wide flex items-center gap-1.5">
                     Mentor Genie
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20 text-white font-medium">AI</span>
+                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-on-fg/20 text-on-fg font-medium">AI</span>
                   </h3>
-                  <span className="text-[10px] text-white/80 flex items-center gap-1">
+                  <span className="text-[10px] text-on-fg/80 flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-green-400 inline-block animate-pulse"></span>
                     <span>Online • Smart Mentorship</span>
                   </span>
@@ -211,7 +203,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-full hover:bg-white/20 transition-colors text-white"
+                className="p-1.5 rounded-full hover:bg-on-fg/20 transition-colors text-on-fg"
                 aria-label="Close chat"
               >
                 <X size={18} />
@@ -219,7 +211,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
             </div>
 
             {/* Message Area */}
-            <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar bg-surface/80 dark:bg-surface-dim/90">
+            <div ref={messagesContainerRef} className="flex-1 select-text overflow-y-auto p-4 space-y-4 custom-scrollbar bg-surface/80 dark:bg-surface-dim/90">
               {messages.map((msg, index) => (
                 <div
                   key={index}
@@ -229,7 +221,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
                     className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
                       msg.role === "user"
                         ? "bg-primary-container text-on-primary-container rounded-tr-none font-medium"
-                        : "bg-surface-container-highest/90 text-on-surface rounded-tl-none border border-white/5"
+                        : "bg-surface-container-highest/90 text-on-surface rounded-tl-none border border-fg/5"
                     }`}
                   >
                     <p className="whitespace-pre-line leading-relaxed text-xs sm:text-sm">{msg.content}</p>
@@ -249,7 +241,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
                         return (
                           <div
                             key={mentor.id}
-                            className="glass-card p-3 rounded-2xl border border-white/10 bg-surface-container-low/90 shadow-md hover:border-primary/40 transition-all duration-200"
+                            className="glass-card p-3 rounded-2xl border border-fg/10 bg-surface-container-low/90 shadow-md hover:border-primary/40 transition-all duration-200"
                           >
                             <div className="flex items-start gap-3">
                               {/* Avatar */}
@@ -258,10 +250,10 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
                                   <img
                                     src={mentor.profile_photo_url}
                                     alt={mentor.full_name}
-                                    className="w-10 h-10 rounded-full object-cover border border-white/10"
+                                    className="w-10 h-10 rounded-full object-cover border border-fg/10"
                                   />
                                 ) : (
-                                  <div className="w-10 h-10 rounded-full kinetic-gradient flex items-center justify-center text-white font-bold text-sm shadow-sm">
+                                  <div className="w-10 h-10 rounded-full kinetic-gradient flex items-center justify-center text-on-fg font-bold text-sm shadow-sm">
                                     {mentor.full_name.charAt(0).toUpperCase()}
                                   </div>
                                 )}
@@ -319,7 +311,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
 
                                   {/* Exam match indicator if false */}
                                   {mentor.exam_match === false && (
-                                    <span className="text-[10px] text-on-surface-variant/70 italic bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
+                                    <span className="text-[10px] text-on-surface-variant/70 italic bg-fg/5 px-1.5 py-0.5 rounded border border-fg/5">
                                       Different exam focus
                                     </span>
                                   )}
@@ -331,7 +323,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
                                     {mentor.areas_of_expertise.slice(0, 3).map((exp, i) => (
                                       <span
                                         key={i}
-                                        className="text-[9px] px-1.5 py-0.5 rounded-md bg-surface-container-high/60 text-on-surface-variant border border-white/5 truncate max-w-[120px]"
+                                        className="text-[9px] px-1.5 py-0.5 rounded-md bg-surface-container-high/60 text-on-surface-variant border border-fg/5 truncate max-w-[120px]"
                                       >
                                         {exp}
                                       </span>
@@ -340,11 +332,11 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
                                 )}
 
                                 {/* Action Button */}
-                                <div className="mt-2.5 pt-2 border-t border-white/5 flex justify-end">
+                                <div className="mt-2.5 pt-2 border-t border-fg/5 flex justify-end">
                                   <button
                                     type="button"
                                     onClick={() => handleNavigateToProfile(mentor.id)}
-                                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg kinetic-gradient text-white text-xs font-semibold hover:scale-105 active:scale-95 transition-all shadow-sm cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg kinetic-gradient text-on-fg text-xs font-semibold hover:scale-105 active:scale-95 transition-all shadow-sm cursor-pointer"
                                   >
                                     <span>View Profile</span>
                                     <ArrowUpRight size={13} />
@@ -400,7 +392,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
               <button
                 type="submit"
                 disabled={!input.trim() || isLoading}
-                className="kinetic-gradient p-2.5 rounded-xl text-white hover:scale-105 active:scale-95 disabled:scale-100 disabled:opacity-50 transition-all shadow-md shrink-0 flex items-center justify-center cursor-pointer"
+                className="kinetic-gradient p-2.5 rounded-xl text-on-fg hover:scale-105 active:scale-95 disabled:scale-100 disabled:opacity-50 transition-all shadow-md shrink-0 flex items-center justify-center cursor-pointer"
                 aria-label="Send message"
               >
                 <Send size={16} />
@@ -415,7 +407,7 @@ export const MentorGenieChat: React.FC<MentorGenieChatProps> = ({ setActiveTab }
         onClick={() => setIsOpen(!isOpen)}
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.95 }}
-        className="kinetic-gradient w-14 h-14 rounded-full flex items-center justify-center text-white shadow-xl hover:shadow-primary-container/20 transition-all cursor-pointer relative"
+        className="kinetic-gradient w-14 h-14 rounded-full flex items-center justify-center text-on-fg shadow-xl hover:shadow-primary-container/20 transition-all cursor-pointer relative"
         aria-label="Toggle chat widget"
       >
         <AnimatePresence mode="wait">

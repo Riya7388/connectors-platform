@@ -21,10 +21,10 @@ export const Terms: React.FC<TermsProps> = ({ setActiveTab }) => {
 
         {/* Header */}
         <div className="mb-10">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface bg-gradient-to-r from-orange-400 via-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface text-fg mb-2">
             Terms &amp; Conditions
           </h1>
-          <p className="text-sm font-medium text-on-surface-variant/70">
+          <p className="text-sm font-medium text-muted">
             Last updated: {TERMS_LAST_UPDATED}
           </p>
         </div>
@@ -236,7 +236,7 @@ export const Terms: React.FC<TermsProps> = ({ setActiveTab }) => {
         </div>
 
         {/* Bottom Back Button */}
-        <div className="mt-14 pt-8 border-t border-white/10 flex justify-between items-center">
+        <div className="mt-14 pt-8 border-t border-fg/10 flex justify-between items-center">
           <button
             onClick={() => setActiveTab("home")}
             className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"

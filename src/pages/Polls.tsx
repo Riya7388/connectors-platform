@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
+import { EmptyState, PageShell, Panel } from "../components/PageShell";
 import { supabase } from "../supabase";
-import type { Poll, PollOption, PollVote, TopicSuggestion } from "../types/polls";
+import type { Poll, PollOption, TopicSuggestion } from "../types/polls";
 import { isNitEmail } from "../lib/nitEmail";
 import { 
-  BarChart3, 
   Vote, 
   CheckCircle2, 
   AlertCircle, 
@@ -41,7 +41,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
   const [isNitUser, setIsNitUser] = useState(false);
 
   // Votes state
-  const [allVotes, setAllVotes] = useState<PollVote[]>([]);
+  const [voteCounts, setVoteCounts] = useState<{ poll_id: string; option_id: string; votes: number }[]>([]);
   const [userVotes, setUserVotes] = useState<Record<string, string>>({}); // poll_id -> option_id
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({}); // poll_id -> selected option_id
   const [changingVotePollId, setChangingVotePollId] = useState<string | null>(null);
@@ -73,6 +73,18 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
   // ---------------------------------------------------------------------------
   // Data Fetching
   // ---------------------------------------------------------------------------
+  // The database gives out totals only. Who voted for what stays private.
+  const loadVotes = async (userId?: string) => {
+    const [counts, mine] = await Promise.all([
+      supabase.rpc("poll_vote_counts"),
+      userId ? supabase.from("poll_votes").select("poll_id, option_id").eq("user_id", userId) : null,
+    ]);
+    if (counts.error) throw counts.error;
+    if (mine?.error) throw mine.error;
+    setVoteCounts(counts.data || []);
+    setUserVotes(Object.fromEntries((mine?.data || []).map((v) => [v.poll_id, v.option_id])));
+  };
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -108,24 +120,8 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
         optionsData = opts || [];
       }
 
-      // 4. Fetch all votes to calculate totals
-      const { data: votesData, error: votesErr } = await supabase
-        .from("poll_votes")
-        .select("id, poll_id, option_id, user_id, created_at");
-
-      if (votesErr) throw votesErr;
-      setAllVotes(votesData || []);
-
-      // Build user votes map
-      if (user && votesData) {
-        const myVotes: Record<string, string> = {};
-        votesData.forEach((v) => {
-          if (v.user_id === user.id) {
-            myVotes[v.poll_id] = v.option_id;
-          }
-        });
-        setUserVotes(myVotes);
-      }
+      // 4. Totals, and this person's own votes
+      await loadVotes(user?.id);
 
       // 5. Fetch user pending suggestions count
       if (user) {
@@ -210,20 +206,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
       }
 
       // Refresh votes locally without full reload
-      const { data: updatedVotes, error: votesErr } = await supabase
-        .from("poll_votes")
-        .select("id, poll_id, option_id, user_id, created_at");
-
-      if (!votesErr && updatedVotes) {
-        setAllVotes(updatedVotes);
-        const myVotes: Record<string, string> = {};
-        updatedVotes.forEach((v) => {
-          if (v.user_id === currentUser.id) {
-            myVotes[v.poll_id] = v.option_id;
-          }
-        });
-        setUserVotes(myVotes);
-      }
+      await loadVotes(currentUser.id);
 
       setChangingVotePollId(null);
     } catch (err: any) {
@@ -290,10 +273,9 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
   // Helpers
   // ---------------------------------------------------------------------------
   const getPollVoteCount = (pollId: string, optionId?: string) => {
-    if (optionId) {
-      return allVotes.filter((v) => v.poll_id === pollId && v.option_id === optionId).length;
-    }
-    return allVotes.filter((v) => v.poll_id === pollId).length;
+    return voteCounts
+      .filter((c) => c.poll_id === pollId && (!optionId || c.option_id === optionId))
+      .reduce((sum, c) => sum + Number(c.votes), 0);
   };
 
   const getOptionPercentage = (pollId: string, optionId: string) => {
@@ -311,99 +293,40 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
   const activePolls = polls.filter((p) => p.status === "active" && !isPollExpired(p.closes_at));
   const pastPolls = polls.filter((p) => p.status === "closed" || isPollExpired(p.closes_at));
 
+  const views = [
+    { id: "active", label: `Active (${activePolls.length})`, icon: <Vote size={16} /> },
+    { id: "suggest", label: "Suggest", icon: <Lightbulb size={16} /> },
+    { id: "past", label: `Results (${pastPolls.length})`, icon: <Trophy size={16} /> },
+  ] as const;
+
   return (
-    <div className="min-h-screen bg-[#09090B] text-white py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto space-y-10">
-        
-        {/* ========================================================================= */}
-        {/* HERO SECTION */}
-        {/* ========================================================================= */}
-        <div className="text-center space-y-4 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[rgba(168,85,247,0.12)] border border-[rgba(168,85,247,0.3)] text-xs font-bold text-[#A855F7] uppercase tracking-wider">
-            <BarChart3 size={14} /> Community Voice
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
-            What Should We <span className="bg-gradient-to-r from-[#FF9D2E] via-[#FF2D8F] to-[#A855F7] bg-clip-text text-transparent">Talk About Next?</span>
-          </h1>
-
-          <p className="text-base sm:text-lg text-[#A1A1AA] leading-relaxed">
-            Vote on upcoming masterclass topics, request technologies, and influence which industry leaders and alumni we invite.
-          </p>
-
-          {/* User NIT Status Pill */}
-          {currentUser && (
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#141417] border border-[rgba(255,255,255,0.08)] text-xs text-[#A1A1AA]">
-              {isNitUser ? (
-                <>
-                  <GraduationCap size={15} className="text-emerald-400" />
-                  <span>
-                    Verified NIT Raipur Student (<span className="text-white font-medium">{currentUser.email}</span>)
-                  </span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck size={15} className="text-[#A855F7]" />
-                  <span>
-                    Signed in as <span className="text-white font-medium">{currentUser.email}</span>
-                  </span>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Global Error Banner */}
-        {error && (
-          <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <AlertCircle size={18} className="shrink-0" />
-              <span>{error}</span>
-            </div>
-            <button onClick={() => setError(null)} className="text-red-400 hover:text-red-300">
-              <X size={16} />
+    <PageShell
+      title="What should we talk about next?"
+      intro="Vote on upcoming masterclass topics, request technologies, and influence which industry leaders and alumni we invite."
+      extra={
+        <div role="group" aria-label="Show" className="inline-flex rounded-full border border-fg/10 bg-card/75 p-1.5">
+          {views.map((view) => (
+            <button key={view.id} aria-pressed={activeView === view.id} onClick={() => setActiveView(view.id)} className="tab-soft">
+              {view.icon} {view.label}
             </button>
-          </div>
+          ))}
+        </div>
+      }
+    >
+      <div className="space-y-8">
+        {currentUser && (
+          <p className="flex items-center justify-center gap-2 text-center text-xs text-muted">
+            {isNitUser ? <GraduationCap size={15} className="shrink-0 text-emerald-400" /> : <ShieldCheck size={15} className="shrink-0" />}
+            <span>{isNitUser ? "Verified NIT Raipur student" : "Signed in as"} <span className="font-semibold text-fg">{currentUser.email}</span></span>
+          </p>
         )}
 
-        {/* View Switcher Tabs */}
-        <div className="flex justify-center">
-          <div className="flex bg-[#141417] p-1.5 rounded-2xl border border-[rgba(255,255,255,0.08)]">
-            <button
-              onClick={() => setActiveView("active")}
-              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
-                activeView === "active"
-                  ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                  : "text-[#A1A1AA] hover:text-white"
-              }`}
-            >
-              <Vote size={16} />
-              Active Polls ({activePolls.length})
-            </button>
-            <button
-              onClick={() => setActiveView("suggest")}
-              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
-                activeView === "suggest"
-                  ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                  : "text-[#A1A1AA] hover:text-white"
-              }`}
-            >
-              <Lightbulb size={16} />
-              Suggest a Topic
-            </button>
-            <button
-              onClick={() => setActiveView("past")}
-              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
-                activeView === "past"
-                  ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                  : "text-[#A1A1AA] hover:text-white"
-              }`}
-            >
-              <Trophy size={16} />
-              Past Results ({pastPolls.length})
-            </button>
+        {error && (
+          <div role="alert" className="mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
+            <span className="flex items-center gap-2"><AlertCircle size={18} className="shrink-0" /> {error}</span>
+            <button onClick={() => setError(null)} aria-label="Dismiss"><X size={16} /></button>
           </div>
-        </div>
+        )}
 
         {/* ========================================================================= */}
         {/* ACTIVE POLLS SECTION */}
@@ -412,31 +335,15 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
           <div className="space-y-6">
             {loading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
-                <p className="text-sm text-[#A1A1AA]">Loading active polls...</p>
+                <Loader2 className="w-8 h-8 animate-spin text-fg" />
+                <p className="text-sm text-muted">Loading active polls...</p>
               </div>
             ) : activePolls.length === 0 ? (
-              <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-3xl p-12 text-center max-w-xl mx-auto space-y-4">
-                <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#A855F7] mx-auto">
-                  <Vote size={32} />
-                </div>
-                <h3 className="text-xl font-bold text-white">No Active Polls Right Now</h3>
-                <p className="text-sm text-[#A1A1AA]">
-                  All current workshop polls have concluded. Have a great idea you'd like us to cover next?
-                </p>
-                <button
-                  onClick={() => setActiveView("suggest")}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02]"
-                  style={{
-                    background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
-                  }}
-                >
-                  <Lightbulb size={16} />
-                  Suggest a Topic
-                </button>
-              </div>
+              <EmptyState icon={<Vote size={24} />} title="No active polls right now" text="Have a great idea you'd like us to cover next? Tell us and it could become the next poll.">
+                <button onClick={() => setActiveView("suggest")} className="btn-main"><Lightbulb size={16} /> Suggest a topic</button>
+              </EmptyState>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="flex flex-wrap justify-center gap-6">
                 {activePolls.map((poll) => {
                   const hasVoted = !!userVotes[poll.id];
                   const isChangingVote = changingVotePollId === poll.id;
@@ -445,9 +352,9 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                   const isSubmitting = voteSubmitting[poll.id];
 
                   return (
-                    <div
+                    <Panel
                       key={poll.id}
-                      className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-xl hover:border-[rgba(255,255,255,0.15)] transition-all"
+                      className="flex w-full flex-col justify-between space-y-6 p-6 sm:p-8 lg:w-[calc(50%-12px)]"
                     >
                       {/* Poll Header */}
                       <div className="space-y-3">
@@ -457,26 +364,26 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                               Active Poll
                             </span>
                             {poll.nit_only && (
-                              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[rgba(168,85,247,0.1)] text-[#A855F7] border border-[rgba(168,85,247,0.25)] flex items-center gap-1">
+                              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-fg/10 text-fg border border-fg/25 flex items-center gap-1">
                                 <GraduationCap size={12} /> NIT Raipur Only
                               </span>
                             )}
                           </div>
 
                           {poll.closes_at && (
-                            <span className="text-xs text-[#71717A] flex items-center gap-1">
+                            <span className="text-xs text-faint flex items-center gap-1">
                               <Clock size={13} />
                               Closes {new Date(poll.closes_at).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}
                             </span>
                           )}
                         </div>
 
-                        <h3 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+                        <h3 className="text-xl sm:text-2xl font-extrabold text-fg tracking-tight">
                           {poll.question}
                         </h3>
 
                         {poll.subtitle && (
-                          <p className="text-sm text-[#A1A1AA]">{poll.subtitle}</p>
+                          <p className="text-sm text-muted">{poll.subtitle}</p>
                         )}
                       </div>
 
@@ -493,17 +400,17 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                                   onClick={() => setSelectedOptions((prev) => ({ ...prev, [poll.id]: opt.id }))}
                                   className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
                                     isSelected
-                                      ? "bg-[rgba(168,85,247,0.12)] border-[#A855F7] text-white shadow-[0_0_15px_rgba(168,85,247,0.15)]"
-                                      : "bg-[#1C1C21] border-[rgba(255,255,255,0.08)] text-[#A1A1AA] hover:text-white hover:border-[rgba(255,255,255,0.2)]"
+                                      ? "bg-fg/10 border-fg text-fg"
+                                      : "bg-inset border-fg/[0.08] text-muted hover:text-fg hover:border-fg/20"
                                   }`}
                                 >
                                   <div className="flex items-center gap-3">
                                     <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${
-                                      isSelected ? "border-[#A855F7] bg-[#A855F7]" : "border-[rgba(255,255,255,0.3)]"
+                                      isSelected ? "border-fg bg-fg" : "border-fg/30"
                                     }`}>
-                                      {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
+                                      {isSelected && <div className="w-2 h-2 rounded-full bg-on-fg" />}
                                     </div>
-                                    <span className="text-sm font-semibold text-white">{opt.label}</span>
+                                    <span className="text-sm font-semibold text-fg">{opt.label}</span>
                                   </div>
                                 </label>
                               );
@@ -514,10 +421,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                             <button
                               onClick={() => handleVoteSubmit(poll)}
                               disabled={isSubmitting || !(selectedOptions[poll.id] || userVotes[poll.id])}
-                              className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-6 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
-                              style={{
-                                background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
-                              }}
+                              className="btn-main flex-1"
                             >
                               {isSubmitting ? (
                                 <Loader2 size={16} className="animate-spin" />
@@ -530,7 +434,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                             {isChangingVote && (
                               <button
                                 onClick={() => setChangingVotePollId(null)}
-                                className="py-3 px-4 rounded-xl text-sm font-semibold bg-[#1C1C21] border border-[rgba(255,255,255,0.1)] text-[#A1A1AA] hover:text-white transition-colors"
+                                className="btn-soft"
                               >
                                 Cancel
                               </button>
@@ -539,13 +443,13 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                         </div>
                       ) : isRestrictedNonNit ? (
                         /* ---- NON-NIT RESTRICTION BANNER ---- */
-                        <div className="p-6 rounded-2xl bg-[#1C1C21] border border-amber-500/20 text-center space-y-3">
+                        <div className="p-6 rounded-2xl bg-inset border border-amber-500/20 text-center space-y-3">
                           <div className="w-10 h-10 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto">
                             <Lock size={18} />
                           </div>
-                          <h4 className="text-sm font-bold text-white">Exclusive to NIT Raipur Students</h4>
-                          <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto">
-                            This poll is restricted to students with an official <code className="text-[#A855F7]">@nitrr.ac.in</code> email account. You can view the final poll results once voting concludes!
+                          <h4 className="text-sm font-bold text-fg">Exclusive to NIT Raipur Students</h4>
+                          <p className="text-xs text-muted max-w-sm mx-auto">
+                            This poll is restricted to students with an official <code className="text-fg">@nitrr.ac.in</code> email account. You can view the final poll results once voting concludes!
                           </p>
                         </div>
                       ) : (
@@ -560,7 +464,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                               return (
                                 <div key={opt.id} className="space-y-1.5">
                                   <div className="flex items-center justify-between text-xs font-semibold">
-                                    <span className="flex items-center gap-2 text-white">
+                                    <span className="flex items-center gap-2 text-fg">
                                       {opt.label}
                                       {isMyVote && (
                                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
@@ -568,20 +472,20 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                                         </span>
                                       )}
                                     </span>
-                                    <span className="text-[#A1A1AA]">
+                                    <span className="text-muted">
                                       {pct}% ({count})
                                     </span>
                                   </div>
 
                                   {/* Progress bar */}
-                                  <div className="h-3 w-full bg-[#1C1C21] rounded-full overflow-hidden border border-[rgba(255,255,255,0.06)] relative">
+                                  <div className="h-3 w-full bg-inset rounded-full overflow-hidden border border-fg/[0.06] relative">
                                     <div
                                       className="h-full rounded-full transition-all duration-500"
                                       style={{
                                         width: `${pct}%`,
                                         background: isMyVote
-                                          ? "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
-                                          : "linear-gradient(90deg, #A855F7 0%, #6366F1 100%)"
+                                          ? "rgb(var(--fg))"
+                                          : "rgb(var(--fg) / 0.35)"
                                       }}
                                     />
                                   </div>
@@ -591,8 +495,8 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                           </div>
 
                           {/* Footer / Change Vote */}
-                          <div className="pt-3 border-t border-[rgba(255,255,255,0.08)] flex items-center justify-between">
-                            <span className="text-xs text-[#71717A]">
+                          <div className="pt-3 border-t border-fg/[0.08] flex items-center justify-between">
+                            <span className="text-xs text-faint">
                               Total {totalVotes} {totalVotes === 1 ? "vote" : "votes"}
                             </span>
 
@@ -601,14 +505,14 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                                 setSelectedOptions((prev) => ({ ...prev, [poll.id]: userVotes[poll.id] }));
                                 setChangingVotePollId(poll.id);
                               }}
-                              className="text-xs font-semibold text-[#A855F7] hover:text-[#c084fc] transition-colors"
+                              className="text-xs font-semibold text-fg hover:text-soft transition-colors"
                             >
                               Change My Vote
                             </button>
                           </div>
                         </div>
                       )}
-                    </div>
+                    </Panel>
                   );
                 })}
               </div>
@@ -620,16 +524,11 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
         {/* TOPIC SUGGESTION FORM SECTION */}
         {/* ========================================================================= */}
         {activeView === "suggest" && (
-          <div className="max-w-2xl mx-auto bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-3xl p-6 sm:p-10 space-y-6 shadow-2xl">
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[rgba(255,157,46,0.12)] border border-[rgba(255,157,46,0.3)] text-xs font-bold text-[#FF9D2E] uppercase tracking-wider">
-                <Lightbulb size={13} /> Community Suggestions
-              </div>
-              <h2 className="text-2xl font-extrabold text-white tracking-tight">
-                Suggest a Workshop Topic
-              </h2>
-              <p className="text-sm text-[#A1A1AA]">
-                Tell us what you want to learn. We source mentors, alumni, and industry engineers to run hands-on sessions based directly on student demand.
+          <Panel className="mx-auto max-w-lg space-y-6 p-6 sm:p-8">
+            <div className="text-center">
+              <h2 className="text-2xl font-extrabold tracking-tight text-fg">Suggest a workshop topic</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                Tell us what you want to learn. We find mentors, alumni and engineers to run sessions on what students ask for.
               </p>
             </div>
 
@@ -648,9 +547,9 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
             )}
 
             {userPendingSuggestionsCount >= 3 ? (
-              <div className="p-5 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.1)] text-center space-y-2">
-                <p className="text-sm font-bold text-white">Rate Limit Reached</p>
-                <p className="text-xs text-[#A1A1AA]">
+              <div className="p-5 rounded-2xl bg-inset border border-fg/10 text-center space-y-2">
+                <p className="text-sm font-bold text-fg">Rate Limit Reached</p>
+                <p className="text-xs text-muted">
                   You currently have 3 suggestions pending review. Once our team evaluates them, you can submit more!
                 </p>
               </div>
@@ -658,9 +557,9 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
               <form onSubmit={handleSuggestionSubmit} className="space-y-5">
                 {/* User Email (Read-Only) */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA] flex items-center justify-between">
+                  <label className="label-soft flex items-center justify-between">
                     <span>Your Account Email</span>
-                    <span className="text-[10px] text-[#71717A] flex items-center gap-1">
+                    <span className="flex items-center gap-1 text-[11px] font-medium normal-case tracking-normal text-faint">
                       <Lock size={10} /> Read-only
                     </span>
                   </label>
@@ -668,13 +567,13 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                     type="text"
                     readOnly
                     value={currentUser?.email || "Not signed in"}
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2.5 text-xs text-[#A1A1AA] cursor-not-allowed outline-none"
+                    className="input-soft cursor-not-allowed text-muted"
                   />
                 </div>
 
                 {/* Topic Title */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="label-soft">
                     Topic Title <span className="text-red-400">*</span>
                   </label>
                   <input
@@ -683,19 +582,19 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                     value={suggestionTitle}
                     onChange={(e) => setSuggestionTitle(e.target.value)}
                     placeholder="e.g. Distributed Caching & Redis Under the Hood"
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-3 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                    className="input-soft"
                   />
                 </div>
 
                 {/* Category */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="label-soft">
                     Domain / Category
                   </label>
                   <select
                     value={suggestionCategory}
                     onChange={(e) => setSuggestionCategory(e.target.value)}
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3.5 py-3 text-sm text-white outline-none transition-colors"
+                    className="input-soft"
                   >
                     {categories.map((cat) => (
                       <option key={cat} value={cat}>
@@ -707,7 +606,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
 
                 {/* Why it would be helpful */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="label-soft">
                     Why would this workshop be helpful? (Optional)
                   </label>
                   <textarea
@@ -715,7 +614,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                     value={suggestionWhy}
                     onChange={(e) => setSuggestionWhy(e.target.value)}
                     placeholder="e.g. Many students are preparing for backend interviews where high-scale caching questions are asked frequently..."
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-3 text-sm text-white placeholder:text-[#71717A] outline-none resize-none transition-colors"
+                    className="input-soft resize-none"
                   />
                 </div>
 
@@ -723,10 +622,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                 <button
                   type="submit"
                   disabled={suggestionLoading || !currentUser}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  style={{
-                    background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
-                  }}
+                  className="btn-main w-full"
                 >
                   {suggestionLoading ? (
                     <Loader2 size={16} className="animate-spin" />
@@ -737,7 +633,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                 </button>
               </form>
             )}
-          </div>
+          </Panel>
         )}
 
         {/* ========================================================================= */}
@@ -746,15 +642,9 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
         {activeView === "past" && (
           <div className="space-y-6">
             {pastPolls.length === 0 ? (
-              <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-3xl p-12 text-center max-w-xl mx-auto">
-                <Trophy size={32} className="text-[#A1A1AA] mx-auto mb-3" />
-                <h3 className="text-lg font-bold text-white">No Concluded Polls Yet</h3>
-                <p className="text-sm text-[#A1A1AA] mt-1">
-                  Once active polls close, their finalized community vote rankings will appear here.
-                </p>
-              </div>
+              <EmptyState icon={<Trophy size={24} />} title="No results yet" text="Once a poll closes, its final votes will appear here." />
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="flex flex-wrap justify-center gap-6">
                 {pastPolls.map((poll) => {
                   const totalVotes = getPollVoteCount(poll.id);
                   
@@ -770,23 +660,23 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                   });
 
                   return (
-                    <div
+                    <Panel
                       key={poll.id}
-                      className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-3xl p-6 sm:p-8 space-y-6"
+                      className="w-full space-y-6 p-6 sm:p-8 lg:w-[calc(50%-12px)]"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-zinc-500/10 text-zinc-400 border border-zinc-500/20">
                             Concluded Poll
                           </span>
-                          <span className="text-xs text-[#71717A]">
+                          <span className="text-xs text-faint">
                             Total {totalVotes} {totalVotes === 1 ? "vote" : "votes"}
                           </span>
                         </div>
 
-                        <h3 className="text-xl font-bold text-white">{poll.question}</h3>
+                        <h3 className="text-xl font-bold text-fg">{poll.question}</h3>
                         {poll.subtitle && (
-                          <p className="text-xs text-[#A1A1AA]">{poll.subtitle}</p>
+                          <p className="text-xs text-muted">{poll.subtitle}</p>
                         )}
                       </div>
 
@@ -799,28 +689,28 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                           return (
                             <div key={opt.id} className="space-y-1.5">
                               <div className="flex items-center justify-between text-xs font-semibold">
-                                <span className="flex items-center gap-1.5 text-white">
-                                  {isWinner && <Trophy size={13} className="text-[#FF9D2E]" />}
+                                <span className="flex items-center gap-1.5 text-fg">
+                                  {isWinner && <Trophy size={13} className="text-fg" />}
                                   {opt.label}
                                   {isWinner && (
-                                    <span className="text-[10px] font-bold text-[#FF9D2E] uppercase">
+                                    <span className="text-[10px] font-bold text-fg uppercase">
                                       (Winner)
                                     </span>
                                   )}
                                 </span>
-                                <span className="text-[#A1A1AA]">
+                                <span className="text-muted">
                                   {pct}% ({count})
                                 </span>
                               </div>
 
-                              <div className="h-2.5 w-full bg-[#1C1C21] rounded-full overflow-hidden border border-[rgba(255,255,255,0.06)]">
+                              <div className="h-2.5 w-full bg-inset rounded-full overflow-hidden border border-fg/[0.06]">
                                 <div
                                   className="h-full rounded-full"
                                   style={{
                                     width: `${pct}%`,
                                     background: isWinner
-                                      ? "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
-                                      : "rgba(255,255,255,0.15)"
+                                      ? "rgb(var(--fg))"
+                                      : "rgb(var(--fg) / 0.25)"
                                   }}
                                 />
                               </div>
@@ -828,7 +718,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
                           );
                         })}
                       </div>
-                    </div>
+                    </Panel>
                   );
                 })}
               </div>
@@ -837,6 +727,6 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
         )}
 
       </div>
-    </div>
+    </PageShell>
   );
 };

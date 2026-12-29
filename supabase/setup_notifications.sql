@@ -1,3 +1,13 @@
+-- Stops here on a database that has the migrations.
+DO $$ BEGIN
+  IF to_regnamespace('private') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file is history. The files in supabase/migrations replace it, and running it again would undo them.';
+  END IF;
+END $$;
+
+-- SUPERSEDED by supabase/migrations. Kept for history: do not run it again, it would
+-- bring back triggers and jobs that the migrations replace.
+
 -- 1. Add reminder_sent column
 ALTER TABLE public.booking_requests ADD COLUMN IF NOT EXISTS reminder_sent boolean DEFAULT false;
 
@@ -9,7 +19,7 @@ DECLARE
 BEGIN
   -- Hardcoded anon key to ensure the edge function can be called even when triggered
   -- from unauthenticated environments like the Supabase Table Editor.
-  anon_key := 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ6a3RneXp3aXJzeG10aXBuY2tyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2Mzg0MzYsImV4cCI6MjA5ODIxNDQzNn0.roFSNeOwHdSo2E24O16CYknJZemqkLqx4LH5vDJoc3Q';
+  anon_key := 'YOUR_ANON_KEY';
 
   IF (NEW.application_status = 'approved' AND OLD.application_status != 'approved') OR
      (NEW.verified = true AND OLD.verified = false) THEN
@@ -17,7 +27,7 @@ BEGIN
      -- Ensure both are true to send the welcome email
      IF NEW.application_status = 'approved' AND NEW.verified = true THEN
        PERFORM net.http_post(
-         url := 'https://bzktgyzwirsxmtipnckr.supabase.co/functions/v1/send-email',
+         url := 'https://YOUR_PROJECT.supabase.co/functions/v1/send-email',
          headers := ('{"Content-Type": "application/json", "Authorization": "Bearer ' || anon_key || '"}')::jsonb,
          body := json_build_object(
            'type', 'mentor_approved',
@@ -43,11 +53,11 @@ DECLARE
 BEGIN
   -- Hardcoded anon key to ensure the edge function can be called even when triggered
   -- from unauthenticated environments like the Supabase Table Editor.
-  anon_key := 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ6a3RneXp3aXJzeG10aXBuY2tyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2Mzg0MzYsImV4cCI6MjA5ODIxNDQzNn0.roFSNeOwHdSo2E24O16CYknJZemqkLqx4LH5vDJoc3Q';
+  anon_key := 'YOUR_ANON_KEY';
 
   IF NEW.payment_status = 'paid' AND OLD.payment_status != 'paid' THEN
      PERFORM net.http_post(
-       url := 'https://bzktgyzwirsxmtipnckr.supabase.co/functions/v1/send-email',
+       url := 'https://YOUR_PROJECT.supabase.co/functions/v1/send-email',
        headers := ('{"Content-Type": "application/json", "Authorization": "Bearer ' || anon_key || '"}')::jsonb,
        body := json_build_object(
          'type', 'payment_success',
@@ -81,7 +91,7 @@ BEGIN
   -- We don't have request.jwt in cron context, we must hardcode or fetch the anon key.
   -- Alternatively, we can use the service role key if available.
   -- For safety, please replace 'YOUR_ANON_KEY' with your actual anon key from .env
-  anon_key := 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ6a3RneXp3aXJzeG10aXBuY2tyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2Mzg0MzYsImV4cCI6MjA5ODIxNDQzNn0.roFSNeOwHdSo2E24O16CYknJZemqkLqx4LH5vDJoc3Q';
+  anon_key := 'YOUR_ANON_KEY';
 
   FOR rec IN
     SELECT id, student_id, mentor_id, confirmed_date, confirmed_time, meet_link
@@ -100,7 +110,7 @@ BEGIN
     IF minutes_until >= 15 AND minutes_until <= 40 THEN
        -- Call edge function
        PERFORM net.http_post(
-         url := 'https://bzktgyzwirsxmtipnckr.supabase.co/functions/v1/send-email',
+         url := 'https://YOUR_PROJECT.supabase.co/functions/v1/send-email',
          headers := ('{"Content-Type": "application/json", "Authorization": "Bearer ' || anon_key || '"}')::jsonb,
          body := json_build_object(
            'type', 'session_reminder',

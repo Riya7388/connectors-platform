@@ -1,3 +1,8 @@
+import colors from "tailwindcss/colors";
+
+const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+const status = (name) => ({ 300: token(name), 400: token(name), 500: token(name) });
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -8,54 +13,75 @@ export default {
   theme: {
     extend: {
       colors: {
-        "secondary-fixed-dim": "#ddb7ff",
-        "secondary-container": "#6f00be",
-        "on-error": "#690005",
-        "on-primary-fixed-variant": "#753400",
-        "outline": "#a78b7c",
-        "on-tertiary-fixed": "#36003d",
-        "on-secondary-fixed-variant": "#6900b3",
-        "tertiary-fixed": "#ffd6fb",
-        "on-secondary": "#490080",
-        "surface-container-high": "#2a2a2c",
-        "on-primary": "#522300",
-        "surface-dim": "#131315",
-        "surface-container-highest": "#353437",
-        "primary": "#ffb68b",
-        "inverse-surface": "#e5e1e4",
-        "primary-container": "#ff7a00",
-        "primary-fixed-dim": "#ffb68b",
-        "tertiary": "#fda9ff",
-        "on-error-container": "#ffdad6",
-        "on-secondary-container": "#d6a9ff",
-        "on-background": "#e5e1e4",
-        "surface-container-low": "#1c1b1d",
-        "inverse-primary": "#994700",
-        "surface-tint": "#ffb68b",
-        "tertiary-fixed-dim": "#fda9ff",
-        "secondary": "#ddb7ff",
-        "on-surface-variant": "#e0c0af",
-        "on-tertiary-container": "#63006f",
-        "error": "#ffb4ab",
-        "secondary-fixed": "#f0dbff",
-        "on-primary-container": "#5c2800",
-        "error-container": "#93000a",
-        "primary-fixed": "#ffdbc8",
-        "on-secondary-fixed": "#2c0051",
-        "surface-container": "#201f22",
-        "tertiary-container": "#f165ff",
-        "on-surface": "#e5e1e4",
-        "on-primary-fixed": "#321200",
-        "on-tertiary-fixed-variant": "#7d008c",
-        "surface-bright": "#39393b",
-        "surface-container-lowest": "#0e0e10",
-        "surface": "#131315",
-        "inverse-on-surface": "#313032",
-        "on-tertiary": "#580063",
-        "surface-variant": "#353437",
-        "background": "#131315",
-        "outline-variant": "#584235"
+        // Fixed colours, the same in both modes
+        "ink": "#0f1011",
+        "paper": "#f4f4f2",
+        // Everything below changes with light and dark mode; the values live in src/index.css
+        "fg": token("fg"),
+        "primary": token("fg"),
+        "primary-container": token("fg"),
+        "primary-fixed": token("fg"),
+        "primary-fixed-dim": token("fg"),
+        "surface-tint": token("fg"),
+        "on-surface": token("fg"),
+        "on-background": token("fg"),
+        "on-secondary-container": token("fg"),
+        "inverse-surface": token("fg"),
+        "on-fg": token("on-fg"),
+        "on-primary": token("on-fg"),
+        "on-primary-container": token("on-fg"),
+        "on-primary-fixed": token("on-fg"),
+        "on-secondary": token("on-fg"),
+        "on-tertiary": token("on-fg"),
+        "on-tertiary-container": token("on-fg"),
+        "inverse-on-surface": token("on-fg"),
+        "soft": token("soft"),
+        "secondary": token("soft"),
+        "tertiary": token("soft"),
+        "secondary-fixed-dim": token("soft"),
+        "tertiary-container": token("soft"),
+        "muted": token("muted"),
+        "on-surface-variant": token("muted"),
+        "faint": token("faint"),
+        "outline": token("faint"),
+        "background": token("background"),
+        "surface": token("background"),
+        "surface-dim": token("background"),
+        "surface-container-lowest": token("background"),
+        "card": token("card"),
+        "surface-container-low": token("card"),
+        "inset": token("inset"),
+        "surface-container": token("inset"),
+        "raised": token("raised"),
+        "surface-container-high": token("raised"),
+        "secondary-container": token("raised"),
+        "surface-bright": token("raised"),
+        "surface-container-highest": token("raised-more"),
+        "surface-variant": token("raised-more"),
+        "raised-more": token("raised-more"),
+        "line": token("line"),
+        "outline-variant": token("line"),
+        "error": token("error"),
+        "on-error-container": token("error"),
+        "error-container": token("error-container"),
+        // Older pages still name these hues; the brand has no accent colour
+        purple: colors.neutral,
+        violet: colors.neutral,
+        fuchsia: colors.neutral,
+        pink: colors.neutral,
+        indigo: colors.neutral,
+        orange: colors.neutral
       },
+      // Status text darkens in light mode so it stays readable on white
+      textColor: Object.fromEntries([
+        ...["green", "emerald", "teal"].map((name) => [name, status("good")]),
+        ...["amber", "yellow"].map((name) => [name, status("warn")]),
+        ...["red", "rose"].map((name) => [name, status("bad")]),
+        ...["blue", "sky", "cyan"].map((name) => [name, status("info")]),
+        ...["zinc", "gray", "neutral", "purple", "violet", "fuchsia", "pink", "indigo", "orange"].map((name) => [name, {
+          300: token("soft"), 400: token("muted"), 500: token("faint"),
+        }]),
+      ]),
       borderRadius: {
         "DEFAULT": "1rem",
         "lg": "2rem",
@@ -74,9 +100,10 @@ export default {
         "margin-desktop": "64px"
       },
       fontFamily: {
-        sans: ["Inter", "Plus Jakarta Sans", "sans-serif"],
-        poppins: ["Poppins", "sans-serif"],
-        inter: ["Inter", "sans-serif"]
+        // The older pages ask for poppins and inter by name; the whole site now uses one typeface
+        sans: ["Switzer", "Helvetica Neue", "Arial", "sans-serif"],
+        poppins: ["Switzer", "Helvetica Neue", "Arial", "sans-serif"],
+        inter: ["Switzer", "Helvetica Neue", "Arial", "sans-serif"]
       }
     },
   },

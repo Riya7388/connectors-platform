@@ -20,9 +20,17 @@ import type {
 } from "../types/polls";
 import { FileUpload } from "../components/FileUpload";
 import { getSignedUrl } from "../lib/storage";
+import { downloadCsv } from "../lib/csv";
 import { AdminPaidSpeakers } from "../components/admin/AdminPaidSpeakers";
 import { AdminPayouts } from "../components/admin/AdminPayouts";
 import { AdminRequests } from "../components/admin/AdminRequests";
+import { AdminMentorApplications } from "../components/admin/AdminMentorApplications";
+import { AdminCleanup } from "../components/admin/AdminCleanup";
+import { AdminResources } from "../components/admin/AdminResources";
+import { AdminReports } from "../components/admin/AdminReports";
+import { AdminSubmissions } from "../components/admin/AdminSubmissions";
+import { safeHttpsUrl } from "../lib/links";
+import { scheduleProblem, todayIST } from "../lib/schedule";
 import { 
   Plus, 
   Edit3, 
@@ -120,7 +128,6 @@ interface SessionFormData {
   cover_image_url: string;
   status: SessionStatus;
   recording_url: string;
-  resource_summary: string;
 }
 
 const initialSessionFormData: SessionFormData = {
@@ -137,7 +144,6 @@ const initialSessionFormData: SessionFormData = {
   cover_image_url: "",
   status: "upcoming",
   recording_url: "",
-  resource_summary: "",
 };
 
 // ---------------------------------------------------------------------------
@@ -161,8 +167,39 @@ const initialPollFormData: PollFormData = {
   options: ["", ""],
 };
 
+const ADMIN_MENU: { label: string; items: { id: AdminSection; label: string; icon: typeof Video }[] }[] = [
+  { label: "Mentorship", items: [
+    { id: "applications", label: "Mentor applications", icon: Check },
+    { id: "submissions", label: "Mentor proposals", icon: Lightbulb },
+    { id: "requests", label: "Session requests", icon: Inbox },
+    { id: "reports", label: "Issue reports", icon: ShieldAlert },
+    { id: "recently-edited", label: "Edited profiles", icon: Edit3 },
+    { id: "cleanup", label: "Clean up", icon: Archive },
+  ] },
+  { label: "Workshops and content", items: [
+    { id: "sessions", label: "Workshops", icon: Video },
+    { id: "registrations", label: "Registrations", icon: ClipboardList },
+    { id: "speakers", label: "Speakers", icon: Users },
+    { id: "resources", label: "Resource library", icon: Layers },
+    { id: "polls", label: "Polls and ideas", icon: BarChart2 },
+  ] },
+  { label: "Payments", items: [
+    { id: "paid-speakers", label: "Paid speakers", icon: Sparkles },
+    { id: "payouts", label: "Payouts", icon: IndianRupee },
+  ] },
+];
+
+type AdminSection =
+  | "applications" | "submissions" | "reports" | "requests" | "sessions" | "registrations" | "speakers" | "resources"
+  | "polls" | "recently-edited" | "paid-speakers" | "payouts" | "cleanup";
+
+// Everything the admin table needs. meet_link is private and is loaded separately.
+const SESSION_COLUMNS = "id, title, description, speaker_id, session_date, start_time, duration_minutes, access_type, price_amount, capacity, cover_image_url, status, recording_url, created_at, updated_at";
+
 export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
-  const [adminSection, setAdminSection] = useState<"speakers" | "sessions" | "registrations" | "polls" | "recently-edited" | "paid-speakers" | "payouts" | "requests">("sessions");
+  const [adminSection, setAdminSection] = useState<AdminSection>("applications");
+  const [toDo, setToDo] = useState<Partial<Record<AdminSection, number>>>({});
+  const [registrationSearch, setRegistrationSearch] = useState("");
   
   // Paid mentors list for linking to speaker profiles
   const [paidMentorsList, setPaidMentorsList] = useState<{ id: string; full_name: string }[]>([]);
@@ -227,8 +264,20 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
       fetchPolls();
       fetchSuggestions();
       fetchRecentlyEditedMentors();
+      fetchToDo();
     }
   }, [isAdmin]);
+
+  // What is waiting for an admin, shown in the menu.
+  const fetchToDo = async () => {
+    const [applications, reviews, submissions, reports] = await Promise.all([
+      supabase.from("mentors").select("id", { count: "exact", head: true }).eq("application_status", "pending").eq("is_archived", false),
+      supabase.from("booking_requests").select("id", { count: "exact", head: true }).eq("needs_review", true),
+      supabase.from("mentor_submissions").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase.from("session_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
+    ]);
+    setToDo({ applications: applications.count || 0, requests: reviews.count || 0, submissions: submissions.count || 0, reports: reports.count || 0 });
+  };
 
   // ---------------------------------------------------------------------------
   // Data Fetching
@@ -262,9 +311,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         for (const proofUrl of selectedEditedMentor.achievement_proof_urls) {
           if (proofUrl) {
             const signed = await getSignedUrl("achievement-proofs", proofUrl, 3600);
-            if (signed) {
-              urls[proofUrl] = signed;
-            }
+            urls[proofUrl] = signed;
           }
         }
         if (isMounted) {
@@ -314,7 +361,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
       const { data, error } = await supabase
         .from("workshop_sessions")
         .select(`
-          *,
+          ${SESSION_COLUMNS},
           speaker:speakers(
             id,
             full_name,
@@ -327,7 +374,10 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         .order("start_time", { ascending: false });
 
       if (error) throw error;
-      setSessions((data as unknown as WorkshopSession[]) || []);
+      const { data: links, error: linksError } = await supabase.rpc("admin_get_workshop_links");
+      if (linksError) throw linksError;
+      const linkOf = new Map((links || []).map((l: { id: string; meet_link: string | null }) => [l.id, l.meet_link]));
+      setSessions(((data as unknown as WorkshopSession[]) || []).map((s) => ({ ...s, meet_link: linkOf.get(s.id) as string | null })));
     } catch (err: any) {
       console.error("Error fetching sessions:", err);
       setErrorMsg("Failed to load sessions.");
@@ -491,6 +541,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
       setErrorMsg("Please provide at least 2 non-empty poll options.");
       return;
     }
+    const savedOptions = editingPollId ? (pollOptionsMap[editingPollId] || []).map((o) => o.label.trim()) : [];
+    const optionsChanged = JSON.stringify(savedOptions) !== JSON.stringify(validOptions);
+    if (editingPollId && optionsChanged && pollVotesMap[editingPollId]?.length) {
+      setErrorMsg("People have already voted, so the options can't change. Close this poll and create a new one instead.");
+      return;
+    }
 
     setSubmitting(true);
     setErrorMsg(null);
@@ -512,17 +568,20 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
         if (pollErr) throw pollErr;
 
-        // Delete old options and re-insert
-        await supabase.from("poll_options").delete().eq("poll_id", editingPollId);
+        // Votes belong to an option, so replacing the options would lose them.
+        if (optionsChanged) {
+          const { error: delErr } = await supabase.from("poll_options").delete().eq("poll_id", editingPollId);
+          if (delErr) throw delErr;
 
-        const optionsToInsert = validOptions.map((label, idx) => ({
-          poll_id: editingPollId,
-          label,
-          sort_order: idx,
-        }));
+          const optionsToInsert = validOptions.map((label, idx) => ({
+            poll_id: editingPollId,
+            label,
+            sort_order: idx,
+          }));
 
-        const { error: optErr } = await supabase.from("poll_options").insert(optionsToInsert);
-        if (optErr) throw optErr;
+          const { error: optErr } = await supabase.from("poll_options").insert(optionsToInsert);
+          if (optErr) throw optErr;
+        }
 
         setSuccessMsg("Poll updated successfully!");
       } else {
@@ -595,21 +654,11 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
     const votes = pollVotesMap[poll.id] || [];
     const total = votes.length;
 
-    const headers = ["Option", "Votes Count", "Percentage"];
     const rows = options.map((opt) => {
       const count = votes.filter((v) => v.option_id === opt.id).length;
-      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-      return [`"${opt.label.replace(/"/g, '""')}"`, count, `${pct}%`];
+      return [opt.label, count, `${total > 0 ? Math.round((count / total) * 100) : 0}%`];
     });
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `poll_${poll.id.slice(0, 8)}_results.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`poll_${poll.id.slice(0, 8)}_results.csv`, ["Option", "Votes Count", "Percentage"], rows);
   };
 
   const handleUpdateSuggestionStatus = async (id: string, status: SuggestionStatus) => {
@@ -623,24 +672,11 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
   };
 
   const handleExportSuggestionsCSV = () => {
-    const headers = ["Title", "Category", "Why Helpful", "Submitter Email", "Status", "Created At"];
-    const rows = suggestions.map((s) => [
-      `"${(s.title || "").replace(/"/g, '""')}"`,
-      `"${(s.category || "").replace(/"/g, '""')}"`,
-      `"${(s.why_helpful || "").replace(/"/g, '""')}"`,
-      `"${(s.email || "").replace(/"/g, '""')}"`,
-      s.status,
-      s.created_at,
-    ]);
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `topic_suggestions_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(
+      `topic_suggestions_${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Title", "Category", "Why Helpful", "Submitter Email", "Status", "Created At"],
+      suggestions.map((s) => [s.title, s.category, s.why_helpful, s.email, s.status, s.created_at]),
+    );
   };
 
   // ---------------------------------------------------------------------------
@@ -830,7 +866,6 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
       cover_image_url: session.cover_image_url || "",
       status: session.status || "upcoming",
       recording_url: session.recording_url || "",
-      resource_summary: session.resource_summary || "",
     });
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -853,6 +888,22 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
     if (!sessionFormData.start_time) {
       setErrorMsg("Start time is required.");
       return;
+    }
+
+    const original = sessions.find((s) => s.id === editingSessionId);
+    const moved = original?.session_date !== sessionFormData.session_date || original?.start_time?.slice(0, 5) !== sessionFormData.start_time.slice(0, 5);
+    if (sessionFormData.status === "upcoming" && moved) {
+      const problem = scheduleProblem(sessionFormData.session_date, sessionFormData.start_time);
+      if (problem) {
+        setErrorMsg(problem);
+        return;
+      }
+    }
+    for (const [label, link] of [["meeting", sessionFormData.meet_link], ["recording", sessionFormData.recording_url]]) {
+      if (link.trim() && !safeHttpsUrl(link)) {
+        setErrorMsg(`Paste the full ${label} link, starting with https://`);
+        return;
+      }
     }
 
     // Convert price to paise (rupees * 100)
@@ -882,7 +933,6 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         cover_image_url: sessionFormData.cover_image_url || null,
         status: sessionFormData.status,
         recording_url: sessionFormData.recording_url.trim() || null,
-        resource_summary: sessionFormData.resource_summary.trim() || null,
         updated_at: new Date().toISOString(),
       };
 
@@ -924,7 +974,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
       await fetchSessions();
     } catch (err: any) {
       console.error("Error deleting session:", err);
-      setErrorMsg("Failed to delete session.");
+      setErrorMsg(err.message || "Failed to delete session.");
+      setDeletingSession(null);
     } finally {
       setDeletingLoading(false);
     }
@@ -936,8 +987,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
   });
 
   const filteredRegistrations = registrations.filter((r) => {
-    if (selectedSessionFilter === "all") return true;
-    return r.session_id === selectedSessionFilter;
+    if (selectedSessionFilter !== "all" && r.session_id !== selectedSessionFilter) return false;
+    const query = registrationSearch.trim().toLowerCase();
+    return !query || [r.full_name, r.email, r.phone].some((v) => (v || "").toLowerCase().includes(query));
   });
 
   const nitCount = filteredRegistrations.filter((r) => r.is_nit_verified).length;
@@ -945,12 +997,6 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
   const handleExportCSV = () => {
     if (filteredRegistrations.length === 0) return;
-
-    const escapeCsv = (val: any) => {
-      if (val === null || val === undefined) return '""';
-      const s = String(val).replace(/"/g, '""');
-      return `"${s}"`;
-    };
 
     const headers = [
       "Full Name",
@@ -967,167 +1013,53 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
     ];
 
     const rows = filteredRegistrations.map((r) => [
-      escapeCsv(r.full_name),
-      escapeCsv(r.email),
-      escapeCsv(r.phone),
-      escapeCsv(r.year_or_class),
-      escapeCsv(r.is_nit_verified ? "Yes" : "No"),
-      escapeCsv(r.payment_status),
-      escapeCsv(r.amount_paid),
-      escapeCsv(r.question_for_speaker),
-      escapeCsv(r.session?.title || (sessions.find(s => s.id === r.session_id)?.title || "")),
-      escapeCsv(r.session?.session_date || (sessions.find(s => s.id === r.session_id)?.session_date || "")),
-      escapeCsv(r.registered_at)
+      r.full_name,
+      r.email,
+      r.phone,
+      r.year_or_class,
+      r.is_nit_verified ? "Yes" : "No",
+      r.payment_status,
+      r.amount_paid,
+      r.question_for_speaker,
+      r.session?.title || (sessions.find(s => s.id === r.session_id)?.title || ""),
+      r.session?.session_date || (sessions.find(s => s.id === r.session_id)?.session_date || ""),
+      r.registered_at
     ]);
-
-    const csvContent = [headers.join(","), ...rows.map(row => row.join(","))].join("\r\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
 
     const selectedSessionObj = sessions.find(s => s.id === selectedSessionFilter);
     const filenameSlug = selectedSessionObj
       ? selectedSessionObj.title.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 30)
       : "all_sessions";
 
-    link.setAttribute("href", url);
-    link.setAttribute("download", `session_registrations_${filenameSlug}_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadCsv(`session_registrations_${filenameSlug}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
-  if (!isAdmin) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center bg-[#09090B] text-white">
-        <div className="w-16 h-16 rounded-2xl bg-[#141417] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-red-400 mb-4 shadow-xl">
-          <ShieldAlert size={32} />
-        </div>
-        <h2 className="text-2xl font-bold mb-2">Not Authorised</h2>
-        <p className="text-[#A1A1AA] max-w-md mb-6">
-          You do not have administrative privileges to view this section.
-        </p>
-        <button
-          onClick={() => setActiveTab("home")}
-          className="px-6 py-2.5 rounded-xl font-semibold text-sm bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-white hover:border-[rgba(255,255,255,0.24)] transition-all"
-        >
-          Return to Home
-        </button>
-      </div>
-    );
-  }
+  if (!isAdmin) return null;
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-white py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-background text-fg py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-8">
         {/* Admin Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(255,255,255,0.08)] pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-fg/[0.08] pb-6">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[rgba(168,85,247,0.15)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]">
+              <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-fg/15 text-fg border border-fg/30">
                 Admin Console
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-white">
-              Workshop Management
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-fg">
+              {ADMIN_MENU.flatMap((group) => group.items).find((item) => item.id === adminSection)?.label}
             </h1>
-            <p className="text-sm text-[#A1A1AA] mt-1">
-              Manage workshop sessions, schedules, speaker profiles, and live links.
-            </p>
           </div>
 
-          {/* Section Switcher & Action Button */}
+          {/* Action for the open section */}
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex bg-[#141417] p-1 rounded-xl border border-[rgba(255,255,255,0.08)]">
-              <button
-                onClick={() => setAdminSection("sessions")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "sessions"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <Video size={14} /> Sessions ({sessions.length})
-              </button>
-              <button
-                onClick={() => setAdminSection("speakers")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "speakers"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <Users size={14} /> Speakers ({speakers.length})
-              </button>
-              <button
-                onClick={() => setAdminSection("registrations")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "registrations"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <ClipboardList size={14} /> Registrations ({registrations.length})
-              </button>
-              <button
-                onClick={() => setAdminSection("polls")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "polls"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <BarChart2 size={14} /> Polls & Ideas ({polls.length})
-              </button>
-              <button
-                onClick={() => setAdminSection("recently-edited")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "recently-edited"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <Edit3 size={14} /> Recently Edited Profiles ({recentlyEditedMentors.length})
-              </button>
-              <button
-                onClick={() => setAdminSection("paid-speakers")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "paid-speakers"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <Sparkles size={14} className="text-[#FF9D2E]" /> Paid Speakers
-              </button>
-              <button
-                onClick={() => setAdminSection("payouts")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "payouts"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <IndianRupee size={14} className="text-emerald-400" /> Payouts
-              </button>
-              <button
-                onClick={() => setAdminSection("requests")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  adminSection === "requests"
-                    ? "bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white"
-                }`}
-              >
-                <Inbox size={14} className="text-[#FF2D8F]" /> Requests
-              </button>
-            </div>
-
             {adminSection === "sessions" ? (
               <button
                 onClick={handleOpenCreateSession}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-on-fg shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
                 style={{
-                  background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                  background: "rgb(var(--fg))"
                 }}
               >
                 <Plus size={18} />
@@ -1136,9 +1068,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
             ) : adminSection === "speakers" ? (
               <button
                 onClick={handleOpenCreateSpeaker}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-on-fg shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
                 style={{
-                  background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                  background: "rgb(var(--fg))"
                 }}
               >
                 <Plus size={18} />
@@ -1150,7 +1082,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   <button
                     onClick={handleExportSuggestionsCSV}
                     disabled={suggestions.length === 0}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] hover:bg-[#25252b] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-fg shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] bg-inset border border-fg/[0.12] hover:bg-raised disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Download size={16} />
                     Export CSV
@@ -1158,9 +1090,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 ) : (
                   <button
                     onClick={handleOpenCreatePoll}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-on-fg shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "rgb(var(--fg))"
                     }}
                   >
                     <Plus size={18} />
@@ -1172,7 +1104,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
               <button
                 onClick={fetchRecentlyEditedMentors}
                 disabled={recentlyEditedLoading}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] hover:bg-[#25252b] disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-fg shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] bg-inset border border-fg/[0.12] hover:bg-raised disabled:opacity-50 cursor-pointer"
               >
                 <Clock size={16} />
                 Refresh
@@ -1181,9 +1113,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
               <button
                 onClick={handleExportCSV}
                 disabled={filteredRegistrations.length === 0}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-on-fg shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 style={{
-                  background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                  background: "rgb(var(--fg))"
                 }}
               >
                 <Download size={18} />
@@ -1192,6 +1124,34 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
             ) : null}
           </div>
         </div>
+
+        <nav aria-label="Admin sections" className="grid gap-3 md:grid-cols-3">
+          {ADMIN_MENU.map((group) => (
+            <div key={group.label} className="bg-card border border-fg/[0.08] rounded-2xl p-3">
+              <p className="px-2 pb-2 text-xs font-semibold text-muted">{group.label}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {group.items.map(({ id, label, icon: Icon }) => {
+                  const waiting = toDo[id] || 0;
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => { setErrorMsg(null); setAdminSection(id); }}
+                      aria-current={adminSection === id ? "page" : undefined}
+                      className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                        adminSection === id ? "bg-fg text-on-fg" : "text-fg hover:bg-inset"
+                      }`}
+                    >
+                      <Icon size={14} /> {label}
+                      {waiting > 0 && (
+                        <span aria-label={`${waiting} waiting`} className="min-w-5 px-1.5 py-0.5 rounded-full bg-amber-400 text-black text-[11px] leading-none text-center">{waiting}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
 
         {/* Global Feedback Messages */}
         {errorMsg && (
@@ -1220,8 +1180,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     onClick={() => setSessionFilter(st)}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
                       sessionFilter === st
-                        ? "bg-[rgba(168,85,247,0.15)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]"
-                        : "bg-[#141417] text-[#A1A1AA] border border-[rgba(255,255,255,0.08)] hover:text-white"
+                        ? "bg-fg/15 text-fg border border-fg/30"
+                        : "bg-card text-muted border border-fg/[0.08] hover:text-fg"
                     }`}
                   >
                     {st}
@@ -1229,23 +1189,23 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 ))}
               </div>
 
-              <span className="text-xs text-[#71717A]">
+              <span className="text-xs text-faint">
                 Showing {filteredSessions.length} sessions
               </span>
             </div>
 
             {sessionsLoading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
-                <p className="text-sm text-[#A1A1AA]">Loading sessions...</p>
+                <Loader2 className="w-8 h-8 animate-spin text-fg" />
+                <p className="text-sm text-muted">Loading sessions...</p>
               </div>
             ) : filteredSessions.length === 0 ? (
-              <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#A855F7] mx-auto mb-4">
+              <div className="bg-card border border-fg/[0.08] rounded-2xl p-12 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-inset border border-fg/[0.08] flex items-center justify-center text-fg mx-auto mb-4">
                   <Video size={30} />
                 </div>
-                <h3 className="text-lg font-bold text-white mb-1">No sessions found</h3>
-                <p className="text-sm text-[#A1A1AA] max-w-sm mx-auto mb-6">
+                <h3 className="text-lg font-bold text-fg mb-1">No sessions found</h3>
+                <p className="text-sm text-muted max-w-sm mx-auto mb-6">
                   {sessionFilter === "all"
                     ? "Get started by creating your first workshop session."
                     : `No sessions found matching "${sessionFilter}".`}
@@ -1253,9 +1213,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 {sessionFilter === "all" && (
                   <button
                     onClick={handleOpenCreateSession}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-on-fg"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "rgb(var(--fg))"
                     }}
                   >
                     <Plus size={18} /> Create First Session
@@ -1271,7 +1231,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   return (
                     <div
                       key={session.id}
-                      className="bg-[#141417] border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.16)] transition-all rounded-2xl p-5 flex flex-col justify-between space-y-4"
+                      className="bg-card border border-fg/[0.08] hover:border-fg/[0.16] transition-all rounded-2xl p-5 flex flex-col justify-between space-y-4"
                     >
                       <div className="space-y-3">
                         {/* Top Status & Access row */}
@@ -1281,8 +1241,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                               session.access_type === "free_for_all"
                                 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                                 : session.access_type === "paid_for_all"
-                                ? "bg-amber-500/10 text-[#FF9D2E] border-amber-500/30"
-                                : "bg-[rgba(168,85,247,0.1)] text-[#A855F7] border-[rgba(168,85,247,0.25)]"
+                                ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                                : "bg-fg/10 text-fg border-fg/25"
                             }`}
                           >
                             {session.access_type === "free_for_all"
@@ -1308,26 +1268,26 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         </div>
 
                         {/* Title */}
-                        <h4 className="font-bold text-base text-white line-clamp-2 leading-snug">
+                        <h4 className="font-bold text-base text-fg line-clamp-2 leading-snug">
                           {session.title}
                         </h4>
 
                         {/* Schedule & Duration */}
-                        <div className="space-y-1.5 text-xs text-[#A1A1AA] pt-1">
+                        <div className="space-y-1.5 text-xs text-muted pt-1">
                           <div className="flex items-center gap-1.5">
-                            <Calendar size={13} className="text-[#FF9D2E]" />
+                            <Calendar size={13} className="text-amber-400" />
                             <span>{session.session_date} at {session.start_time.substring(0, 5)} IST</span>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <Clock size={13} className="text-[#FF2D8F]" />
+                            <Clock size={13} className="text-soft" />
                             <span>{session.duration_minutes} minutes duration</span>
                           </div>
                         </div>
 
                         {/* Speaker info */}
                         {session.speaker ? (
-                          <div className="flex items-center gap-2.5 pt-2 border-t border-[rgba(255,255,255,0.06)]">
-                            <div className="w-7 h-7 rounded-full bg-[#1C1C21] overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold text-[#A855F7]">
+                          <div className="flex items-center gap-2.5 pt-2 border-t border-fg/[0.06]">
+                            <div className="w-7 h-7 rounded-full bg-inset overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold text-fg">
                               {session.speaker.photo_url ? (
                                 <img src={session.speaker.photo_url} alt="" className="w-full h-full object-cover" />
                               ) : (
@@ -1335,12 +1295,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs font-bold text-white truncate">{session.speaker.full_name}</p>
-                              <p className="text-[11px] text-[#71717A] truncate">{session.speaker.headline || session.speaker.speaker_type}</p>
+                              <p className="text-xs font-bold text-fg truncate">{session.speaker.full_name}</p>
+                              <p className="text-[11px] text-faint truncate">{session.speaker.headline || session.speaker.speaker_type}</p>
                             </div>
                           </div>
                         ) : (
-                          <div className="text-[11px] text-[#71717A] italic pt-1">
+                          <div className="text-[11px] text-faint italic pt-1">
                             No speaker assigned
                           </div>
                         )}
@@ -1373,7 +1333,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                           }
 
                           return (
-                            <div className="flex items-center gap-1.5 text-[11px] text-[#71717A] bg-[#1C1C21] px-2.5 py-1 rounded-lg border border-[rgba(255,255,255,0.06)]">
+                            <div className="flex items-center gap-1.5 text-[11px] text-faint bg-inset px-2.5 py-1 rounded-lg border border-fg/[0.06]">
                               <AlertCircle size={12} />
                               <span>No Meet link yet</span>
                             </div>
@@ -1382,11 +1342,11 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       </div>
 
                       {/* Actions */}
-                      <div className="pt-3 border-t border-[rgba(255,255,255,0.08)] flex items-center justify-end gap-2">
+                      <div className="pt-3 border-t border-fg/[0.08] flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => handleOpenEditSession(session)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-[#1C1C21] text-[#A855F7] hover:bg-[rgba(168,85,247,0.15)] border border-[rgba(255,255,255,0.08)] transition-colors"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-inset text-fg hover:bg-fg/15 border border-fg/[0.08] transition-colors"
                         >
                           <Edit3 size={14} /> Edit Session
                         </button>
@@ -1394,7 +1354,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         <button
                           type="button"
                           onClick={() => setDeletingSession(session)}
-                          className="p-2 rounded-xl text-xs font-semibold bg-[#1C1C21] text-red-400 hover:bg-red-500/15 border border-[rgba(255,255,255,0.08)] transition-colors"
+                          className="p-2 rounded-xl text-xs font-semibold bg-inset text-red-400 hover:bg-red-500/15 border border-fg/[0.08] transition-colors"
                           title="Delete Session"
                         >
                           <Trash2 size={15} />
@@ -1415,23 +1375,23 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
           <div className="space-y-6">
             {speakersLoading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
-                <p className="text-sm text-[#A1A1AA]">Loading speakers...</p>
+                <Loader2 className="w-8 h-8 animate-spin text-fg" />
+                <p className="text-sm text-muted">Loading speakers...</p>
               </div>
             ) : speakers.length === 0 ? (
-              <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#A855F7] mx-auto mb-4">
+              <div className="bg-card border border-fg/[0.08] rounded-2xl p-12 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-inset border border-fg/[0.08] flex items-center justify-center text-fg mx-auto mb-4">
                   <Users size={30} />
                 </div>
-                <h3 className="text-lg font-bold text-white mb-1">No speakers yet</h3>
-                <p className="text-sm text-[#A1A1AA] max-w-sm mx-auto mb-6">
+                <h3 className="text-lg font-bold text-fg mb-1">No speakers yet</h3>
+                <p className="text-sm text-muted max-w-sm mx-auto mb-6">
                   Get started by adding your first speaker profile for upcoming workshops.
                 </p>
                 <button
                   onClick={handleOpenCreateSpeaker}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-on-fg"
                   style={{
-                    background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                    background: "rgb(var(--fg))"
                   }}
                 >
                   <Plus size={18} /> Add First Speaker
@@ -1442,13 +1402,13 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 {speakers.map((spk) => (
                   <div
                     key={spk.id}
-                    className="bg-[#141417] border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.16)] transition-all rounded-2xl p-5 flex flex-col justify-between space-y-4"
+                    className="bg-card border border-fg/[0.08] hover:border-fg/[0.16] transition-all rounded-2xl p-5 flex flex-col justify-between space-y-4"
                   >
                     <div className="space-y-3">
                       {/* Top info row */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-full overflow-hidden bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] shrink-0 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-full overflow-hidden bg-inset border border-fg/[0.12] shrink-0 flex items-center justify-center">
                             {spk.photo_url ? (
                               <img
                                 src={spk.photo_url}
@@ -1456,16 +1416,16 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <span className="text-base font-bold text-[#A855F7]">
+                              <span className="text-base font-bold text-fg">
                                 {spk.full_name.charAt(0).toUpperCase()}
                               </span>
                             )}
                           </div>
                           <div>
-                            <h4 className="font-bold text-base text-white line-clamp-1">
+                            <h4 className="font-bold text-base text-fg line-clamp-1">
                               {spk.full_name}
                             </h4>
-                            <p className="text-xs text-[#A1A1AA] line-clamp-1">
+                            <p className="text-xs text-muted line-clamp-1">
                               {spk.headline || "No headline"}
                             </p>
                           </div>
@@ -1484,16 +1444,16 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                       {/* Metadata Chips */}
                       <div className="flex flex-wrap gap-1.5 pt-1">
-                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#1C1C21] text-[#A1A1AA] capitalize border border-[rgba(255,255,255,0.08)]">
+                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-inset text-muted capitalize border border-fg/[0.08]">
                           {spk.speaker_type}
                         </span>
                         {spk.batch_year && (
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[rgba(168,85,247,0.1)] text-[#A855F7] border border-[rgba(168,85,247,0.2)]">
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-fg/10 text-fg border border-fg/20">
                             Batch {spk.batch_year}
                           </span>
                         )}
                         {spk.current_company && (
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#1C1C21] text-white border border-[rgba(255,255,255,0.08)]">
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-inset text-fg border border-fg/[0.08]">
                             {spk.current_company}
                           </span>
                         )}
@@ -1501,11 +1461,11 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     </div>
 
                     {/* Actions */}
-                    <div className="pt-3 border-t border-[rgba(255,255,255,0.08)] flex items-center justify-between gap-2">
+                    <div className="pt-3 border-t border-fg/[0.08] flex items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => setActiveTab(`speaker-profile/${spk.id}`)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-[#1C1C21] text-[#A1A1AA] hover:text-white hover:border-[rgba(255,255,255,0.2)] border border-[rgba(255,255,255,0.08)] transition-colors"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-inset text-muted hover:text-fg hover:border-fg/20 border border-fg/[0.08] transition-colors"
                       >
                         <Eye size={14} /> Preview
                       </button>
@@ -1513,7 +1473,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       <button
                         type="button"
                         onClick={() => handleOpenEditSpeaker(spk)}
-                        className="p-2 rounded-xl text-xs font-semibold bg-[#1C1C21] text-[#A855F7] hover:bg-[rgba(168,85,247,0.15)] border border-[rgba(255,255,255,0.08)] transition-colors"
+                        className="p-2 rounded-xl text-xs font-semibold bg-inset text-fg hover:bg-fg/15 border border-fg/[0.08] transition-colors"
                         title="Edit Speaker"
                       >
                         <Edit3 size={15} />
@@ -1522,7 +1482,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       <button
                         type="button"
                         onClick={() => setDeletingSpeaker(spk)}
-                        className="p-2 rounded-xl text-xs font-semibold bg-[#1C1C21] text-red-400 hover:bg-red-500/15 border border-[rgba(255,255,255,0.08)] transition-colors"
+                        className="p-2 rounded-xl text-xs font-semibold bg-inset text-red-400 hover:bg-red-500/15 border border-fg/[0.08] transition-colors"
                         title="Delete Speaker"
                       >
                         <Trash2 size={15} />
@@ -1541,15 +1501,15 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         {adminSection === "registrations" && (
           <div className="space-y-6">
             {/* Filter & Refresh Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#141417] p-4 rounded-2xl border border-[rgba(255,255,255,0.08)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-4 rounded-2xl border border-fg/[0.08]">
               <div className="flex items-center gap-3 flex-1 max-w-md">
-                <label className="text-xs font-semibold text-[#A1A1AA] shrink-0">
+                <label className="text-xs font-semibold text-muted shrink-0">
                   Filter Session:
                 </label>
                 <select
                   value={selectedSessionFilter}
                   onChange={(e) => setSelectedSessionFilter(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-white text-xs font-medium focus:outline-none focus:border-[#A855F7]"
+                  className="w-full px-3.5 py-2 rounded-xl bg-inset border border-fg/[0.08] text-fg text-xs font-medium focus:outline-none focus:border-fg"
                 >
                   <option value="all">All Sessions ({sessions.length})</option>
                   {sessions.map((s) => (
@@ -1559,11 +1519,19 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   ))}
                 </select>
               </div>
+              <input
+                type="search"
+                aria-label="Search registrations"
+                placeholder="Name, email or phone"
+                value={registrationSearch}
+                onChange={(e) => setRegistrationSearch(e.target.value)}
+                className="px-3.5 py-2 rounded-xl bg-inset border border-fg/[0.08] text-fg text-xs outline-none focus:border-fg"
+              />
 
               <div className="flex items-center gap-3">
                 <button
                   onClick={fetchRegistrations}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-[#A1A1AA] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-all flex items-center gap-1.5"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-inset border border-fg/[0.08] text-muted hover:text-fg hover:border-fg/20 transition-all flex items-center gap-1.5"
                 >
                   <Loader2 size={13} className={registrationsLoading ? "animate-spin" : ""} />
                   Refresh Data
@@ -1572,7 +1540,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 <button
                   onClick={handleExportCSV}
                   disabled={filteredRegistrations.length === 0}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-white hover:bg-[#25252b] transition-all flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-inset border border-fg/[0.12] text-fg hover:bg-raised transition-all flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Download size={13} />
                   Export CSV
@@ -1582,66 +1550,66 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
             {/* Metrics Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 space-y-1">
-                <p className="text-xs font-semibold text-[#A1A1AA] uppercase tracking-wider">
+              <div className="bg-card border border-fg/[0.08] rounded-2xl p-5 space-y-1">
+                <p className="text-xs font-semibold text-muted uppercase tracking-wider">
                   Total Registrations
                 </p>
-                <p className="text-2xl sm:text-3xl font-extrabold text-white">
+                <p className="text-2xl sm:text-3xl font-extrabold text-fg">
                   {filteredRegistrations.length}
                 </p>
-                <p className="text-[11px] text-[#71717A]">
+                <p className="text-[11px] text-faint">
                   {selectedSessionFilter === "all" ? "Across all sessions" : "For selected session"}
                 </p>
               </div>
 
-              <div className="bg-[#141417] border border-emerald-500/20 rounded-2xl p-5 space-y-1">
+              <div className="bg-card border border-emerald-500/20 rounded-2xl p-5 space-y-1">
                 <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                   <CheckCircle2 size={14} /> NIT Raipur Verified
                 </p>
                 <p className="text-2xl sm:text-3xl font-extrabold text-emerald-400">
                   {nitCount}
                 </p>
-                <p className="text-[11px] text-[#71717A]">
+                <p className="text-[11px] text-faint">
                   {filteredRegistrations.length > 0
                     ? `${Math.round((nitCount / filteredRegistrations.length) * 100)}% of registrants`
                     : "0%"}
                 </p>
               </div>
 
-              <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 space-y-1">
-                <p className="text-xs font-semibold text-[#A1A1AA] uppercase tracking-wider">
+              <div className="bg-card border border-fg/[0.08] rounded-2xl p-5 space-y-1">
+                <p className="text-xs font-semibold text-muted uppercase tracking-wider">
                   Non-NIT Attendees
                 </p>
-                <p className="text-2xl sm:text-3xl font-extrabold text-white">
+                <p className="text-2xl sm:text-3xl font-extrabold text-fg">
                   {nonNitCount}
                 </p>
-                <p className="text-[11px] text-[#71717A]">External participants</p>
+                <p className="text-[11px] text-faint">External participants</p>
               </div>
             </div>
 
             {/* Registrations Table */}
             {registrationsLoading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
-                <p className="text-sm text-[#A1A1AA]">Loading registrations...</p>
+                <Loader2 className="w-8 h-8 animate-spin text-fg" />
+                <p className="text-sm text-muted">Loading registrations...</p>
               </div>
             ) : filteredRegistrations.length === 0 ? (
-              <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#A855F7] mx-auto mb-4">
+              <div className="bg-card border border-fg/[0.08] rounded-2xl p-12 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-inset border border-fg/[0.08] flex items-center justify-center text-fg mx-auto mb-4">
                   <Users size={30} />
                 </div>
-                <h3 className="text-lg font-bold text-white mb-1">No registrations found</h3>
-                <p className="text-sm text-[#A1A1AA] max-w-sm mx-auto">
+                <h3 className="text-lg font-bold text-fg mb-1">No registrations found</h3>
+                <p className="text-sm text-muted max-w-sm mx-auto">
                   {selectedSessionFilter === "all"
                     ? "No users have registered for any sessions yet."
                     : "No users have registered for this session yet."}
                 </p>
               </div>
             ) : (
-              <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl overflow-hidden shadow-xl">
+              <div className="bg-card border border-fg/[0.08] rounded-2xl overflow-hidden shadow-xl">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-[#A1A1AA]">
-                    <thead className="bg-[#1C1C21] text-[#A1A1AA] uppercase font-bold text-[10px] tracking-wider border-b border-[rgba(255,255,255,0.08)]">
+                  <table className="w-full text-left text-xs text-muted">
+                    <thead className="bg-inset text-muted uppercase font-bold text-[10px] tracking-wider border-b border-fg/[0.08]">
                       <tr>
                         <th className="py-3.5 px-4">Name</th>
                         <th className="py-3.5 px-4">Email</th>
@@ -1653,16 +1621,16 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         <th className="py-3.5 px-4">Registered At</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[rgba(255,255,255,0.06)]">
+                    <tbody className="divide-y divide-fg/[0.06]">
                       {filteredRegistrations.map((reg) => (
-                        <tr key={reg.id} className="hover:bg-[#1C1C21]/50 transition-colors">
-                          <td className="py-3.5 px-4 font-semibold text-white whitespace-nowrap">
+                        <tr key={reg.id} className="hover:bg-inset/50 transition-colors">
+                          <td className="py-3.5 px-4 font-semibold text-fg whitespace-nowrap">
                             {reg.full_name}
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-[11px] text-white/80 whitespace-nowrap">
+                          <td className="py-3.5 px-4 font-mono text-[11px] text-fg/80 whitespace-nowrap">
                             {reg.email}
                           </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap text-white/90">
+                          <td className="py-3.5 px-4 whitespace-nowrap text-fg/90">
                             {reg.phone || "—"}
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
@@ -1672,7 +1640,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                 NIT Raipur
                               </span>
                             ) : (
-                              <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-medium text-[#71717A] bg-[#1C1C21] border border-[rgba(255,255,255,0.06)]">
+                              <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-medium text-faint bg-inset border border-fg/[0.06]">
                                 —
                               </span>
                             )}
@@ -1689,18 +1657,18 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                             </span>
                           </td>
                           {selectedSessionFilter === "all" && (
-                            <td className="py-3.5 px-4 max-w-[180px] truncate text-white" title={reg.session?.title || ""}>
+                            <td className="py-3.5 px-4 max-w-[180px] truncate text-fg" title={reg.session?.title || ""}>
                               {reg.session?.title || "—"}
                             </td>
                           )}
                           <td className="py-3.5 px-4 max-w-[220px] truncate" title={reg.question_for_speaker || ""}>
                             {reg.question_for_speaker ? (
-                              <span className="text-white/80">{reg.question_for_speaker}</span>
+                              <span className="text-fg/80">{reg.question_for_speaker}</span>
                             ) : (
-                              <span className="text-[#71717A]">—</span>
+                              <span className="text-faint">—</span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap text-[#71717A] text-[11px]">
+                          <td className="py-3.5 px-4 whitespace-nowrap text-faint text-[11px]">
                             {new Date(reg.registered_at).toLocaleDateString("en-IN", {
                               day: "numeric",
                               month: "short",
@@ -1725,14 +1693,14 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         {adminSection === "polls" && (
           <div className="space-y-6">
             {/* Sub-tab switcher: Polls vs Suggestions */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#141417] p-4 rounded-2xl border border-[rgba(255,255,255,0.08)]">
-              <div className="flex bg-[#1C1C21] p-1 rounded-xl border border-[rgba(255,255,255,0.08)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-4 rounded-2xl border border-fg/[0.08]">
+              <div className="flex bg-inset p-1 rounded-xl border border-fg/[0.08]">
                 <button
                   onClick={() => setPollAdminSubTab("polls")}
                   className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
                     pollAdminSubTab === "polls"
-                      ? "bg-[#141417] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                      : "text-[#A1A1AA] hover:text-white"
+                      ? "bg-card text-fg border border-fg/[0.12] shadow-sm"
+                      : "text-muted hover:text-fg"
                   }`}
                 >
                   <Vote size={14} /> Polls Console ({polls.length})
@@ -1741,8 +1709,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   onClick={() => setPollAdminSubTab("suggestions")}
                   className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
                     pollAdminSubTab === "suggestions"
-                      ? "bg-[#141417] text-white border border-[rgba(255,255,255,0.12)] shadow-sm"
-                      : "text-[#A1A1AA] hover:text-white"
+                      ? "bg-card text-fg border border-fg/[0.12] shadow-sm"
+                      : "text-muted hover:text-fg"
                   }`}
                 >
                   <Lightbulb size={14} /> Topic Suggestions ({suggestions.length})
@@ -1755,7 +1723,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     fetchPolls();
                     fetchSuggestions();
                   }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] text-[#A1A1AA] hover:text-white transition-all flex items-center gap-1.5"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-inset border border-fg/[0.08] text-muted hover:text-fg transition-all flex items-center gap-1.5"
                 >
                   <Loader2 size={13} className={pollsLoading || suggestionsLoading ? "animate-spin" : ""} />
                   Refresh
@@ -1775,8 +1743,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         onClick={() => setPollStatusFilter(st)}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
                           pollStatusFilter === st
-                            ? "bg-[rgba(168,85,247,0.15)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]"
-                            : "bg-[#141417] text-[#A1A1AA] border border-[rgba(255,255,255,0.08)] hover:text-white"
+                            ? "bg-fg/15 text-fg border border-fg/30"
+                            : "bg-card text-muted border border-fg/[0.08] hover:text-fg"
                         }`}
                       >
                         {st}
@@ -1784,30 +1752,30 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     ))}
                   </div>
 
-                  <span className="text-xs text-[#71717A]">
+                  <span className="text-xs text-faint">
                     Showing {polls.filter((p) => pollStatusFilter === "all" || p.status === pollStatusFilter).length} polls
                   </span>
                 </div>
 
                 {pollsLoading ? (
                   <div className="py-20 flex flex-col items-center justify-center gap-3">
-                    <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
-                    <p className="text-sm text-[#A1A1AA]">Loading polls...</p>
+                    <Loader2 className="w-8 h-8 animate-spin text-fg" />
+                    <p className="text-sm text-muted">Loading polls...</p>
                   </div>
                 ) : polls.filter((p) => pollStatusFilter === "all" || p.status === pollStatusFilter).length === 0 ? (
-                  <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center">
-                    <div className="w-16 h-16 rounded-2xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] flex items-center justify-center text-[#A855F7] mx-auto mb-4">
+                  <div className="bg-card border border-fg/[0.08] rounded-2xl p-12 text-center">
+                    <div className="w-16 h-16 rounded-2xl bg-inset border border-fg/[0.08] flex items-center justify-center text-fg mx-auto mb-4">
                       <Vote size={30} />
                     </div>
-                    <h3 className="text-lg font-bold text-white mb-1">No polls found</h3>
-                    <p className="text-sm text-[#A1A1AA] max-w-sm mx-auto mb-6">
+                    <h3 className="text-lg font-bold text-fg mb-1">No polls found</h3>
+                    <p className="text-sm text-muted max-w-sm mx-auto mb-6">
                       Create a community poll to gather topic preferences and feedback.
                     </p>
                     <button
                       onClick={handleOpenCreatePoll}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-lg"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-on-fg shadow-lg"
                       style={{
-                        background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                        background: "rgb(var(--fg))"
                       }}
                     >
                       <Plus size={16} /> Create Poll
@@ -1825,7 +1793,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         return (
                           <div
                             key={poll.id}
-                            className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-6 space-y-5 flex flex-col justify-between"
+                            className="bg-card border border-fg/[0.08] rounded-2xl p-6 space-y-5 flex flex-col justify-between"
                           >
                             <div className="space-y-3">
                               {/* Badges */}
@@ -1846,30 +1814,30 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                   </span>
 
                                   {poll.nit_only && (
-                                    <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-[rgba(168,85,247,0.1)] text-[#A855F7] border border-[rgba(168,85,247,0.25)] flex items-center gap-1">
+                                    <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-fg/10 text-fg border border-fg/25 flex items-center gap-1">
                                       <GraduationCap size={12} /> NIT Only
                                     </span>
                                   )}
                                 </div>
 
-                                <span className="text-xs text-[#71717A]">
+                                <span className="text-xs text-faint">
                                   {totalVotes} {totalVotes === 1 ? "vote" : "votes"}
                                 </span>
                               </div>
 
                               <div>
-                                <h4 className="text-base font-bold text-white line-clamp-2">
+                                <h4 className="text-base font-bold text-fg line-clamp-2">
                                   {poll.question}
                                 </h4>
                                 {poll.subtitle && (
-                                  <p className="text-xs text-[#A1A1AA] mt-0.5 line-clamp-1">
+                                  <p className="text-xs text-muted mt-0.5 line-clamp-1">
                                     {poll.subtitle}
                                   </p>
                                 )}
                               </div>
 
                               {/* Options Breakdown */}
-                              <div className="space-y-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">
+                              <div className="space-y-2 pt-2 border-t border-fg/[0.06]">
                                 {options.map((opt) => {
                                   const optVotes = votes.filter((v) => v.option_id === opt.id).length;
                                   const pct = totalVotes > 0 ? Math.round((optVotes / totalVotes) * 100) : 0;
@@ -1877,17 +1845,17 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                   return (
                                     <div key={opt.id} className="space-y-1">
                                       <div className="flex items-center justify-between text-xs">
-                                        <span className="text-[#A1A1AA] truncate pr-2">{opt.label}</span>
-                                        <span className="text-white font-medium shrink-0">
+                                        <span className="text-muted truncate pr-2">{opt.label}</span>
+                                        <span className="text-fg font-medium shrink-0">
                                           {pct}% ({optVotes})
                                         </span>
                                       </div>
-                                      <div className="h-1.5 w-full bg-[#1C1C21] rounded-full overflow-hidden">
+                                      <div className="h-1.5 w-full bg-inset rounded-full overflow-hidden">
                                         <div
                                           className="h-full rounded-full"
                                           style={{
                                             width: `${pct}%`,
-                                            background: "linear-gradient(90deg, #A855F7 0%, #FF2D8F 100%)"
+                                            background: "rgb(var(--fg))"
                                           }}
                                         />
                                       </div>
@@ -1898,12 +1866,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                             </div>
 
                             {/* Actions footer */}
-                            <div className="pt-3 border-t border-[rgba(255,255,255,0.08)] flex items-center justify-between gap-2 flex-wrap">
+                            <div className="pt-3 border-t border-fg/[0.08] flex items-center justify-between gap-2 flex-wrap">
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditPoll(poll)}
-                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1C1C21] text-white hover:bg-[#25252b] border border-[rgba(255,255,255,0.1)] transition-colors flex items-center gap-1.5"
+                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-inset text-fg hover:bg-raised border border-fg/10 transition-colors flex items-center gap-1.5"
                                 >
                                   <Edit3 size={13} /> Edit
                                 </button>
@@ -1911,7 +1879,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                 <button
                                   type="button"
                                   onClick={() => handleExportPollCSV(poll)}
-                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1C1C21] text-[#A1A1AA] hover:text-white border border-[rgba(255,255,255,0.08)] transition-colors flex items-center gap-1.5"
+                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-inset text-muted hover:text-fg border border-fg/[0.08] transition-colors flex items-center gap-1.5"
                                 >
                                   <Download size={13} /> CSV
                                 </button>
@@ -1968,8 +1936,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         onClick={() => setSuggestionStatusFilter(st)}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
                           suggestionStatusFilter === st
-                            ? "bg-[rgba(168,85,247,0.15)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]"
-                            : "bg-[#141417] text-[#A1A1AA] border border-[rgba(255,255,255,0.08)] hover:text-white"
+                            ? "bg-fg/15 text-fg border border-fg/30"
+                            : "bg-card text-muted border border-fg/[0.08] hover:text-fg"
                         }`}
                       >
                         {st}
@@ -1977,21 +1945,21 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     ))}
                   </div>
 
-                  <span className="text-xs text-[#71717A]">
+                  <span className="text-xs text-faint">
                     Showing {suggestions.filter((s) => suggestionStatusFilter === "all" || s.status === suggestionStatusFilter).length} suggestions
                   </span>
                 </div>
 
                 {suggestionsLoading ? (
                   <div className="py-20 flex flex-col items-center justify-center gap-3">
-                    <Loader2 className="w-8 h-8 animate-spin text-[#A855F7]" />
-                    <p className="text-sm text-[#A1A1AA]">Loading suggestions...</p>
+                    <Loader2 className="w-8 h-8 animate-spin text-fg" />
+                    <p className="text-sm text-muted">Loading suggestions...</p>
                   </div>
                 ) : suggestions.filter((s) => suggestionStatusFilter === "all" || s.status === suggestionStatusFilter).length === 0 ? (
-                  <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-12 text-center">
-                    <Lightbulb size={32} className="text-[#A1A1AA] mx-auto mb-3" />
-                    <h3 className="text-lg font-bold text-white">No suggestions found</h3>
-                    <p className="text-sm text-[#A1A1AA] max-w-sm mx-auto mt-1">
+                  <div className="bg-card border border-fg/[0.08] rounded-2xl p-12 text-center">
+                    <Lightbulb size={32} className="text-muted mx-auto mb-3" />
+                    <h3 className="text-lg font-bold text-fg">No suggestions found</h3>
+                    <p className="text-sm text-muted max-w-sm mx-auto mt-1">
                       {suggestionStatusFilter === "all"
                         ? "Submitted student topic suggestions will show up here."
                         : `No suggestions with status "${suggestionStatusFilter}".`}
@@ -2004,7 +1972,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       .map((sug) => (
                         <div
                           key={sug.id}
-                          className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 space-y-4 flex flex-col justify-between"
+                          className="bg-card border border-fg/[0.08] rounded-2xl p-5 space-y-4 flex flex-col justify-between"
                         >
                           <div className="space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
@@ -2023,32 +1991,32 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                               </span>
 
                               {sug.category && (
-                                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#1C1C21] text-[#A855F7] border border-[rgba(255,255,255,0.08)]">
+                                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-inset text-fg border border-fg/[0.08]">
                                   {sug.category}
                                 </span>
                               )}
                             </div>
 
-                            <h4 className="font-bold text-base text-white">{sug.title}</h4>
+                            <h4 className="font-bold text-base text-fg">{sug.title}</h4>
 
                             {sug.why_helpful && (
-                              <p className="text-xs text-[#A1A1AA] bg-[#1C1C21] p-3 rounded-xl border border-[rgba(255,255,255,0.06)] leading-relaxed">
+                              <p className="text-xs text-muted bg-inset p-3 rounded-xl border border-fg/[0.06] leading-relaxed">
                                 {sug.why_helpful}
                               </p>
                             )}
 
-                            <div className="text-[11px] text-[#71717A] flex items-center justify-between pt-1">
+                            <div className="text-[11px] text-faint flex items-center justify-between pt-1">
                               <span>By {sug.email || "Anonymous"}</span>
                               <span>{new Date(sug.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</span>
                             </div>
                           </div>
 
                           {/* Quick status change buttons */}
-                          <div className="pt-3 border-t border-[rgba(255,255,255,0.08)] flex items-center gap-2">
+                          <div className="pt-3 border-t border-fg/[0.08] flex items-center gap-2">
                             {sug.status !== "reviewed" && (
                               <button
                                 onClick={() => handleUpdateSuggestionStatus(sug.id, "reviewed")}
-                                className="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-[#1C1C21] text-[#A1A1AA] hover:text-white border border-[rgba(255,255,255,0.08)] transition-colors"
+                                className="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-inset text-muted hover:text-fg border border-fg/[0.08] transition-colors"
                               >
                                 Review
                               </button>
@@ -2086,36 +2054,36 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
           <div className="space-y-6">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div>
-                <h3 className="text-lg font-bold text-white">Recently Edited Profiles</h3>
-                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                <h3 className="text-lg font-bold text-fg">Recently Edited Profiles</h3>
+                <p className="text-xs text-muted mt-0.5">
                   Mentors who updated their profiles within the last 30 days.
                 </p>
               </div>
-              <span className="text-xs text-[#71717A] bg-[#141417] px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.06)]">
+              <span className="text-xs text-faint bg-card px-3 py-1.5 rounded-lg border border-fg/[0.06]">
                 {recentlyEditedMentors.length} {recentlyEditedMentors.length === 1 ? "profile" : "profiles"} found
               </span>
             </div>
 
             {recentlyEditedLoading ? (
-              <div className="flex flex-col items-center justify-center py-20 bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl">
-                <Loader2 className="animate-spin text-[#A855F7] mb-3" size={32} />
-                <p className="text-sm text-[#A1A1AA]">Loading edited profiles...</p>
+              <div className="flex flex-col items-center justify-center py-20 bg-card border border-fg/[0.08] rounded-2xl">
+                <Loader2 className="animate-spin text-fg mb-3" size={32} />
+                <p className="text-sm text-muted">Loading edited profiles...</p>
               </div>
             ) : recentlyEditedMentors.length === 0 ? (
-              <div className="text-center py-16 bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl p-6">
-                <div className="w-12 h-12 rounded-xl bg-[#1C1C21] flex items-center justify-center text-[#A1A1AA] mx-auto mb-3">
+              <div className="text-center py-16 bg-card border border-fg/[0.08] rounded-2xl p-6">
+                <div className="w-12 h-12 rounded-xl bg-inset flex items-center justify-center text-muted mx-auto mb-3">
                   <Edit3 size={24} />
                 </div>
-                <h4 className="text-base font-bold text-white mb-1">No Profile Edits Found</h4>
-                <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto">
+                <h4 className="text-base font-bold text-fg mb-1">No Profile Edits Found</h4>
+                <p className="text-xs text-muted max-w-sm mx-auto">
                   No mentors have updated their profiles in the last 30 days.
                 </p>
               </div>
             ) : (
-              <div className="bg-[#141417] border border-[rgba(255,255,255,0.08)] rounded-2xl overflow-hidden">
+              <div className="bg-card border border-fg/[0.08] rounded-2xl overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm text-[#A1A1AA]">
-                    <thead className="bg-[#1C1C21] text-xs uppercase font-bold text-[#A1A1AA] tracking-wider border-b border-[rgba(255,255,255,0.08)]">
+                  <table className="w-full text-left text-sm text-muted">
+                    <thead className="bg-inset text-xs uppercase font-bold text-muted tracking-wider border-b border-fg/[0.08]">
                       <tr>
                         <th className="px-6 py-4">Mentor</th>
                         <th className="px-6 py-4">Status</th>
@@ -2125,7 +2093,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         <th className="px-6 py-4 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[rgba(255,255,255,0.06)]">
+                    <tbody className="divide-y divide-fg/[0.06]">
                       {recentlyEditedMentors.map((mentor) => {
                         const updatedDate = mentor.profile_updated_at
                           ? new Date(mentor.profile_updated_at).toLocaleString("en-IN", {
@@ -2142,23 +2110,23 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                           : 0;
 
                         return (
-                          <tr key={mentor.id} className="hover:bg-[#1C1C21]/50 transition-colors">
+                          <tr key={mentor.id} className="hover:bg-inset/50 transition-colors">
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-3">
                                 {mentor.profile_photo_url ? (
                                   <img
                                     src={mentor.profile_photo_url}
                                     alt={mentor.full_name}
-                                    className="w-10 h-10 rounded-full object-cover border border-[rgba(255,255,255,0.12)] shrink-0"
+                                    className="w-10 h-10 rounded-full object-cover border border-fg/[0.12] shrink-0"
                                   />
                                 ) : (
-                                  <div className="w-10 h-10 rounded-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] flex items-center justify-center text-white font-bold text-xs shrink-0">
+                                  <div className="w-10 h-10 rounded-full bg-inset border border-fg/[0.12] flex items-center justify-center text-fg font-bold text-xs shrink-0">
                                     {(mentor.full_name || "M").charAt(0).toUpperCase()}
                                   </div>
                                 )}
                                 <div className="min-w-0">
-                                  <p className="font-bold text-white text-sm truncate">{mentor.full_name}</p>
-                                  <p className="text-xs text-[#71717A] truncate">{mentor.email || mentor.college_name || "No email"}</p>
+                                  <p className="font-bold text-fg text-sm truncate">{mentor.full_name}</p>
+                                  <p className="text-xs text-faint truncate">{mentor.email || mentor.college_name || "No email"}</p>
                                 </div>
                               </div>
                             </td>
@@ -2175,9 +2143,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                 {mentor.application_status || "pending"}
                               </span>
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-xs text-[#A1A1AA]">
+                            <td className="px-6 py-4 whitespace-nowrap text-xs text-muted">
                               <div className="flex items-center gap-1.5">
-                                <Clock size={13} className="text-[#71717A]" />
+                                <Clock size={13} className="text-faint" />
                                 <span>{updatedDate}</span>
                               </div>
                             </td>
@@ -2187,29 +2155,29 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                                   mentor.last_edited_fields.map((field: string, idx: number) => (
                                     <span
                                       key={idx}
-                                      className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#1C1C21] text-[#A855F7] border border-[rgba(255,255,255,0.08)]"
+                                      className="px-2 py-0.5 rounded text-[10px] font-semibold bg-inset text-fg border border-fg/[0.08]"
                                     >
                                       {field}
                                     </span>
                                   ))
                                 ) : (
-                                  <span className="text-xs text-[#71717A] italic">Profile updated</span>
+                                  <span className="text-xs text-faint italic">Profile updated</span>
                                 )}
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               {proofCount > 0 ? (
-                                <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-[rgba(168,85,247,0.15)] text-[#A855F7] border border-[rgba(168,85,247,0.3)]">
+                                <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-fg/15 text-fg border border-fg/30">
                                   {proofCount} {proofCount === 1 ? "proof" : "proofs"}
                                 </span>
                               ) : (
-                                <span className="text-xs text-[#71717A]">None</span>
+                                <span className="text-xs text-faint">None</span>
                               )}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-right">
                               <button
                                 onClick={() => setSelectedEditedMentor(mentor)}
-                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1C1C21] text-white hover:bg-[#25252b] border border-[rgba(255,255,255,0.12)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-inset text-fg hover:bg-raised border border-fg/[0.12] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Eye size={13} /> Review Details
                               </button>
@@ -2230,13 +2198,13 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         {/* ========================================================================= */}
         {selectedEditedMentor && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto animate-fade-in">
-            <div className="bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl my-auto">
-              <div className="flex items-center justify-between border-b border-[rgba(255,255,255,0.08)] pb-4">
+            <div className="bg-card border border-fg/[0.12] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl my-auto">
+              <div className="flex items-center justify-between border-b border-fg/[0.08] pb-4">
                 <div>
-                  <h3 className="text-xl font-bold text-white">
+                  <h3 className="text-xl font-bold text-fg">
                     {selectedEditedMentor.full_name}
                   </h3>
-                  <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  <p className="text-xs text-muted mt-0.5">
                     Profile last edited:{" "}
                     {selectedEditedMentor.profile_updated_at
                       ? new Date(selectedEditedMentor.profile_updated_at).toLocaleString("en-IN", {
@@ -2254,7 +2222,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     setSelectedEditedMentor(null);
                     setMentorProofSignedUrls({});
                   }}
-                  className="p-2 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#1C1C21] transition-colors"
+                  className="p-2 rounded-xl text-muted hover:text-fg hover:bg-inset transition-colors"
                 >
                   <X size={20} />
                 </button>
@@ -2262,8 +2230,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
               {/* Status & Fields Changed */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="bg-[#1C1C21] rounded-xl p-4 border border-[rgba(255,255,255,0.08)]">
-                  <p className="text-[11px] font-bold text-[#71717A] uppercase tracking-wider mb-2">Application Status</p>
+                <div className="bg-inset rounded-xl p-4 border border-fg/[0.08]">
+                  <p className="text-[11px] font-bold text-faint uppercase tracking-wider mb-2">Application Status</p>
                   <span
                     className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider ${
                       selectedEditedMentor.application_status === "approved"
@@ -2276,21 +2244,21 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     {selectedEditedMentor.application_status || "pending"}
                   </span>
                 </div>
-                <div className="bg-[#1C1C21] rounded-xl p-4 border border-[rgba(255,255,255,0.08)]">
-                  <p className="text-[11px] font-bold text-[#71717A] uppercase tracking-wider mb-2">Exam / Mentor Field</p>
-                  <p className="text-sm text-white">{selectedEditedMentor.exam_category || "N/A"}</p>
+                <div className="bg-inset rounded-xl p-4 border border-fg/[0.08]">
+                  <p className="text-[11px] font-bold text-faint uppercase tracking-wider mb-2">Exam / Mentor Field</p>
+                  <p className="text-sm text-fg">{selectedEditedMentor.exam_category || "N/A"}</p>
                 </div>
               </div>
 
               {/* Changed fields */}
               {Array.isArray(selectedEditedMentor.last_edited_fields) && selectedEditedMentor.last_edited_fields.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-bold text-[#71717A] uppercase tracking-wider mb-2">Fields Changed</p>
+                  <p className="text-[11px] font-bold text-faint uppercase tracking-wider mb-2">Fields Changed</p>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedEditedMentor.last_edited_fields.map((field: string, idx: number) => (
                       <span
                         key={idx}
-                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[rgba(168,85,247,0.1)] text-[#A855F7] border border-[rgba(168,85,247,0.25)]"
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-fg/10 text-fg border border-fg/25"
                       >
                         {field}
                       </span>
@@ -2301,7 +2269,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
               {/* Key details */}
               <div className="space-y-3">
-                <p className="text-[11px] font-bold text-[#71717A] uppercase tracking-wider">Profile Details</p>
+                <p className="text-[11px] font-bold text-faint uppercase tracking-wider">Profile Details</p>
                 {[
                   { label: "Full Name", value: selectedEditedMentor.full_name },
                   { label: "College / Institution", value: selectedEditedMentor.college_name },
@@ -2311,20 +2279,20 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   { label: "Languages", value: Array.isArray(selectedEditedMentor.languages) ? selectedEditedMentor.languages.join(", ") : selectedEditedMentor.languages },
                 ].map(({ label, value }) =>
                   value ? (
-                    <div key={label} className="bg-[#1C1C21] rounded-xl p-4 border border-[rgba(255,255,255,0.06)]">
-                      <p className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider mb-1">{label}</p>
+                    <div key={label} className="bg-inset rounded-xl p-4 border border-fg/[0.06]">
+                      <p className="text-[10px] font-bold text-faint uppercase tracking-wider mb-1">{label}</p>
                       {label === "LinkedIn URL" ? (
                         <a
-                          href={value}
+                          href={safeHttpsUrl(value)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-sm text-[#A855F7] hover:underline break-all flex items-center gap-1.5"
+                          className="text-sm text-fg hover:underline break-all flex items-center gap-1.5"
                         >
                           <ExternalLink size={13} />
                           {value}
                         </a>
                       ) : (
-                        <p className="text-sm text-white leading-relaxed break-words">{value}</p>
+                        <p className="text-sm text-fg leading-relaxed break-words">{value}</p>
                       )}
                     </div>
                   ) : null
@@ -2333,7 +2301,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
               {/* Achievement Proof Section */}
               <div>
-                <p className="text-[11px] font-bold text-[#71717A] uppercase tracking-wider mb-3">Achievement proof</p>
+                <p className="text-[11px] font-bold text-faint uppercase tracking-wider mb-3">Achievement proof</p>
                 {Array.isArray(selectedEditedMentor.achievement_proof_urls) &&
                 selectedEditedMentor.achievement_proof_urls.filter(Boolean).length > 0 ? (
                   <div className="space-y-2">
@@ -2344,30 +2312,30 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         return (
                           <div
                             key={idx}
-                            className="flex items-center gap-3 bg-[#1C1C21] rounded-xl p-3.5 border border-[rgba(255,255,255,0.08)]"
+                            className="flex items-center gap-3 bg-inset rounded-xl p-3.5 border border-fg/[0.08]"
                           >
                             <Trophy size={15} className="text-amber-400 shrink-0" />
                             <div className="flex-1 min-w-0">
-                              <p className="text-xs font-semibold text-white">Achievement Proof #{idx + 1}</p>
+                              <p className="text-xs font-semibold text-fg">Achievement Proof #{idx + 1}</p>
                             </div>
                             {signedUrl ? (
                               <a
-                                href={signedUrl}
+                                href={safeHttpsUrl(signedUrl)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[rgba(168,85,247,0.15)] text-[#A855F7] hover:bg-[rgba(168,85,247,0.25)] border border-[rgba(168,85,247,0.3)] transition-colors flex items-center gap-1.5 shrink-0"
+                                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-fg/15 text-fg hover:bg-fg/25 border border-fg/30 transition-colors flex items-center gap-1.5 shrink-0"
                               >
                                 <ExternalLink size={12} /> View
                               </a>
                             ) : (
-                              <span className="text-xs text-[#71717A] animate-pulse">Loading link…</span>
+                              <span className="text-xs text-faint">{signedUrl === "" ? "File not found" : "Loading link…"}</span>
                             )}
                           </div>
                         );
                       })}
                   </div>
                 ) : (
-                  <p className="text-sm text-[#71717A] italic">No achievement proofs submitted.</p>
+                  <p className="text-sm text-faint italic">No achievement proofs submitted.</p>
                 )}
               </div>
             </div>
@@ -2392,27 +2360,35 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         {/* REQUESTS SECTION */}
         {/* ========================================================================= */}
         {adminSection === "requests" && (
-          <AdminRequests />
+          <AdminRequests onChanged={fetchToDo} />
         )}
+
+        {adminSection === "applications" && <AdminMentorApplications onChanged={fetchToDo} />}
+        {adminSection === "submissions" && (
+          <AdminSubmissions onChange={() => { fetchToDo(); fetchSessions(); fetchSpeakers(); fetchPolls(); }} />
+        )}
+        {adminSection === "reports" && <AdminReports onChange={fetchToDo} />}
+        {adminSection === "cleanup" && <AdminCleanup />}
+        {adminSection === "resources" && <AdminResources />}
 
         {/* ========================================================================= */}
         {/* CREATE / EDIT SESSION MODAL */}
         {/* ========================================================================= */}
         {isSessionModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto animate-fade-in">
-            <div className="bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl my-auto">
-              <div className="flex items-center justify-between border-b border-[rgba(255,255,255,0.08)] pb-4">
+            <div className="bg-card border border-fg/[0.12] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl my-auto">
+              <div className="flex items-center justify-between border-b border-fg/[0.08] pb-4">
                 <div>
-                  <h3 className="text-xl font-bold text-white">
+                  <h3 className="text-xl font-bold text-fg">
                     {editingSessionId ? "Edit Workshop Session" : "Create New Session"}
                   </h3>
-                  <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  <p className="text-xs text-muted mt-0.5">
                     Configure the session details, schedule, access type, and live meet link.
                   </p>
                 </div>
                 <button
                   onClick={() => setIsSessionModalOpen(false)}
-                  className="p-2 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#1C1C21] transition-colors"
+                  className="p-2 rounded-xl text-muted hover:text-fg hover:bg-inset transition-colors"
                 >
                   <X size={20} />
                 </button>
@@ -2434,7 +2410,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
               <form onSubmit={handleSubmitSession} className="space-y-5">
                 {/* Title */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="text-xs font-semibold text-muted">
                     Session Title <span className="text-red-400">*</span>
                   </label>
                   <input
@@ -2443,13 +2419,13 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     value={sessionFormData.title}
                     onChange={(e) => setSessionFormData({ ...sessionFormData, title: e.target.value })}
                     placeholder="e.g. Breaking into Big Tech: DSA & System Design Strategy"
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                    className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                   />
                 </div>
 
                 {/* Description */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="text-xs font-semibold text-muted">
                     Description & Key Takeaways
                   </label>
                   <textarea
@@ -2457,19 +2433,19 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     value={sessionFormData.description}
                     onChange={(e) => setSessionFormData({ ...sessionFormData, description: e.target.value })}
                     placeholder="Briefly describe what attendees will learn in this session..."
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl p-3 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                    className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl p-3 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                   />
                 </div>
 
                 {/* Speaker selection */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="text-xs font-semibold text-muted">
                     Speaker (Optional)
                   </label>
                   <select
                     value={sessionFormData.speaker_id}
                     onChange={(e) => setSessionFormData({ ...sessionFormData, speaker_id: e.target.value })}
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white outline-none transition-colors"
+                    className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg outline-none transition-colors"
                   >
                     <option value="">No speaker assigned</option>
                     {speakers.map((spk) => (
@@ -2483,20 +2459,21 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 {/* Date & Start Time & Duration */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">
+                    <label className="text-xs font-semibold text-muted">
                       Date <span className="text-red-400">*</span>
                     </label>
                     <input
                       type="date"
                       required
+                      min={editingSessionId ? undefined : todayIST()}
                       value={sessionFormData.session_date}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, session_date: e.target.value })}
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-3 py-2.5 text-sm text-fg outline-none transition-colors"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">
+                    <label className="text-xs font-semibold text-muted">
                       Start Time (IST) <span className="text-red-400">*</span>
                     </label>
                     <input
@@ -2504,18 +2481,18 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       required
                       value={sessionFormData.start_time}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, start_time: e.target.value })}
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-3 py-2.5 text-sm text-fg outline-none transition-colors"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">
+                    <label className="text-xs font-semibold text-muted">
                       Duration <span className="text-red-400">*</span>
                     </label>
                     <select
                       value={sessionFormData.duration_minutes}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, duration_minutes: parseInt(e.target.value, 10) as SessionDuration })}
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-3 py-2.5 text-sm text-fg outline-none transition-colors"
                     >
                       <option value={60}>60 minutes</option>
                       <option value={90}>90 minutes</option>
@@ -2524,8 +2501,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 </div>
 
                 {/* Access Type & Pricing */}
-                <div className="space-y-3 p-4 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)]">
-                  <label className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                <div className="space-y-3 p-4 rounded-xl bg-inset border border-fg/[0.08]">
+                  <label className="text-xs font-bold uppercase tracking-[0.08em] text-fg">
                     Access & Pricing Type
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2533,8 +2510,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       onClick={() => setSessionFormData({ ...sessionFormData, access_type: "free_for_all" })}
                       className={`p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-colors ${
                         sessionFormData.access_type === "free_for_all"
-                          ? "bg-[rgba(168,85,247,0.1)] border-[#A855F7] text-white"
-                          : "bg-[#141417] border-[rgba(255,255,255,0.08)] text-[#A1A1AA]"
+                          ? "bg-fg/10 border-fg text-fg"
+                          : "bg-card border-fg/[0.08] text-muted"
                       }`}
                     >
                       <input
@@ -2544,14 +2521,14 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         onChange={() => {}}
                         className="sr-only"
                       />
-                      <div className="w-4 h-4 rounded-full border border-[rgba(255,255,255,0.3)] flex items-center justify-center shrink-0">
+                      <div className="w-4 h-4 rounded-full border border-fg/30 flex items-center justify-center shrink-0">
                         {sessionFormData.access_type === "free_for_all" && (
-                          <div className="w-2 h-2 rounded-full bg-[#A855F7]" />
+                          <div className="w-2 h-2 rounded-full bg-fg" />
                         )}
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-white">Free for Everyone</p>
-                        <p className="text-[11px] text-[#71717A]">Open & free for all registered users</p>
+                        <p className="text-xs font-bold text-fg">Free for Everyone</p>
+                        <p className="text-[11px] text-faint">Open & free for all registered users</p>
                       </div>
                     </label>
 
@@ -2559,8 +2536,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       onClick={() => setSessionFormData({ ...sessionFormData, access_type: "nit_free_others_paid" })}
                       className={`p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-colors ${
                         sessionFormData.access_type === "nit_free_others_paid"
-                          ? "bg-[rgba(168,85,247,0.1)] border-[#A855F7] text-white"
-                          : "bg-[#141417] border-[rgba(255,255,255,0.08)] text-[#A1A1AA]"
+                          ? "bg-fg/10 border-fg text-fg"
+                          : "bg-card border-fg/[0.08] text-muted"
                       }`}
                     >
                       <input
@@ -2570,14 +2547,14 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         onChange={() => {}}
                         className="sr-only"
                       />
-                      <div className="w-4 h-4 rounded-full border border-[rgba(255,255,255,0.3)] flex items-center justify-center shrink-0">
+                      <div className="w-4 h-4 rounded-full border border-fg/30 flex items-center justify-center shrink-0">
                         {sessionFormData.access_type === "nit_free_others_paid" && (
-                          <div className="w-2 h-2 rounded-full bg-[#A855F7]" />
+                          <div className="w-2 h-2 rounded-full bg-fg" />
                         )}
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-white">Free for NIT Raipur, paid for others</p>
-                        <p className="text-[11px] text-[#71717A]">NIT free • paid for outside attendees</p>
+                        <p className="text-xs font-bold text-fg">Free for NIT Raipur, paid for others</p>
+                        <p className="text-[11px] text-faint">NIT free • paid for outside attendees</p>
                       </div>
                     </label>
 
@@ -2585,8 +2562,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       onClick={() => setSessionFormData({ ...sessionFormData, access_type: "paid_for_all" })}
                       className={`p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-colors ${
                         sessionFormData.access_type === "paid_for_all"
-                          ? "bg-[rgba(168,85,247,0.1)] border-[#A855F7] text-white"
-                          : "bg-[#141417] border-[rgba(255,255,255,0.08)] text-[#A1A1AA]"
+                          ? "bg-fg/10 border-fg text-fg"
+                          : "bg-card border-fg/[0.08] text-muted"
                       }`}
                     >
                       <input
@@ -2596,14 +2573,14 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         onChange={() => {}}
                         className="sr-only"
                       />
-                      <div className="w-4 h-4 rounded-full border border-[rgba(255,255,255,0.3)] flex items-center justify-center shrink-0">
+                      <div className="w-4 h-4 rounded-full border border-fg/30 flex items-center justify-center shrink-0">
                         {sessionFormData.access_type === "paid_for_all" && (
-                          <div className="w-2 h-2 rounded-full bg-[#A855F7]" />
+                          <div className="w-2 h-2 rounded-full bg-fg" />
                         )}
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-white">Paid for everyone (including NIT Raipur)</p>
-                        <p className="text-[11px] text-[#71717A]">All attendees pay • NIT students included</p>
+                        <p className="text-xs font-bold text-fg">Paid for everyone (including NIT Raipur)</p>
+                        <p className="text-[11px] text-faint">All attendees pay • NIT students included</p>
                       </div>
                     </label>
                   </div>
@@ -2611,8 +2588,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   {/* Price input (shown if nit_free_others_paid or paid_for_all) */}
                   {(sessionFormData.access_type === "nit_free_others_paid" || sessionFormData.access_type === "paid_for_all") && (
                     <div className="pt-2 space-y-1.5 animate-fade-in">
-                      <label className="text-xs font-semibold text-[#A1A1AA] flex items-center gap-1">
-                        <IndianRupee size={13} className="text-[#FF9D2E]" />
+                      <label className="text-xs font-semibold text-muted flex items-center gap-1">
+                        <IndianRupee size={13} className="text-amber-400" />
                         {sessionFormData.access_type === "paid_for_all" ? "Price (INR ₹)" : "Price for Non-NIT Attendees (INR ₹)"}
                       </label>
                       <input
@@ -2622,9 +2599,9 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={sessionFormData.price_inr}
                         onChange={(e) => setSessionFormData({ ...sessionFormData, price_inr: e.target.value })}
                         placeholder="e.g. 199"
-                        className="w-full bg-[#141417] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2 text-sm text-white placeholder:text-[#71717A] outline-none"
+                        className="w-full bg-card border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2 text-sm text-fg placeholder:text-faint outline-none"
                       />
-                      <p className="text-[11px] text-[#71717A]">
+                      <p className="text-[11px] text-faint">
                         Stored securely as paise in the database (₹{sessionFormData.price_inr || 0} = {((parseFloat(sessionFormData.price_inr) || 0) * 100)} paise)
                       </p>
                     </div>
@@ -2635,14 +2612,14 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold text-[#A1A1AA]">
+                      <label className="text-xs font-semibold text-muted">
                         Google Meet Link
                       </label>
                       <a
                         href="https://meet.google.com/new"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs font-semibold text-[#A855F7] hover:text-[#c084fc] flex items-center gap-1 transition-colors"
+                        className="text-xs font-semibold text-fg hover:text-soft flex items-center gap-1 transition-colors"
                       >
                         <span>Open Google Meet →</span>
                       </a>
@@ -2652,15 +2629,15 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       value={sessionFormData.meet_link}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, meet_link: e.target.value })}
                       placeholder="https://meet.google.com/abc-defg-hij"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                     />
-                    <p className="text-[11px] text-[#71717A]">
+                    <p className="text-[11px] text-faint">
                       Admin-only. Never exposed on the public page. Delivered via email.
                     </p>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">
+                    <label className="text-xs font-semibold text-muted">
                       Seat Capacity (Optional)
                     </label>
                     <input
@@ -2669,7 +2646,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       value={sessionFormData.capacity}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, capacity: e.target.value })}
                       placeholder="Blank for unlimited"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                     />
                   </div>
                 </div>
@@ -2689,13 +2666,13 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                 {/* Status Selection */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="text-xs font-semibold text-muted">
                     Session Status
                   </label>
                   <select
                     value={sessionFormData.status}
                     onChange={(e) => setSessionFormData({ ...sessionFormData, status: e.target.value as SessionStatus })}
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white outline-none transition-colors"
+                    className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg outline-none transition-colors"
                   >
                     <option value="upcoming">Upcoming (Scheduled)</option>
                     <option value="live">Live (Happening Now)</option>
@@ -2705,49 +2682,38 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 </div>
 
                 {/* ── Post-Session Resources ────────────────────────────── */}
-                <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 space-y-4 bg-[#0F0F12]">
-                  <p className="text-xs font-bold uppercase tracking-widest text-[#71717A]">Post-Session Resources (Optional)</p>
+                <div className="border border-fg/[0.08] rounded-xl p-4 space-y-4 bg-inset">
+                  <p className="text-xs font-bold uppercase tracking-widest text-faint">After the session (optional)</p>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">Recording URL</label>
+                    <label className="text-xs font-semibold text-muted">Recording link</label>
                     <input
                       type="url"
                       value={sessionFormData.recording_url}
                       onChange={(e) => setSessionFormData({ ...sessionFormData, recording_url: e.target.value })}
                       placeholder="https://youtube.com/watch?v=... or Google Drive link"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                     />
-                    <p className="text-[11px] text-[#71717A]">YouTube, Google Drive, Loom, etc. Shown publicly on the Resource Library page.</p>
+                    <p className="text-[11px] text-faint">Shown publicly in the Resource Library. YouTube videos play on the page; other links open in a new tab.</p>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">Key Takeaways / Summary</label>
-                    <textarea
-                      rows={4}
-                      value={sessionFormData.resource_summary}
-                      onChange={(e) => setSessionFormData({ ...sessionFormData, resource_summary: e.target.value })}
-                      placeholder="• Tip 1&#10;• Tip 2&#10;• Tip 3"
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors resize-none"
-                    />
-                    <p className="text-[11px] text-[#71717A]">Plain text bullet points or a short summary. Shown under the session card on the Resource Library page.</p>
-                  </div>
                 </div>
 
                 {/* Form Buttons */}
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-[rgba(255,255,255,0.08)]">
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-fg/[0.08]">
                   <button
                     type="button"
                     onClick={() => setIsSessionModalOpen(false)}
-                    className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-white hover:bg-[#25252b] transition-colors"
+                    className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-inset border border-fg/[0.12] text-fg hover:bg-raised transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2"
+                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-on-fg shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "rgb(var(--fg))"
                     }}
                   >
                     {submitting && <Loader2 size={16} className="animate-spin" />}
@@ -2764,19 +2730,19 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         {/* ========================================================================= */}
         {isSpeakerModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto animate-fade-in">
-            <div className="bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl my-auto">
-              <div className="flex items-center justify-between border-b border-[rgba(255,255,255,0.08)] pb-4">
+            <div className="bg-card border border-fg/[0.12] rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl my-auto">
+              <div className="flex items-center justify-between border-b border-fg/[0.08] pb-4">
                 <div>
-                  <h3 className="text-xl font-bold text-white">
+                  <h3 className="text-xl font-bold text-fg">
                     {editingSpeakerId ? "Edit Speaker Profile" : "Add New Speaker"}
                   </h3>
-                  <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  <p className="text-xs text-muted mt-0.5">
                     Fill in the details for the workshop speaker profile.
                   </p>
                 </div>
                 <button
                   onClick={() => setIsSpeakerModalOpen(false)}
-                  className="p-2 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#1C1C21] transition-colors"
+                  className="p-2 rounded-xl text-muted hover:text-fg hover:bg-inset transition-colors"
                 >
                   <X size={20} />
                 </button>
@@ -2798,13 +2764,13 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
               <form onSubmit={handleSubmitSpeaker} className="space-y-6">
                 {/* Basic Information */}
                 <div className="space-y-4">
-                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-fg">
                     Basic Information
                   </h4>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5 sm:col-span-2">
-                      <label className="text-xs font-semibold text-[#A1A1AA]">
+                      <label className="text-xs font-semibold text-muted">
                         Full Name <span className="text-red-400">*</span>
                       </label>
                       <input
@@ -2813,12 +2779,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.full_name}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, full_name: e.target.value })}
                         placeholder="e.g. Priya Sharma"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                       />
                     </div>
 
                     <div className="space-y-1.5 sm:col-span-2">
-                      <label className="text-xs font-semibold text-[#A1A1AA]">
+                      <label className="text-xs font-semibold text-muted">
                         Headline
                       </label>
                       <input
@@ -2826,18 +2792,18 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.headline}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, headline: e.target.value })}
                         placeholder="e.g. Senior SDE at Google | Ex-Amazon"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-[#A1A1AA]">
+                      <label className="text-xs font-semibold text-muted">
                         Speaker Type
                       </label>
                       <select
                         value={speakerFormData.speaker_type}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, speaker_type: e.target.value as SpeakerType })}
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white outline-none transition-colors"
+                        className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg outline-none transition-colors"
                       >
                         <option value="alumni">Alumni</option>
                         <option value="junior">Junior</option>
@@ -2846,7 +2812,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-[#A1A1AA]">
+                      <label className="text-xs font-semibold text-muted">
                         LinkedIn URL
                       </label>
                       <input
@@ -2854,7 +2820,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.linkedin_url}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, linkedin_url: e.target.value })}
                         placeholder="https://linkedin.com/in/username"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                       />
                     </div>
                   </div>
@@ -2873,14 +2839,14 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 </div>
 
                 {/* Academic & Professional Details */}
-                <div className="space-y-4 pt-2 border-t border-[rgba(255,255,255,0.08)]">
-                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                <div className="space-y-4 pt-2 border-t border-fg/[0.08]">
+                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-fg">
                     Academic & Professional Background
                   </h4>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-[#A1A1AA]">
+                      <label className="text-xs font-semibold text-muted">
                         Batch Year
                       </label>
                       <input
@@ -2888,12 +2854,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.batch_year}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, batch_year: e.target.value })}
                         placeholder="e.g. 2018"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-[#A1A1AA]">
+                      <label className="text-xs font-semibold text-muted">
                         Branch / Discipline
                       </label>
                       <input
@@ -2901,12 +2867,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.branch}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, branch: e.target.value })}
                         placeholder="e.g. Computer Science & Engineering"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-[#A1A1AA]">
+                      <label className="text-xs font-semibold text-muted">
                         Current Role
                       </label>
                       <input
@@ -2914,12 +2880,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.current_role}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, current_role: e.target.value })}
                         placeholder="e.g. Senior Software Engineer"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-[#A1A1AA]">
+                      <label className="text-xs font-semibold text-muted">
                         Current Company
                       </label>
                       <input
@@ -2927,20 +2893,20 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         value={speakerFormData.current_company}
                         onChange={(e) => setSpeakerFormData({ ...speakerFormData, current_company: e.target.value })}
                         placeholder="e.g. Google"
-                        className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Journey & Mentoring */}
-                <div className="space-y-4 pt-2 border-t border-[rgba(255,255,255,0.08)]">
-                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                <div className="space-y-4 pt-2 border-t border-fg/[0.08]">
+                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-fg">
                     Journey & Mentoring Note
                   </h4>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">
+                    <label className="text-xs font-semibold text-muted">
                       My Journey (Long-form prose)
                     </label>
                     <textarea
@@ -2948,12 +2914,12 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       value={speakerFormData.my_journey}
                       onChange={(e) => setSpeakerFormData({ ...speakerFormData, my_journey: e.target.value })}
                       placeholder="Share college experiences, preparation, transition into tech..."
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl p-3 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl p-3 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">
+                    <label className="text-xs font-semibold text-muted">
                       Mentoring Note
                     </label>
                     <textarea
@@ -2961,33 +2927,33 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       value={speakerFormData.mentoring_note}
                       onChange={(e) => setSpeakerFormData({ ...speakerFormData, mentoring_note: e.target.value })}
                       placeholder="Advice or guidance for students..."
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl p-3 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl p-3 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                     />
                   </div>
                 </div>
 
                 {/* Career Milestones */}
-                <div className="space-y-4 pt-2 border-t border-[rgba(255,255,255,0.08)]">
+                <div className="space-y-4 pt-2 border-t border-fg/[0.08]">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                      <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-fg">
                         Career Milestones
                       </h4>
-                      <p className="text-[11px] text-[#A1A1AA]">
+                      <p className="text-[11px] text-muted">
                         Chronological steps shown in timeline
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={handleAddMilestone}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1C1C21] text-[#A855F7] hover:bg-[rgba(168,85,247,0.15)] border border-[rgba(255,255,255,0.12)] transition-colors flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-inset text-fg hover:bg-fg/15 border border-fg/[0.12] transition-colors flex items-center gap-1.5"
                     >
                       <Plus size={14} /> Add Milestone
                     </button>
                   </div>
 
                   {speakerFormData.career_milestones.length === 0 ? (
-                    <div className="bg-[#1C1C21] border border-dashed border-[rgba(255,255,255,0.1)] rounded-xl p-4 text-center text-xs text-[#71717A]">
+                    <div className="bg-inset border border-dashed border-fg/10 rounded-xl p-4 text-center text-xs text-faint">
                       No milestones added. Click "Add Milestone" to add timeline steps.
                     </div>
                   ) : (
@@ -2995,16 +2961,16 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       {speakerFormData.career_milestones.map((milestone, idx) => (
                         <div
                           key={idx}
-                          className="bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] rounded-xl p-3.5 space-y-3 relative group"
+                          className="bg-inset border border-fg/[0.08] rounded-xl p-3.5 space-y-3 relative group"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-[#A1A1AA]">
+                            <span className="text-xs font-bold text-muted">
                               Milestone #{idx + 1}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleRemoveMilestone(idx)}
-                              className="text-[#71717A] hover:text-red-400 p-1 transition-colors"
+                              className="text-faint hover:text-red-400 p-1 transition-colors"
                             >
                               <Trash2 size={14} />
                             </button>
@@ -3012,35 +2978,35 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div className="sm:col-span-1 space-y-1">
-                              <label className="text-[11px] font-medium text-[#A1A1AA]">Year</label>
+                              <label className="text-[11px] font-medium text-muted">Year</label>
                               <input
                                 type="text"
                                 value={milestone.year}
                                 onChange={(e) => handleMilestoneChange(idx, "year", e.target.value)}
                                 placeholder="e.g. 2021"
-                                className="w-full bg-[#141417] border border-[rgba(255,255,255,0.1)] focus:border-[#A855F7] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                                className="w-full bg-card border border-fg/10 focus:border-fg rounded-lg px-3 py-1.5 text-xs text-fg placeholder:text-faint outline-none"
                               />
                             </div>
                             <div className="sm:col-span-3 space-y-1">
-                              <label className="text-[11px] font-medium text-[#A1A1AA]">Title</label>
+                              <label className="text-[11px] font-medium text-muted">Title</label>
                               <input
                                 type="text"
                                 value={milestone.title}
                                 onChange={(e) => handleMilestoneChange(idx, "title", e.target.value)}
                                 placeholder="e.g. Joined Google as SDE-1"
-                                className="w-full bg-[#141417] border border-[rgba(255,255,255,0.1)] focus:border-[#A855F7] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                                className="w-full bg-card border border-fg/10 focus:border-fg rounded-lg px-3 py-1.5 text-xs text-fg placeholder:text-faint outline-none"
                               />
                             </div>
                           </div>
 
                           <div className="space-y-1">
-                            <label className="text-[11px] font-medium text-[#A1A1AA]">Description</label>
+                            <label className="text-[11px] font-medium text-muted">Description</label>
                             <input
                               type="text"
                               value={milestone.description}
                               onChange={(e) => handleMilestoneChange(idx, "description", e.target.value)}
                               placeholder="e.g. Worked on Core Search distributed systems"
-                              className="w-full bg-[#141417] border border-[rgba(255,255,255,0.1)] focus:border-[#A855F7] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#71717A] outline-none"
+                              className="w-full bg-card border border-fg/10 focus:border-fg rounded-lg px-3 py-1.5 text-xs text-fg placeholder:text-faint outline-none"
                             />
                           </div>
                         </div>
@@ -3050,8 +3016,8 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 </div>
 
                 {/* Areas of Expertise */}
-                <div className="space-y-3 pt-2 border-t border-[rgba(255,255,255,0.08)]">
-                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[#A855F7]">
+                <div className="space-y-3 pt-2 border-t border-fg/[0.08]">
+                  <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-fg">
                     Areas of Expertise
                   </h4>
 
@@ -3063,7 +3029,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         onChange={(e) => setExpertiseInput(e.target.value)}
                         onKeyDown={handleAddExpertise}
                         placeholder="Type expertise (e.g. System Design) and press Enter"
-                        className="flex-1 bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none transition-colors"
+                        className="flex-1 bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors"
                       />
                       <button
                         type="button"
@@ -3077,7 +3043,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                             setExpertiseInput("");
                           }
                         }}
-                        className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-white hover:border-[rgba(255,255,255,0.25)] transition-colors"
+                        className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-inset border border-fg/[0.12] text-fg hover:border-fg/25 transition-colors"
                       >
                         Add
                       </button>
@@ -3088,13 +3054,13 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                         {speakerFormData.areas_of_expertise.map((chip, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[rgba(168,85,247,0.12)] border border-[rgba(168,85,247,0.3)] text-[#A855F7]"
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-fg/[0.12] border border-fg/30 text-fg"
                           >
                             <span>{chip}</span>
                             <button
                               type="button"
                               onClick={() => handleRemoveExpertise(chip)}
-                              className="hover:text-white transition-colors"
+                              className="hover:text-fg transition-colors"
                             >
                               <X size={13} />
                             </button>
@@ -3106,10 +3072,10 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 </div>
 
                 {/* Published Toggle */}
-                <div className="pt-2 border-t border-[rgba(255,255,255,0.08)] flex items-center justify-between bg-[#1C1C21] p-4 rounded-xl">
+                <div className="pt-2 border-t border-fg/[0.08] flex items-center justify-between bg-inset p-4 rounded-xl">
                   <div>
-                    <h4 className="text-sm font-bold text-white">Publish Speaker</h4>
-                    <p className="text-xs text-[#A1A1AA]">
+                    <h4 className="text-sm font-bold text-fg">Publish Speaker</h4>
+                    <p className="text-xs text-muted">
                       When published, this profile will be publicly accessible.
                     </p>
                   </div>
@@ -3120,25 +3086,25 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                       onChange={(e) => setSpeakerFormData({ ...speakerFormData, is_published: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#A855F7]"></div>
+                    <div className="w-11 h-6 bg-raised-more peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-fg peer-checked:after:bg-on-fg after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-fg"></div>
                   </label>
                 </div>
 
                 {/* Form Buttons */}
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-[rgba(255,255,255,0.08)]">
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-fg/[0.08]">
                   <button
                     type="button"
                     onClick={() => setIsSpeakerModalOpen(false)}
-                    className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-white hover:bg-[#25252b] transition-colors"
+                    className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-inset border border-fg/[0.12] text-fg hover:bg-raised transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2"
+                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-on-fg shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "rgb(var(--fg))"
                     }}
                   >
                     {submitting && <Loader2 size={16} className="animate-spin" />}
@@ -3155,14 +3121,14 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         {/* ========================================================================= */}
         {deletingSpeaker && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-            <div className="bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="bg-card border border-fg/[0.12] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
               <div className="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center mx-auto">
                 <Trash2 size={24} />
               </div>
               <div className="text-center space-y-2">
-                <h3 className="text-lg font-bold text-white">Delete Speaker</h3>
-                <p className="text-sm text-[#A1A1AA]">
-                  Are you sure you want to delete <span className="text-white font-semibold">{deletingSpeaker.full_name}</span>? This action cannot be undone.
+                <h3 className="text-lg font-bold text-fg">Delete Speaker</h3>
+                <p className="text-sm text-muted">
+                  Are you sure you want to delete <span className="text-fg font-semibold">{deletingSpeaker.full_name}</span>? This action cannot be undone.
                 </p>
               </div>
 
@@ -3171,7 +3137,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   type="button"
                   disabled={deletingLoading}
                   onClick={() => setDeletingSpeaker(null)}
-                  className="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-white hover:bg-[#25252b] transition-colors"
+                  className="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold bg-inset border border-fg/[0.12] text-fg hover:bg-raised transition-colors"
                 >
                   Cancel
                 </button>
@@ -3191,14 +3157,14 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
         {deletingSession && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-            <div className="bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="bg-card border border-fg/[0.12] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
               <div className="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center mx-auto">
                 <Trash2 size={24} />
               </div>
               <div className="text-center space-y-2">
-                <h3 className="text-lg font-bold text-white">Delete Workshop Session</h3>
-                <p className="text-sm text-[#A1A1AA]">
-                  Are you sure you want to delete <span className="text-white font-semibold">"{deletingSession.title}"</span>? This action cannot be undone.
+                <h3 className="text-lg font-bold text-fg">Delete Workshop Session</h3>
+                <p className="text-sm text-muted">
+                  Are you sure you want to delete <span className="text-fg font-semibold">"{deletingSession.title}"</span>? This action cannot be undone.
                 </p>
               </div>
 
@@ -3207,7 +3173,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   type="button"
                   disabled={deletingLoading}
                   onClick={() => setDeletingSession(null)}
-                  className="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-white hover:bg-[#25252b] transition-colors"
+                  className="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold bg-inset border border-fg/[0.12] text-fg hover:bg-raised transition-colors"
                 >
                   Cancel
                 </button>
@@ -3230,19 +3196,19 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         {/* ========================================================================= */}
         {isPollModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto animate-fade-in">
-            <div className="bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl my-auto">
-              <div className="flex items-center justify-between border-b border-[rgba(255,255,255,0.08)] pb-4">
+            <div className="bg-card border border-fg/[0.12] rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl my-auto">
+              <div className="flex items-center justify-between border-b border-fg/[0.08] pb-4">
                 <div>
-                  <h3 className="text-xl font-bold text-white">
+                  <h3 className="text-xl font-bold text-fg">
                     {editingPollId ? "Edit Poll" : "Create New Poll"}
                   </h3>
-                  <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  <p className="text-xs text-muted mt-0.5">
                     Ask the community to vote on topics and options.
                   </p>
                 </div>
                 <button
                   onClick={() => setIsPollModalOpen(false)}
-                  className="p-2 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#1C1C21] transition-colors"
+                  className="p-2 rounded-xl text-muted hover:text-fg hover:bg-inset transition-colors"
                 >
                   <X size={20} />
                 </button>
@@ -3258,7 +3224,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
               <form onSubmit={handleSubmitPoll} className="space-y-5">
                 {/* Question */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="text-xs font-semibold text-muted">
                     Poll Question <span className="text-red-400">*</span>
                   </label>
                   <input
@@ -3267,13 +3233,13 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     value={pollFormData.question}
                     onChange={(e) => setPollFormData({ ...pollFormData, question: e.target.value })}
                     placeholder="e.g. Which System Design topic should we host this Saturday?"
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none"
+                    className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none"
                   />
                 </div>
 
                 {/* Subtitle */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#A1A1AA]">
+                  <label className="text-xs font-semibold text-muted">
                     Subtitle / Context (Optional)
                   </label>
                   <input
@@ -3281,20 +3247,20 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                     value={pollFormData.subtitle}
                     onChange={(e) => setPollFormData({ ...pollFormData, subtitle: e.target.value })}
                     placeholder="e.g. Led by Senior Distributed Systems Engineer at Uber"
-                    className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#71717A] outline-none"
+                    className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-4 py-2.5 text-sm text-fg placeholder:text-faint outline-none"
                   />
                 </div>
 
                 {/* Options list */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">
+                    <label className="text-xs font-semibold text-muted">
                       Poll Options <span className="text-red-400">*</span>
                     </label>
                     <button
                       type="button"
                       onClick={handleAddPollOption}
-                      className="text-xs font-bold text-[#A855F7] hover:text-[#c084fc] flex items-center gap-1"
+                      className="text-xs font-bold text-fg hover:text-soft flex items-center gap-1"
                     >
                       <Plus size={13} /> Add Option
                     </button>
@@ -3303,14 +3269,14 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   <div className="space-y-2">
                     {pollFormData.options.map((opt, idx) => (
                       <div key={idx} className="flex items-center gap-2">
-                        <span className="text-xs text-[#71717A] w-5 text-center">{idx + 1}.</span>
+                        <span className="text-xs text-faint w-5 text-center">{idx + 1}.</span>
                         <input
                           type="text"
                           required
                           value={opt}
                           onChange={(e) => handlePollOptionChange(idx, e.target.value)}
                           placeholder={`Option ${idx + 1}`}
-                          className="flex-1 bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3.5 py-2 text-sm text-white placeholder:text-[#71717A] outline-none"
+                          className="flex-1 bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-3.5 py-2 text-sm text-fg placeholder:text-faint outline-none"
                         />
                         {pollFormData.options.length > 2 && (
                           <button
@@ -3331,11 +3297,11 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                   {/* Status */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">Status</label>
+                    <label className="text-xs font-semibold text-muted">Status</label>
                     <select
                       value={pollFormData.status}
                       onChange={(e) => setPollFormData({ ...pollFormData, status: e.target.value as PollStatus })}
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-3 py-2.5 text-sm text-fg outline-none"
                     >
                       <option value="active">Active (Voting Open)</option>
                       <option value="draft">Draft (Admin Only)</option>
@@ -3346,50 +3312,50 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
                   {/* Closes At */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#A1A1AA]">Closes At (Optional)</label>
+                    <label className="text-xs font-semibold text-muted">Closes At (Optional)</label>
                     <input
                       type="datetime-local"
                       value={pollFormData.closes_at}
                       onChange={(e) => setPollFormData({ ...pollFormData, closes_at: e.target.value })}
-                      className="w-full bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] focus:border-[#A855F7] rounded-xl px-3 py-2.5 text-sm text-white outline-none"
+                      className="w-full bg-inset border border-fg/[0.12] focus:border-fg rounded-xl px-3 py-2.5 text-sm text-fg outline-none"
                     />
                   </div>
                 </div>
 
                 {/* NIT Raipur Only Toggle */}
-                <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#1C1C21] border border-[rgba(255,255,255,0.08)] cursor-pointer">
+                <label className="flex items-center gap-3 p-3.5 rounded-xl bg-inset border border-fg/[0.08] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={pollFormData.nit_only}
                     onChange={(e) => setPollFormData({ ...pollFormData, nit_only: e.target.checked })}
-                    className="w-4 h-4 rounded border-gray-600 text-[#A855F7] focus:ring-[#A855F7]"
+                    className="w-4 h-4 rounded border-gray-600 text-fg focus:ring-fg"
                   />
                   <div>
-                    <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <GraduationCap size={14} className="text-[#A855F7]" />
+                    <p className="text-xs font-bold text-fg flex items-center gap-1.5">
+                      <GraduationCap size={14} className="text-fg" />
                       NIT Raipur Students Only
                     </p>
-                    <p className="text-[11px] text-[#71717A]">
+                    <p className="text-[11px] text-faint">
                       Restricts voting to @nitrr.ac.in accounts (others can still view results).
                     </p>
                   </div>
                 </label>
 
                 {/* Form Actions */}
-                <div className="flex items-center gap-3 pt-3 border-t border-[rgba(255,255,255,0.08)]">
+                <div className="flex items-center gap-3 pt-3 border-t border-fg/[0.08]">
                   <button
                     type="button"
                     onClick={() => setIsPollModalOpen(false)}
-                    className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-white hover:bg-[#25252b] transition-colors"
+                    className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold bg-inset border border-fg/[0.12] text-fg hover:bg-raised transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex-1 py-3 px-4 rounded-xl text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                    className="flex-1 py-3 px-4 rounded-xl text-sm font-bold text-on-fg shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                     style={{
-                      background: "linear-gradient(135deg, #FF9D2E 0%, #FF2D8F 38%, #A855F7 70%, #4F46E5 100%)"
+                      background: "rgb(var(--fg))"
                     }}
                   >
                     {submitting && <Loader2 size={16} className="animate-spin" />}
@@ -3406,7 +3372,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         {/* ========================================================================= */}
         {actionPoll && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-            <div className="bg-[#141417] border border-[rgba(255,255,255,0.12)] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="bg-card border border-fg/[0.12] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
               <div className={`w-12 h-12 rounded-xl flex items-center justify-center mx-auto ${
                 actionPoll.type === "delete"
                   ? "bg-red-500/10 border border-red-500/20 text-red-400"
@@ -3424,11 +3390,11 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
               </div>
 
               <div className="text-center space-y-2">
-                <h3 className="text-lg font-bold text-white capitalize">
+                <h3 className="text-lg font-bold text-fg capitalize">
                   {actionPoll.type === "close" ? "Close Poll Early" : `${actionPoll.type} Poll`}
                 </h3>
-                <p className="text-sm text-[#A1A1AA]">
-                  Are you sure you want to {actionPoll.type} <span className="text-white font-semibold">"{actionPoll.poll.question}"</span>?
+                <p className="text-sm text-muted">
+                  Are you sure you want to {actionPoll.type} <span className="text-fg font-semibold">"{actionPoll.poll.question}"</span>?
                   {actionPoll.type === "delete" && " This will permanently delete the poll, options, and all recorded votes."}
                   {actionPoll.type === "close" && " Voting will immediately cease and the current results will become final."}
                   {actionPoll.type === "archive" && " The poll will be moved to archived status."}
@@ -3440,7 +3406,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   type="button"
                   disabled={deletingLoading}
                   onClick={() => setActionPoll(null)}
-                  className="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold bg-[#1C1C21] border border-[rgba(255,255,255,0.12)] text-white hover:bg-[#25252b] transition-colors"
+                  className="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold bg-inset border border-fg/[0.12] text-fg hover:bg-raised transition-colors"
                 >
                   Cancel
                 </button>
@@ -3448,10 +3414,10 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
                   type="button"
                   disabled={deletingLoading}
                   onClick={handleExecutePollAction}
-                  className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 ${
+                  className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold text-on-fg transition-colors flex items-center justify-center gap-2 ${
                     actionPoll.type === "delete"
                       ? "bg-red-600 hover:bg-red-500"
-                      : "bg-[#A855F7] hover:bg-[#9333ea]"
+                      : "bg-fg hover:bg-fg"
                   }`}
                 >
                   {deletingLoading && <Loader2 size={16} className="animate-spin" />}
