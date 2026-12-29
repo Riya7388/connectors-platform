@@ -521,10 +521,10 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
   return (
     <div className="max-w-4xl mx-auto h-[calc(100vh-80px)] p-4 sm:p-6 flex flex-col animate-fade-in">
       <button 
-        onClick={() => setActiveTab("dashboard")}
+        onClick={() => setActiveTab(isMentorView ? "mentor" : "dashboard")}
         className="flex items-center gap-2 text-on-surface-variant hover:text-on-surface transition-colors mb-4 self-start font-medium text-sm"
       >
-        <ArrowLeft size={16} /> Back to Dashboard
+        <ArrowLeft size={16} /> {isMentorView ? "Back to your mentor page" : "Back to Dashboard"}
       </button>
 
       <div className="glass-card flex-1 rounded-3xl border border-fg/10 flex flex-col overflow-hidden shadow-2xl relative">

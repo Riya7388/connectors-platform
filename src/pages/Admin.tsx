@@ -27,6 +27,8 @@ import { AdminRequests } from "../components/admin/AdminRequests";
 import { AdminMentorApplications } from "../components/admin/AdminMentorApplications";
 import { AdminCleanup } from "../components/admin/AdminCleanup";
 import { AdminResources } from "../components/admin/AdminResources";
+import { AdminReports } from "../components/admin/AdminReports";
+import { AdminSubmissions } from "../components/admin/AdminSubmissions";
 import { safeHttpsUrl } from "../lib/links";
 import { scheduleProblem, todayIST } from "../lib/schedule";
 import { 
@@ -168,7 +170,9 @@ const initialPollFormData: PollFormData = {
 const ADMIN_MENU: { label: string; items: { id: AdminSection; label: string; icon: typeof Video }[] }[] = [
   { label: "Mentorship", items: [
     { id: "applications", label: "Mentor applications", icon: Check },
+    { id: "submissions", label: "Mentor proposals", icon: Lightbulb },
     { id: "requests", label: "Session requests", icon: Inbox },
+    { id: "reports", label: "Issue reports", icon: ShieldAlert },
     { id: "recently-edited", label: "Edited profiles", icon: Edit3 },
     { id: "cleanup", label: "Clean up", icon: Archive },
   ] },
@@ -186,7 +190,7 @@ const ADMIN_MENU: { label: string; items: { id: AdminSection; label: string; ico
 ];
 
 type AdminSection =
-  | "applications" | "requests" | "sessions" | "registrations" | "speakers" | "resources"
+  | "applications" | "submissions" | "reports" | "requests" | "sessions" | "registrations" | "speakers" | "resources"
   | "polls" | "recently-edited" | "paid-speakers" | "payouts" | "cleanup";
 
 // Everything the admin table needs. meet_link is private and is loaded separately.
@@ -194,7 +198,7 @@ const SESSION_COLUMNS = "id, title, description, speaker_id, session_date, start
 
 export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
   const [adminSection, setAdminSection] = useState<AdminSection>("applications");
-  const [toDo, setToDo] = useState({ applications: 0, reviews: 0 });
+  const [toDo, setToDo] = useState<Partial<Record<AdminSection, number>>>({});
   const [registrationSearch, setRegistrationSearch] = useState("");
   
   // Paid mentors list for linking to speaker profiles
@@ -266,11 +270,13 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
 
   // What is waiting for an admin, shown in the menu.
   const fetchToDo = async () => {
-    const [applications, reviews] = await Promise.all([
+    const [applications, reviews, submissions, reports] = await Promise.all([
       supabase.from("mentors").select("id", { count: "exact", head: true }).eq("application_status", "pending").eq("is_archived", false),
       supabase.from("booking_requests").select("id", { count: "exact", head: true }).eq("needs_review", true),
+      supabase.from("mentor_submissions").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase.from("session_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
     ]);
-    setToDo({ applications: applications.count || 0, reviews: reviews.count || 0 });
+    setToDo({ applications: applications.count || 0, requests: reviews.count || 0, submissions: submissions.count || 0, reports: reports.count || 0 });
   };
 
   // ---------------------------------------------------------------------------
@@ -1028,25 +1034,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
     downloadCsv(`session_registrations_${filenameSlug}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
-  if (!isAdmin) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center bg-background text-fg">
-        <div className="w-16 h-16 rounded-2xl bg-card border border-fg/[0.08] flex items-center justify-center text-red-400 mb-4 shadow-xl">
-          <ShieldAlert size={32} />
-        </div>
-        <h2 className="text-2xl font-bold mb-2">Not Authorised</h2>
-        <p className="text-muted max-w-md mb-6">
-          You do not have administrative privileges to view this section.
-        </p>
-        <button
-          onClick={() => setActiveTab("home")}
-          className="px-6 py-2.5 rounded-xl font-semibold text-sm bg-inset border border-fg/[0.12] text-fg hover:border-fg/[0.24] transition-all"
-        >
-          Return to Home
-        </button>
-      </div>
-    );
-  }
+  if (!isAdmin) return null;
 
   return (
     <div className="min-h-screen bg-background text-fg py-8 px-4 sm:px-6 lg:px-8">
@@ -1143,7 +1131,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
               <p className="px-2 pb-2 text-xs font-semibold text-muted">{group.label}</p>
               <div className="flex flex-wrap gap-1.5">
                 {group.items.map(({ id, label, icon: Icon }) => {
-                  const waiting = id === "applications" ? toDo.applications : id === "requests" ? toDo.reviews : 0;
+                  const waiting = toDo[id] || 0;
                   return (
                     <button
                       key={id}
@@ -2376,6 +2364,10 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         )}
 
         {adminSection === "applications" && <AdminMentorApplications onChanged={fetchToDo} />}
+        {adminSection === "submissions" && (
+          <AdminSubmissions onChange={() => { fetchToDo(); fetchSessions(); fetchSpeakers(); fetchPolls(); }} />
+        )}
+        {adminSection === "reports" && <AdminReports onChange={fetchToDo} />}
         {adminSection === "cleanup" && <AdminCleanup />}
         {adminSection === "resources" && <AdminResources />}
 

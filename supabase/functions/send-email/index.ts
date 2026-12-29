@@ -279,7 +279,7 @@ async function bookingMails(admin: Admin, type: string, bookingId: string, calle
       requireStatus('pending')
       return { key, mails: [{ to: mentor.email, subject: `New mentorship request from ${student.name}`,
         html: page([`Hi ${M},`, `<strong>${S}</strong> has asked for a mentorship session with you.`, 'Please accept or decline within 48 hours.'],
-          { label: 'View the request', url: `${SITE_URL}/#dashboard` }) }] }
+          { label: 'View the request', url: `${SITE_URL}/#mentor` }) }] }
     case 'request_accepted':
       requireStatus('accepted', 'time_confirmed')
       return { key, mails: [{ to: student.email, subject: `${mentor.name} accepted your request`,
@@ -386,7 +386,7 @@ async function mentorMails(admin: Admin, type: string, mentorId: string) {
   if (type === 'mentor_approved') {
     return { key, mails: [{ to: data.user.email, subject: 'Welcome to Connectors: your mentor profile is live',
       html: page([`Congratulations ${name}!`, 'Your mentor application has been approved and students can now book sessions with you.'],
-        { label: 'Go to your dashboard', url: `${SITE_URL}/#dashboard` }) }] }
+        { label: 'Go to your mentor page', url: `${SITE_URL}/#mentor` }) }] }
   }
   return { key, mails: [{ to: data.user.email, subject: 'Your Connectors mentor application needs changes',
     html: page([`Hi ${name},`, 'We could not approve your mentor application yet.', `<strong>Reason:</strong> ${esc(m.review_note)}`, 'You can update your details and submit it again.'],

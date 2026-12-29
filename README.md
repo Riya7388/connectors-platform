@@ -125,7 +125,19 @@ Do these close together, in this order. Until all three steps are done, bookings
 2. Set the Edge Function secrets `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RESEND_API_KEY` and `GEMINI_API_KEY`, then deploy all functions with `supabase functions deploy`.
 3. Deploy the frontend with the variables from `.env.example`.
 
-An admin is any user whose ID is in the `admins` table. To start charging for mentorship sessions, set `free_mode` to `false`:
+An admin is any user whose ID is in the `admins` table. Who can do what (the database enforces this, the menus only follow it):
+
+| | Visitors and students | Approved mentors, on the mentor page | Admins, in the admin console |
+| --- | --- | --- | --- |
+| Group sessions, videos, polls | See, register, vote | Propose: nothing is public until an admin approves it | Create, change, delete, approve |
+| Mentor profiles | See, apply | Change their own; college, ID and LinkedIn are locked | Approve, reject, hide |
+| Bookings | Their own as a student | Their own as a mentor | All |
+| Issue reports | Report | Report | Read and settle |
+| Speakers, prices, payouts, registrations | | | Manage |
+
+Not even an admin can vote, rate or write a message in somebody else's name.
+
+To start charging for mentorship sessions, set `free_mode` to `false`:
 
 ```sql
 UPDATE private.app_settings SET value = 'false' WHERE key = 'free_mode';
@@ -137,6 +149,16 @@ UPDATE private.app_settings SET value = 'false' WHERE key = 'free_mode';
 bash supabase/tests/run.sh   # attacks a throwaway local Postgres as visitor, student, mentor and admin
 deno test -A --no-check --no-lock --config supabase/tests/functions/deno.json supabase/tests/functions
 ```
+
+GitHub runs the same checks for every pull request (`.github/workflows/checks.yml`).
+
+## If a release goes wrong
+
+1. Website: in Vercel, open Deployments and choose "Instant Rollback" on the last good one.
+2. Edge Functions: check out the last good commit and run `supabase functions deploy` again.
+3. Database: do not undo migrations, because the older rules are unsafe. Fix forward with a new file, or restore the backup made before the release.
+
+After every release: run `supabase/live_check.sql`, sign in as a student, a mentor and an admin, send a booking request, and approve one mentor proposal.
 
 ## Links
 

@@ -15,8 +15,8 @@ CREATE POLICY live_open ON public.mentors FOR ALL USING (true) WITH CHECK (true)
 CREATE TABLE public.admins (user_id uuid PRIMARY KEY REFERENCES auth.users(id));
 CREATE TABLE public.student_profiles (user_id uuid PRIMARY KEY, phone text, updated_at timestamptz);
 CREATE TABLE public.mentor_payout_settings (mentor_id uuid PRIMARY KEY, commission_percent numeric, upi_id text);
-CREATE TABLE public.speakers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), full_name text, is_published boolean);
-CREATE TABLE public.workshop_sessions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text, speaker_id uuid,
+CREATE TABLE public.speakers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), full_name text, headline text, photo_url text, speaker_type text, mentor_id uuid, is_published boolean);
+CREATE TABLE public.workshop_sessions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text, description text, speaker_id uuid,
   session_date date, start_time time, duration_minutes int, access_type text, price_amount int, meet_link text,
   capacity int, status text, recording_url text, resource_summary text);
 CREATE TABLE public.session_registrations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -24,8 +24,8 @@ CREATE TABLE public.session_registrations (id uuid PRIMARY KEY DEFAULT gen_rando
   year_or_class text, question_for_speaker text, is_nit_verified boolean, payment_status text, razorpay_payment_id text,
   amount_paid int, reminder_sent boolean DEFAULT false, start_mail_sent boolean DEFAULT false,
   registered_at timestamptz DEFAULT now(), UNIQUE (session_id, user_id));
-CREATE TABLE public.polls (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), question text, status text, nit_only boolean, closes_at timestamptz);
-CREATE TABLE public.poll_options (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), poll_id uuid, label text);
+CREATE TABLE public.polls (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), question text, subtitle text, status text, nit_only boolean, closes_at timestamptz);
+CREATE TABLE public.poll_options (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), poll_id uuid, label text, sort_order int);
 CREATE TABLE public.poll_votes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), poll_id uuid, option_id uuid, user_id uuid);
 CREATE TABLE public.topic_suggestions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, email text, title text, status text);
 CREATE TABLE public.chat_usage (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, message_count int);

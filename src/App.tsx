@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
 import { MentorGenieChat } from "./components/MentorGenieChat";
@@ -11,7 +11,6 @@ import { Dashboard } from "./pages/Dashboard";
 import { Chat } from "./pages/Chat";
 import { Terms } from "./pages/Terms";
 import { FAQ } from "./pages/FAQ";
-import { Admin } from "./pages/Admin";
 import { SpeakerProfile } from "./pages/SpeakerProfile";
 import { Sessions } from "./pages/Sessions";
 import { Polls } from "./pages/Polls";
@@ -21,9 +20,13 @@ import { supabase } from "./supabase";
 import { clearPersonalData } from "./lib/personalData";
 import "./App.css";
 
+// Only downloaded by the people who can use them
+const Admin = lazy(() => import("./pages/Admin").then((m) => ({ default: m.Admin })));
+const MentorHub = lazy(() => import("./pages/MentorHub").then((m) => ({ default: m.MentorHub })));
+
 type Session = Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"];
 
-const PAGES = ["find-mentor", "become-mentor", "terms", "faq", "dashboard", "sessions", "polls", "resources", "admin", "mentor-profile", "speaker-profile", "chat"];
+const PAGES = ["find-mentor", "become-mentor", "terms", "faq", "dashboard", "mentor", "sessions", "polls", "resources", "admin", "mentor-profile", "speaker-profile", "chat"];
 
 function App() {
   const [activeTab, setActiveTab] = useState(() => {
@@ -34,7 +37,10 @@ function App() {
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains("dark"));
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
+  // Whose rights were looked up last, so that a new sign-in never sees an old answer
+  const [checked, setChecked] = useState<{ userId?: string; admin: boolean }>({ admin: false });
+  const isAdmin = checked.admin && checked.userId === session?.user.id;
+  const adminKnown = checked.userId === session?.user.id;
   const [genieKey, setGenieKey] = useState(0);
 
   // Sync activeTab changes to localStorage and hash
@@ -76,7 +82,7 @@ function App() {
 
   const checkAdminStatus = async (userId?: string) => {
     if (!userId) {
-      setIsAdmin(false);
+      setChecked({ admin: false });
       return;
     }
     try {
@@ -86,9 +92,11 @@ function App() {
         .eq("user_id", userId)
         .maybeSingle();
 
-      setIsAdmin(!!data && !error);
+      if (error) throw error;
+      setChecked({ userId, admin: !!data });
     } catch {
-      setIsAdmin(false);
+      // A lost connection must not throw an admin out of a half-filled form
+      setChecked((prev) => ({ userId, admin: prev.userId === userId && prev.admin }));
     }
   };
 
@@ -142,13 +150,25 @@ function App() {
   }, []);
 
   // Visitors who choose something that needs an account come back to it after signing in.
-  const needsAccount = ["become-mentor", "dashboard", "admin"].includes(activeTab);
+  const needsAccount = ["become-mentor", "dashboard", "mentor", "admin"].includes(activeTab);
   useEffect(() => {
     if (!sessionLoading && !session && needsAccount) localStorage.setItem("auth_return_hash", `#${activeTab}`);
   }, [activeTab, session, sessionLoading, needsAccount]);
 
+  // The admin side does not exist for anybody else. The database refuses them as well.
+  const notForYou = activeTab === "admin" && !!session && adminKnown && !isAdmin;
+  useEffect(() => {
+    if (notForYou) handleSetActiveTab("home");
+  }, [notForYou]);
+
   // Addresses that match nothing fall back to the landing page
   const isHome = !PAGES.includes(activeTab.split("/")[0]);
+
+  const loadingPage = (
+    <div className="flex min-h-[60vh] items-center justify-center" role="status" aria-label="Loading">
+      <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+    </div>
+  );
 
   const renderActivePage = () => {
     switch (activeTab) {
@@ -171,7 +191,9 @@ function App() {
       case "resources":
         return <ResourceLibrary setActiveTab={handleSetActiveTab} />;
       case "admin":
-        return <Admin setActiveTab={handleSetActiveTab} isAdmin={isAdmin} />;
+        return isAdmin ? <Admin setActiveTab={handleSetActiveTab} isAdmin={isAdmin} /> : loadingPage;
+      case "mentor":
+        return <MentorHub setActiveTab={handleSetActiveTab} />;
       default:
         if (activeTab.startsWith("mentor-profile/")) {
           const id = activeTab.split("mentor-profile/")[1];
@@ -214,7 +236,7 @@ function App() {
   const pageWidth = isHome ? "flex-1 w-full" : "flex-1 w-full max-w-7xl mx-auto px-0";
 
   // Messages, meeting links, contact details and long reading stay copyable
-  const copyable = ["admin", "dashboard", "terms", "faq"].includes(activeTab) || /^(chat|mentor-profile|speaker-profile)\//.test(activeTab);
+  const copyable = ["admin", "dashboard", "mentor", "terms", "faq"].includes(activeTab) || /^(chat|mentor-profile|speaker-profile)\//.test(activeTab);
   const pageClass = `${pageWidth} ${copyable ? "select-text" : ""}`;
 
   // No session → if viewing a public route, render public shell; otherwise full-screen auth
@@ -230,7 +252,7 @@ function App() {
             isAdmin={isAdmin}
           />
           <div className={pageClass}>
-            <ErrorBoundary key={activeTab}>{renderActivePage()}</ErrorBoundary>
+            <ErrorBoundary key={activeTab}><Suspense fallback={loadingPage}>{renderActivePage()}</Suspense></ErrorBoundary>
           </div>
           {!isHome && <Footer setActiveTab={handleSetActiveTab} />}
         </div>
@@ -261,7 +283,7 @@ function App() {
 
       {/* Main Page Layout Wrapper */}
       <div className={pageClass}>
-        <ErrorBoundary key={activeTab}>{renderActivePage()}</ErrorBoundary>
+        <ErrorBoundary key={activeTab}><Suspense fallback={loadingPage}>{renderActivePage()}</Suspense></ErrorBoundary>
       </div>
 
       {/* Footer layout */}
