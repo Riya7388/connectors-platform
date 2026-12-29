@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "../supabase";
+import { queryMentors } from "../lib/mentors";
 import {
   ShieldCheck,
   Star,
@@ -126,7 +127,7 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
   useEffect(() => {
     const fetchMentor = async () => {
       setLoading(true);
-      const { data, error } = await supabase
+      const { data, error } = await queryMentors((hasArchived) => supabase
         .from("mentors_public")
         .select(`
           id,
@@ -166,11 +167,11 @@ export const MentorProfile: React.FC<MentorProfileProps> = ({ id, setActiveTab }
           top_achievement,
           journey_tags,
           help_statement,
-          milestones,
-          is_archived
+          milestones
+          ${hasArchived ? ", is_archived" : ""}
         `)
         .eq("id", id)
-        .maybeSingle();
+        .maybeSingle());
 
       if (error) {
         console.error("Error fetching mentor:", error);

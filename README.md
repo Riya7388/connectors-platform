@@ -119,7 +119,7 @@ Every variable is explained in `.env.example`. Everything starting with `VITE_` 
 
 ## Deploying
 
-Do these close together, in this order. Until all three steps are done, bookings, chats, payouts and workshop payments can fail: the previous website reads columns that the database no longer hands out.
+Do these close together, in this order. Mentors stay visible throughout, but until all three steps are done, bookings, chats, payouts and workshop payments can fail: the previous website reads columns that the database no longer hands out.
 
 1. Run every file in `supabase/migrations/` in the Supabase SQL editor, in order of their names. The older SQL files in `supabase/` are history; do not run the ones marked SUPERSEDED. Then run `supabase/live_check.sql`: it changes nothing and lists what is still unsafe in the live project.
 2. Set the Edge Function secrets `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RESEND_API_KEY` and `GEMINI_API_KEY`, then deploy all functions with `supabase functions deploy`.
