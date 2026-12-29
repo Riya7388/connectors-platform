@@ -10,7 +10,7 @@ funcs AS (
     AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')),
 known(proname) AS (VALUES ('app_booking_terms'), ('app_can_vote'), ('app_is_admin'), ('app_is_our_photo'), ('app_is_participant'),
   ('app_my_email'), ('app_owns_mentor'), ('app_poll_is_public'), ('app_registration_terms'), ('app_uploads_today'), ('confirm_session_outcome'),
-  ('is_chat_participant'), ('is_mentor_for_request'), ('poll_vote_counts'), ('submit_session_rating'), ('workshop_registration_counts'),
+  ('is_chat_participant'), ('is_mentor_for_request'), ('poll_vote_counts'), ('submit_session_rating'), ('submit_for_approval'), ('withdraw_submission'), ('admin_review_submission'), ('workshop_registration_counts'),
   ('admin_get_workshop_links'), ('admin_list_bookings'), ('admin_list_followups'), ('admin_list_inactive_mentors'), ('admin_list_payouts'), ('admin_lookup_user_id'), ('admin_mark_payouts'),
   ('admin_mark_reminded'), ('admin_remove_bookings'), ('admin_resolve_booking'), ('admin_review_mentor'), ('admin_set_mentor_archived')),
 guards(tbl, trg) AS (VALUES ('mentors', 'a_guard_mentors'), ('mentors', 'b_log_mentor_edits'), ('mentors', 'b_guard_mentor_photo'),
@@ -69,4 +69,12 @@ SELECT 'FIX', 'Mentor without a name: can break pages that list mentors', id::te
 UNION ALL
 SELECT 'LOOK', 'Paid session with no mentor payout worked out: does the mentor still need to be paid?', id::text FROM public.booking_requests
   WHERE payment_status = 'paid' AND mentor_payout IS NULL
+UNION ALL
+SELECT 'FIX', 'Mentors may be able to publish without approval: run the migrations again', t.name || ' (' || c.cmd || ')'
+  FROM (VALUES ('workshop_sessions'), ('polls'), ('poll_options'), ('speakers')) t(name), (VALUES ('INSERT'), ('UPDATE'), ('DELETE')) c(cmd)
+  WHERE NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = t.name AND p.cmd = c.cmd
+    AND p.permissive = 'RESTRICTIVE' AND coalesce(p.with_check, p.qual) LIKE '%app_is_admin()%')
+UNION ALL
+SELECT 'FIX', 'Proposals can be changed around the approval: run the migrations again', a.role
+  FROM api a WHERE has_table_privilege(a.role, 'public.mentor_submissions', 'insert, update, delete')
 ORDER BY 1, 2, 3;

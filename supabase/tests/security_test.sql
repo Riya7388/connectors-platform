@@ -444,6 +444,91 @@ INSERT INTO private.ai_usage (user_id,feature,day) VALUES ('00000000-0000-0000-0
 SELECT private.run_cleanup();
 SELECT t.is('old usage is deleted, today stays',(SELECT count(*) FROM private.ai_usage WHERE user_id='00000000-0000-0000-0000-0000000000d6'),1::bigint);
 
+-- Roles: users, mentors and admins ----------------------------------------------------------------
+INSERT INTO workshop_sessions (id,title,session_date,start_time,duration_minutes,access_type,status) VALUES ('30000000-0000-0000-0000-0000000000c1','Role',current_date+3,'18:00',60,'free_for_all','upcoming');
+INSERT INTO speakers (id,full_name,is_published) VALUES ('31000000-0000-0000-0000-0000000000c1','S',true);
+INSERT INTO polls (id,question,status) VALUES ('40000000-0000-0000-0000-0000000000c1','Role?','active');
+INSERT INTO poll_options (id,poll_id,label) VALUES ('41000000-0000-0000-0000-0000000000c1','40000000-0000-0000-0000-0000000000c1','A');
+INSERT INTO resource_videos (id,title,url) VALUES ('50000000-0000-0000-0000-0000000000c1','V','https://a.b/c');
+DO $$
+DECLARE who text; a text[]; r text;
+BEGIN
+  FOREACH who IN ARRAY ARRAY['anon','student','mentor'] LOOP
+    FOREACH a SLICE 1 IN ARRAY ARRAY[
+      ['workshop_sessions','(title,status,access_type,session_date,start_time,duration_minutes) VALUES (''x'',''upcoming'',''free_for_all'',current_date+2,''18:00'',60)','title=''x'''],
+      ['polls','(question,status) VALUES (''x'',''active'')','question=''x'''], ['poll_options','(poll_id,label) VALUES (''40000000-0000-0000-0000-0000000000c1'',''x'')','label=''x'''],
+      ['speakers','(full_name,is_published) VALUES (''x'',true)','full_name=''x'''], ['resource_videos','(title,url) VALUES (''x'',''https://a.b/c'')','title=''x'''],
+      ['mentor_payout_settings','(mentor_id,commission_percent) VALUES (gen_random_uuid(),0)','commission_percent=0'], ['admins','(user_id) VALUES (auth.uid())','user_id=auth.uid()'],
+      ['mentor_submissions','(mentor_id,kind,details,status) VALUES (''10000000-0000-0000-0000-000000000002'',''poll'',''{}'',''approved'')','status=''approved''']] LOOP
+      PERFORM t.blocked(who||' creates in '||a[1], who, 'INSERT INTO '||a[1]||' '||a[2]);
+      PERFORM t.blocked(who||' changes '||a[1], who, 'UPDATE '||a[1]||' SET '||a[3]);
+      PERFORM t.blocked(who||' deletes from '||a[1], who, 'DELETE FROM '||a[1]);
+    END LOOP;
+  END LOOP;
+  -- Every admin function, called by a mentor
+  FOR r IN SELECT format('SELECT * FROM public.%I(%s)', p.proname, (SELECT string_agg('NULL::'||format_type(x,NULL),',') FROM unnest(p.proargtypes) x))
+           FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname LIKE 'admin\_%' LOOP
+    PERFORM t.blocked('mentor calls '||r,'mentor',r,'authorised'); PERFORM t.blocked('visitor calls '||r,'anon',r,'permission denied');
+  END LOOP;
+END $$;
+-- What a mentor proposes
+CREATE FUNCTION t.propose(kind text, d jsonb) RETURNS text LANGUAGE sql AS $$ SELECT format('SELECT submit_for_approval(%L,%L)',kind,d) $$;
+CREATE FUNCTION t.talk(x jsonb DEFAULT '{}') RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('title','My talk','description','About','session_date',(current_date+5)::text,'start_time','18:00','duration_minutes',60)||x $$;
+SELECT t.blocked('student proposes','student',t.propose('video','{"title":"x","url":"https://a.b/c"}'),'approved mentors');
+INSERT INTO auth.users (id,email) VALUES ('00000000-0000-0000-0000-0000000000c9','waiting@x.in');
+INSERT INTO mentors (user_id,full_name) VALUES ('00000000-0000-0000-0000-0000000000c9','Waiting');
+SELECT t.blocked('applicant proposes','waiting',t.propose('video','{"title":"x","url":"https://a.b/c"}'),'approved mentors');
+SELECT t.blocked('hidden mentor proposes','hidden',t.propose('video','{"title":"x","url":"https://a.b/c"}'),'approved mentors');
+SELECT t.blocked('visitor proposes','anon',t.propose('video','{"title":"x","url":"https://a.b/c"}'),'permission denied');
+SELECT t.blocked('script link','mentor',t.propose('video','{"title":"x","url":"javascript:alert(1)"}'),'https');
+SELECT t.blocked('title as a list','mentor',t.propose('video','{"title":["x"],"url":"https://a.b/c"}'),'Title');
+SELECT t.blocked('no title','mentor',t.propose('video','{"title":" ","url":"https://a.b/c"}'),'required');
+SELECT t.blocked('unknown kind','mentor',t.propose('admin','{}'),'Choose');
+SELECT t.blocked('nothing filled in','mentor','SELECT submit_for_approval(''video'',NULL)','form');
+SELECT t.blocked('session in the past','mentor',t.propose('session',t.talk('{"session_date":"2020-01-01"}')),'passed');
+SELECT t.blocked('impossible date','mentor',t.propose('session',t.talk('{"session_date":"2027-02-31"}')),'valid date');
+SELECT t.blocked('session without end','mentor',t.propose('session',t.talk('{"duration_minutes":9999}')),'60 or 90');
+SELECT t.blocked('no seats','mentor',t.propose('session',t.talk('{"capacity":0}')),'seats');
+SELECT t.blocked('unsafe meeting link','mentor',t.propose('session',t.talk('{"meet_link":"http://x.y"}')),'https');
+SELECT t.blocked('poll with one answer','mentor',t.propose('poll','{"question":"Q","options":["a"," "]}'),'between 2 and 8');
+SELECT t.blocked('poll with twin answers','mentor',t.propose('poll','{"question":"Q","options":["a","A"]}'),'same');
+SELECT t.blocked('poll with objects','mentor',t.propose('poll','{"question":"Q","options":[{"a":1},"b"]}'),'answers');
+SELECT t.allowed('propose a session','mentor',t.propose('session',t.talk('{"price_amount":99900,"access_type":"paid_for_all","status":"live","speaker_id":"x"}')));
+SELECT t.allowed('propose a video','mentor',t.propose('video','{"title":"My video","url":"https://youtu.be/dQw4w9WgXcQ"}'));
+SELECT t.allowed('propose a poll','mentor',t.propose('poll','{"question":"My poll?","options":["b","a"]}'));
+SELECT t.is('nothing is public yet',(SELECT count(*) FROM workshop_sessions WHERE title='My talk')+(SELECT count(*) FROM resource_videos WHERE title='My video')+(SELECT count(*) FROM polls WHERE question='My poll?'),0::bigint);
+SELECT t.is('no price or status slips in',(SELECT string_agg(k,',' ORDER BY k) FROM mentor_submissions, jsonb_object_keys(details) k WHERE kind='session'),'capacity,description,duration_minutes,meet_link,session_date,start_time,title'::text);
+SELECT t.allowed('mentor sees own proposals','mentor','SELECT * FROM mentor_submissions');
+SELECT t.blocked('another mentor sees them','paidmentor','SELECT * FROM mentor_submissions');
+SELECT t.blocked('student sees them','student','SELECT * FROM mentor_submissions');
+SELECT t.blocked('another mentor withdraws one','paidmentor',format('SELECT withdraw_submission(%L)',(SELECT id FROM mentor_submissions WHERE kind='poll')),'no longer');
+SELECT t.blocked('mentor approves own','mentor',format('SELECT admin_review_submission(%L,true)',(SELECT id FROM mentor_submissions WHERE kind='poll')),'authorised');
+SELECT t.blocked('reject without a reason','admin',format('SELECT admin_review_submission(%L,false)',(SELECT id FROM mentor_submissions WHERE kind='poll')),'what to change');
+SELECT t.allowed('admin approves '||kind,'admin',format('SELECT admin_review_submission(%L,true)',id)) FROM mentor_submissions;
+SELECT t.is('session published, free, with its host',(SELECT w.status||w.access_type||w.price_amount||s.full_name FROM workshop_sessions w JOIN speakers s ON s.id=w.speaker_id WHERE w.title='My talk'),'upcomingfree_for_all0'||(SELECT full_name FROM mentors WHERE id=:free));
+SELECT t.is('poll published in order',(SELECT string_agg(o.label,',' ORDER BY o.sort_order) FROM polls p JOIN poll_options o ON o.poll_id=p.id WHERE p.question='My poll?'),'b,a'::text);
+SELECT t.allowed('visitor sees the video','anon',$$SELECT 1 FROM resource_videos WHERE title='My video' AND speaker_name IS NOT NULL$$);
+SELECT t.blocked('approve twice','admin',format('SELECT admin_review_submission(%L,true)',(SELECT id FROM mentor_submissions WHERE kind='poll')),'already');
+SELECT t.blocked('withdraw after approval','mentor',format('SELECT withdraw_submission(%L)',(SELECT id FROM mentor_submissions WHERE kind='poll')),'no longer');
+SELECT t.act('mentor',t.propose('session',t.talk('{"title":"Second"}')));
+SELECT t.allowed('second session approved','admin',format('SELECT admin_review_submission(%L,true)',(SELECT id FROM mentor_submissions WHERE details->>'title'='Second')));
+SELECT t.is('one speaker page per mentor',(SELECT count(*) FROM speakers WHERE mentor_id=:free),1::bigint);
+SELECT t.act('mentor',t.propose('video',jsonb_build_object('title','n'||n,'url','https://a.b/c'))) FROM generate_series(1,5) n;
+SELECT t.blocked('sixth waiting proposal','mentor',t.propose('video','{"title":"n6","url":"https://a.b/c"}'),'5 proposals');
+SELECT t.allowed('withdraw one','mentor',format('SELECT withdraw_submission(%L)',(SELECT id FROM mentor_submissions WHERE details->>'title'='n1')));
+SELECT t.allowed('admin rejects one','admin',format('SELECT admin_review_submission(%L,false,%L)',(SELECT id FROM mentor_submissions WHERE details->>'title'='n2'),'Too short'));
+SELECT t.act('mentor',t.propose('video','{"title":"n7","url":"https://a.b/c"}'));
+SELECT t.blocked('eleventh proposal in a day','mentor',t.propose('video','{"title":"n8","url":"https://a.b/c"}'),'10 proposals');
+-- Admins can manage everything
+SELECT t.allowed('student reports an issue','student',$$INSERT INTO session_reports (booking_request_id,reported_by,reason) SELECT id,auth.uid(),'other' FROM booking_requests WHERE student_id=auth.uid() AND status='completed' LIMIT 1$$);
+SELECT t.allowed('admin reads issue reports','admin',$$SELECT 1 FROM session_reports WHERE reported_by<>auth.uid()$$);
+SELECT t.allowed('admin answers an issue report','admin',$$UPDATE session_reports SET status='reviewing'$$);
+SELECT t.blocked('student closes a report','student',$$UPDATE session_reports SET status='resolved_refunded'$$);
+SELECT t.allowed('admin reads '||x,'admin','SELECT 1 FROM '||x) FROM unnest(ARRAY['mentors','chat_messages','session_ratings','session_registrations','topic_suggestions','speakers','workshop_sessions','polls','poll_options','poll_votes','mentor_payout_settings','resource_videos','mentor_submissions']) x;
+SELECT t.allowed('admin creates in '||x[1],'admin','INSERT INTO '||x[1]||' '||x[2]) FROM (VALUES (ARRAY['speakers','(full_name) VALUES (''y'')']),(ARRAY['polls','(question,status) VALUES (''y'',''active'')']),(ARRAY['resource_videos','(title,url) VALUES (''y'',''https://a.b/c'')'])) v(x);
+SELECT t.blocked('not even an admin votes for others','admin',$$INSERT INTO poll_votes (poll_id,option_id,user_id) VALUES ('40000000-0000-0000-0000-0000000000c1','41000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-000000000003')$$);
+SELECT t.blocked('not even an admin writes as somebody else','admin',$$INSERT INTO chat_messages (booking_request_id,sender_id,message) VALUES ('20000000-0000-0000-0000-0000000000f2','00000000-0000-0000-0000-000000000003','x')$$);
+
 DO $$
 DECLARE r record; bad int := 0; n int;
 BEGIN
