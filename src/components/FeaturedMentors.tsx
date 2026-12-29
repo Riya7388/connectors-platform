@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { supabase } from "../supabase";
-import { queryMentors } from "../lib/mentors";
+import { queryMentors } from "../lib/compat";
 import { getInitials, toTitleCase } from "../lib/formatters";
 
 interface Mentor {

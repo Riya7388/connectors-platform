@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../supabase";
+import { adminPayouts } from "../../lib/compat";
 import {
   IndianRupee,
   Clock,
@@ -95,7 +96,7 @@ export const AdminPayouts: React.FC = () => {
     setErrorMsg(null);
     try {
       // 1. Fetch bookings that are paid and require or have payout tracking
-      const { data: bookingsData, error: bookingsError } = await supabase.rpc("admin_list_payouts");
+      const { data: bookingsData, error: bookingsError } = await adminPayouts();
 
       if (bookingsError) throw bookingsError;
 

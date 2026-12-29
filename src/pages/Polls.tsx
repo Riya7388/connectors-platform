@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { EmptyState, PageShell, Panel } from "../components/PageShell";
 import { supabase } from "../supabase";
+import { pollVoteCounts } from "../lib/compat";
 import type { Poll, PollOption, TopicSuggestion } from "../types/polls";
 import { isNitEmail } from "../lib/nitEmail";
 import { 
@@ -76,7 +77,7 @@ export const Polls: React.FC<PollsProps> = ({ setActiveTab }) => {
   // The database gives out totals only. Who voted for what stays private.
   const loadVotes = async (userId?: string) => {
     const [counts, mine] = await Promise.all([
-      supabase.rpc("poll_vote_counts"),
+      pollVoteCounts(),
       userId ? supabase.from("poll_votes").select("poll_id, option_id").eq("user_id", userId) : null,
     ]);
     if (counts.error) throw counts.error;

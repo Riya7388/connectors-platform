@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { getInitials } from "../lib/formatters";
 import { supabase } from "../supabase";
-import { queryMentors } from "../lib/mentors";
+import { queryMentors } from "../lib/compat";
 import {
   AREAS_OF_EXPERTISE,
   PRESET_EXPERTISE_OPTIONS,
