@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { supabase } from "../supabase";
-import { toTitleCase } from "../lib/formatters";
+import { getInitials, toTitleCase } from "../lib/formatters";
 
 interface Mentor {
   id: string;
@@ -50,7 +50,7 @@ export const FeaturedMentors: React.FC<{ setActiveTab: (tab: string) => void }> 
           >
             <span className="relative block aspect-[4/3] w-full overflow-hidden bg-raised">
               <span aria-hidden="true" className="absolute bottom-5 left-5 text-[10rem] font-black leading-[0.74] text-fg">
-                {mentor.full_name.trim().charAt(0).toUpperCase()}
+                {getInitials(mentor.full_name)}
               </span>
               <img
                 src={mentor.profile_photo_url!}

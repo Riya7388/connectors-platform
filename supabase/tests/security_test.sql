@@ -142,7 +142,7 @@ SELECT t.is('removed',(SELECT count(*) FROM booking_requests WHERE mentor_id=:fr
 INSERT INTO booking_requests (id,student_id,mentor_id,status,payment_status,payment_due_at,confirmed_date,confirmed_time) VALUES ('20000000-0000-0000-0000-000000000003',:stu,:paid,'time_confirmed','pending',now()-interval '1h',current_date+1,'10:00');
 SELECT private.run_session_maintenance();
 SELECT t.is('unpaid slot released',(SELECT status FROM booking_requests WHERE id='20000000-0000-0000-0000-000000000003'),'expired'::text);
-SELECT t.is('old jobs gone',(SELECT string_agg(jobname,',' ORDER BY jobname) FROM cron.job),'auto-offline-mentors-job,session-maintenance-job'::text);
+SELECT t.is('old jobs gone',(SELECT string_agg(jobname,',' ORDER BY jobname) FROM cron.job),'auto-offline-mentors-job,session-maintenance-job,usage-cleanup-job'::text);
 SELECT t.allowed('list inactive mentors','admin','SELECT * FROM admin_list_inactive_mentors(0)');
 SELECT t.allowed('list bookings','admin','SELECT * FROM admin_list_bookings()');
 SELECT t.act('admin',$$SELECT admin_set_mentor_archived('10000000-0000-0000-0000-000000000002',true)$$);
@@ -353,6 +353,96 @@ SELECT t.is('holder can pay',(SELECT hold_workshop_seat(id) FROM session_registr
 UPDATE session_registrations SET payment_status='paid', seat_held_at=now()-interval '9 days' WHERE session_id='30000000-0000-0000-0000-0000000000c7' AND user_id<>:stu;
 SELECT t.is('paid seat stays taken',(SELECT registered FROM workshop_registration_counts() WHERE session_id='30000000-0000-0000-0000-0000000000c7'),1::bigint);
 SELECT t.blocked('delete a workshop people paid for','admin',$$DELETE FROM workshop_sessions WHERE id='30000000-0000-0000-0000-0000000000c7'$$,'paid');
+
+-- Fourth audit ----------------------------------------------------------------------------------
+-- Which columns does a new row keep from the browser? Tries each one by itself.
+CREATE FUNCTION t.insertable(who text, tbl text, base jsonb) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE c record; v jsonb; row jsonb; plain jsonb; hit text[] := '{}'; r text; nid uuid := '70000000-0000-0000-0000-000000000001';
+BEGIN
+  FOR c IN SELECT '' AS n, '' AS u UNION ALL SELECT column_name, udt_name FROM information_schema.columns WHERE table_schema='public' AND table_name=tbl AND column_name <> 'id' ORDER BY 1 LOOP
+    CONTINUE WHEN base ? c.n;
+    v := CASE WHEN c.u IN ('text','varchar') THEN '"paid"' WHEN c.u='bool' THEN 'true' WHEN c.u IN ('int4','int8','numeric','float8') THEN '5'
+      WHEN c.u='uuid' THEN '"00000000-0000-0000-0000-000000000004"' WHEN c.u='date' THEN '"2031-01-01"' WHEN c.u='time' THEN '"03:03"'
+      WHEN c.u='timestamptz' THEN '"2031-01-01"' WHEN c.u='jsonb' THEN '["x"]' WHEN c.u='_text' THEN '["x"]' ELSE 'null' END::jsonb;
+    BEGIN
+      row := base || jsonb_build_object('id',nid) || CASE WHEN c.n='' THEN '{}' ELSE jsonb_build_object(c.n,v) END;
+      r := t.act(who, format('INSERT INTO public.%I (%s) SELECT %1$s_x.* FROM (SELECT %2$s FROM jsonb_populate_record(NULL::public.%1$I, %3$L)) %1$s_x',
+        tbl, (SELECT string_agg(quote_ident(k),',') FROM jsonb_object_keys(row) k), row));
+      EXECUTE format('SELECT to_jsonb(x) FROM public.%I x WHERE id=$1',tbl) INTO row USING nid;
+      IF c.n='' THEN plain := row; IF row IS NULL THEN hit := hit||('BASE FAILED '||r); END IF;
+      ELSIF row->c.n IS NOT NULL AND row->c.n IS DISTINCT FROM plain->c.n AND row->>c.n LIKE '%'||trim(both '"[]' from v::text)||'%' THEN hit := hit||c.n; END IF;
+      RAISE EXCEPTION 'undo';
+    EXCEPTION WHEN raise_exception THEN NULL; END;
+  END LOOP;
+  RETURN array_to_string(hit,',');
+END $$;
+INSERT INTO auth.users (id,email) VALUES ('00000000-0000-0000-0000-0000000000e1','fresh@x.in');
+SELECT t.is('student sets on a new booking', t.insertable('fresh','booking_requests',jsonb_build_object('student_id','00000000-0000-0000-0000-0000000000e1','mentor_id','10000000-0000-0000-0000-000000000002')), 'initial_message,requested_duration_minutes');
+SELECT t.is('reporter sets on a new report', t.insertable('student','session_reports','{"reported_by":"00000000-0000-0000-0000-000000000003","booking_request_id":"20000000-0000-0000-0000-0000000000f2","reason":"r"}'), 'details');
+SELECT t.is('visitor sets on a new suggestion', t.insertable('other','topic_suggestions','{"user_id":"00000000-0000-0000-0000-000000000004","title":"r","status":"new"}'), '');
+INSERT INTO workshop_sessions (id,title,session_date,start_time,duration_minutes,access_type,status) VALUES ('30000000-0000-0000-0000-0000000000d1','Free',current_date+2,'18:00',60,'free_for_all','upcoming');
+SELECT t.is('visitor sets on a new registration', t.insertable('other','session_registrations','{"user_id":"00000000-0000-0000-0000-000000000004","session_id":"30000000-0000-0000-0000-0000000000d1"}'), 'full_name,phone,question_for_speaker,year_or_class');
+SELECT t.allowed('mentor goes online','mentor',$$UPDATE mentors SET is_online=true, last_online_at='2040-01-01' WHERE id='10000000-0000-0000-0000-000000000002'$$);
+SELECT t.is('online time is ours',(SELECT last_online_at <= now() FROM mentors WHERE id=:free),true);
+-- One badly shaped profile must not break the page that lists all of them
+SELECT t.blocked('durations as an object','mentor',$$UPDATE mentors SET session_durations='{"a":1}'$$,'list');
+SELECT t.blocked('durations with an object inside','mentor',$$UPDATE mentors SET session_durations='[{"a":1}]'$$,'list');
+SELECT t.blocked('empty entry in a list','mentor',$$UPDATE mentors SET areas_of_expertise=ARRAY[NULL,'x']$$,'list');
+SELECT t.blocked('list in a list','mentor',$$UPDATE mentors SET achievements='{{a,b},{c,d}}'$$,'list');
+SELECT t.blocked('prices as a list','mentor',$$UPDATE mentors SET pricing='[1]'$$,'price');
+SELECT t.blocked('price as an object','mentor',$$UPDATE mentors SET pricing='{"30 min":{"a":1}}'$$,'price');
+SELECT t.blocked('negative price','mentor',$$UPDATE mentors SET pricing='{"30 min":"-5"}'$$,'price');
+SELECT t.blocked('no name','mentor',$$UPDATE mentors SET full_name=' '$$,'name');
+SELECT t.blocked('no name on a new application','fresh',$$INSERT INTO mentors (user_id) VALUES (auth.uid())$$,'name');
+SELECT t.allowed('a normal edit','mentor',$$UPDATE mentors SET session_durations='["15 min","30 min"]', pricing='{"15 min":"","30 min":"499.50"}', areas_of_expertise=ARRAY['Coding'], achievements=NULL, goals='{}' WHERE id='10000000-0000-0000-0000-000000000002'$$);
+INSERT INTO polls (id,question,status) VALUES ('40000000-0000-0000-0000-0000000000e1','Q','active');
+INSERT INTO poll_options (id,poll_id,label) VALUES ('41000000-0000-0000-0000-0000000000e1','40000000-0000-0000-0000-0000000000e1','A');
+INSERT INTO poll_votes (poll_id,option_id,user_id) VALUES ('40000000-0000-0000-0000-0000000000e1','41000000-0000-0000-0000-0000000000e1','00000000-0000-0000-0000-0000000000e1');
+UPDATE polls SET status='closed' WHERE id='40000000-0000-0000-0000-0000000000e1';
+SELECT t.blocked('take a vote out of a closed poll','fresh',$$DELETE FROM poll_votes WHERE user_id=auth.uid()$$);
+UPDATE polls SET status='active' WHERE id='40000000-0000-0000-0000-0000000000e1';
+SELECT t.allowed('withdraw a vote while the poll is open','fresh',$$DELETE FROM poll_votes WHERE user_id=auth.uid()$$);
+INSERT INTO session_ratings (booking_request_id,mentor_id,rated_by,rating) VALUES ('20000000-0000-0000-0000-0000000000f2',:paid,:stu,5) ON CONFLICT DO NOTHING;
+SELECT t.blocked('rating of 99','student',$$UPDATE session_ratings SET rating=99 WHERE booking_request_id='20000000-0000-0000-0000-0000000000f2'$$,'check');
+SELECT t.blocked('rating of nothing','student',$$UPDATE session_ratings SET rating=NULL WHERE booking_request_id='20000000-0000-0000-0000-0000000000f2'$$,'null');
+SELECT t.allowed('change own rating','student',$$UPDATE session_ratings SET rating=4 WHERE booking_request_id='20000000-0000-0000-0000-0000000000f2'$$);
+
+-- Fifth audit -----------------------------------------------------------------------------------
+INSERT INTO auth.users (id,email) VALUES ('00000000-0000-0000-0000-0000000000d2','payer@x.in');
+INSERT INTO booking_requests (id,student_id,mentor_id,status,payment_status,amount_due,confirmed_date,confirmed_time,confirmed_duration_minutes)
+ VALUES ('20000000-0000-0000-0000-0000000000d1','00000000-0000-0000-0000-0000000000d2',:paid,'time_confirmed','paid',500,current_date-1,'10:00',30);
+SELECT t.allowed('student reports a no-show','payer',$$SELECT confirm_session_outcome('20000000-0000-0000-0000-0000000000d1',false)$$);
+SELECT t.act('paidmentor',$$UPDATE booking_requests SET confirmed_date=current_date+20, confirmed_time='10:00' WHERE id='20000000-0000-0000-0000-0000000000d1'$$);
+SELECT t.is('mentor cannot erase a no-show report by moving the date',(SELECT coalesce(student_outcome,'-')||needs_review||(confirmed_date<current_date) FROM booking_requests WHERE id='20000000-0000-0000-0000-0000000000d1'),'not_happenedtruetrue'::text);
+-- Nobody has answered yet, but the time has come and gone
+INSERT INTO booking_requests (id,student_id,mentor_id,status,payment_status,amount_due,confirmed_date,confirmed_time,confirmed_duration_minutes)
+ VALUES ('20000000-0000-0000-0000-0000000000d4','00000000-0000-0000-0000-0000000000d2',:paid,'time_confirmed','paid',500,current_date-3,'10:00',30);
+SELECT t.act('paidmentor',$$UPDATE booking_requests SET confirmed_date=current_date+300 WHERE id='20000000-0000-0000-0000-0000000000d4'$$);
+SELECT t.is('a paid session cannot be pushed far away',(SELECT confirmed_date<current_date FROM booking_requests WHERE id='20000000-0000-0000-0000-0000000000d4'),true);
+SELECT t.allowed('moving a paid session by a week is fine','paidmentor',$$UPDATE booking_requests SET confirmed_date=current_date+7 WHERE id='20000000-0000-0000-0000-0000000000d4'$$);
+-- A payment for which nobody had set the commission
+INSERT INTO booking_requests (id,student_id,mentor_id,status,payment_status,amount_due,confirmed_date,confirmed_time,payout_status)
+ VALUES ('20000000-0000-0000-0000-0000000000d3','00000000-0000-0000-0000-0000000000d2',:paid,'completed','paid',500,current_date-1,'10:00','pending');
+SELECT t.blocked('payout of an unknown amount','admin',$$SELECT admin_mark_payouts(ARRAY['20000000-0000-0000-0000-0000000000d3']::uuid[],'UTR9')$$,'commission');
+INSERT INTO mentor_payout_settings (mentor_id,commission_percent) VALUES (:paid,20) ON CONFLICT (mentor_id) DO UPDATE SET commission_percent=20;
+SELECT t.is('setting the commission works out the payout',(SELECT mentor_payout||'/'||platform_fee FROM booking_requests WHERE id='20000000-0000-0000-0000-0000000000d3'),'400.00/100.00'::text);
+UPDATE mentor_payout_settings SET commission_percent=50 WHERE mentor_id=:paid;
+SELECT t.is('a later commission leaves old payouts alone',(SELECT mentor_payout::numeric FROM booking_requests WHERE id='20000000-0000-0000-0000-0000000000d3'),400::numeric);
+SELECT t.blocked('commission above 100','admin',$$UPDATE mentor_payout_settings SET commission_percent=150$$,'commission');
+SELECT t.allowed('payout with a known amount','admin',$$SELECT admin_mark_payouts(ARRAY['20000000-0000-0000-0000-0000000000d3']::uuid[],'UTR9')$$);
+-- A mentor an admin has hidden
+INSERT INTO auth.users (id,email) VALUES ('00000000-0000-0000-0000-0000000000d6','hidden@x.in');
+INSERT INTO mentors (id,user_id,full_name,application_status,verified,is_archived) VALUES ('10000000-0000-0000-0000-0000000000d6','00000000-0000-0000-0000-0000000000d6','Hidden','approved',true,true);
+INSERT INTO booking_requests (student_id,mentor_id,status) VALUES ('00000000-0000-0000-0000-0000000000d2','10000000-0000-0000-0000-0000000000d6','completed');
+SELECT t.blocked('visitor opens a hidden profile','anon',$$SELECT 1 FROM mentors_public WHERE id='10000000-0000-0000-0000-0000000000d6'$$);
+SELECT t.blocked('another student opens a hidden profile','other',$$SELECT 1 FROM mentors_public WHERE id='10000000-0000-0000-0000-0000000000d6'$$);
+SELECT t.allowed('their own student still sees the name','payer',$$SELECT 1 FROM mentors_public WHERE id='10000000-0000-0000-0000-0000000000d6'$$);
+SELECT t.allowed('admin still sees it','admin',$$SELECT 1 FROM mentors_public WHERE id='10000000-0000-0000-0000-0000000000d6'$$);
+SELECT t.allowed('shown mentors stay public','anon',$$SELECT 1 FROM mentors_public WHERE id='10000000-0000-0000-0000-000000000002'$$);
+-- Records of who used the assistant are not kept for ever
+INSERT INTO private.ai_usage (user_id,feature,day) VALUES ('00000000-0000-0000-0000-0000000000d6','mentor-genie',current_date-60),('00000000-0000-0000-0000-0000000000d6','mentor-genie',current_date);
+SELECT private.run_cleanup();
+SELECT t.is('old usage is deleted, today stays',(SELECT count(*) FROM private.ai_usage WHERE user_id='00000000-0000-0000-0000-0000000000d6'),1::bigint);
 
 DO $$
 DECLARE r record; bad int := 0; n int;

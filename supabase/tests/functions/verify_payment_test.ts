@@ -41,6 +41,14 @@ Deno.test("a real payment is recorded, with the fee", async () => {
   reset()
   eq(await call("student", workshop), 200); eq(paid(), "R")
 })
+Deno.test("without a commission the payout waits, and stays visible", async () => {
+  for (const settings of [[], [{ mentor_id: "M", commission_percent: null }], [{ mentor_id: "M", commission_percent: 150 }]]) {
+    reset()
+    tables.mentor_payout_settings = settings
+    eq(await call("student"), 200); eq(paid(), "B")
+    eq(tables.booking_requests[0].payout_status, "pending"); eq(tables.booking_requests[0].mentor_payout, null)
+  }
+})
 Deno.test("repeating it does not release a second payout", async () => {
   reset()
   await call("student")

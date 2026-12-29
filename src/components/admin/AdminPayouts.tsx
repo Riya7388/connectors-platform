@@ -707,7 +707,9 @@ export const AdminPayouts: React.FC = () => {
 
                         {/* Mentor Payout */}
                         <td className="px-5 py-4 whitespace-nowrap font-bold text-emerald-400">
-                          ₹{Number(b.mentor_payout || 0).toLocaleString("en-IN")}
+                          {b.mentor_payout != null
+                            ? `₹${Number(b.mentor_payout).toLocaleString("en-IN")}`
+                            : <span className="font-semibold text-amber-400">Commission not set</span>}
                         </td>
 
                         {/* Session Status */}

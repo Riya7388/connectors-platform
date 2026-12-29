@@ -559,7 +559,7 @@ export const AdminPaidSpeakers: React.FC<AdminPaidSpeakersProps> = ({ onMentorsU
                             />
                           ) : (
                             <div className="w-9 h-9 rounded-full bg-inset border border-fg/[0.12] flex items-center justify-center font-bold text-fg shrink-0">
-                              {m.full_name.charAt(0)}
+                              {(m.full_name || "M").charAt(0)}
                             </div>
                           )}
                           <div className="min-w-0">

@@ -16,6 +16,7 @@ import { SpeakerProfile } from "./pages/SpeakerProfile";
 import { Sessions } from "./pages/Sessions";
 import { Polls } from "./pages/Polls";
 import { ResourceLibrary } from "./pages/ResourceLibrary";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { supabase } from "./supabase";
 import { clearPersonalData } from "./lib/personalData";
 import "./App.css";
@@ -229,7 +230,7 @@ function App() {
             isAdmin={isAdmin}
           />
           <div className={pageClass}>
-            {renderActivePage()}
+            <ErrorBoundary key={activeTab}>{renderActivePage()}</ErrorBoundary>
           </div>
           {!isHome && <Footer setActiveTab={handleSetActiveTab} />}
         </div>
@@ -260,14 +261,16 @@ function App() {
 
       {/* Main Page Layout Wrapper */}
       <div className={pageClass}>
-        {renderActivePage()}
+        <ErrorBoundary key={activeTab}>{renderActivePage()}</ErrorBoundary>
       </div>
 
       {/* Footer layout */}
       {!isHome && <Footer setActiveTab={handleSetActiveTab} />}
 
       {/* AI Assistant Chatbot */}
-      <MentorGenieChat key={genieKey} setActiveTab={handleSetActiveTab} />
+      <ErrorBoundary quiet key={genieKey}>
+        <MentorGenieChat setActiveTab={handleSetActiveTab} />
+      </ErrorBoundary>
     </div>
   );
 }

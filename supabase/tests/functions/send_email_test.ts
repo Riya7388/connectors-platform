@@ -95,3 +95,12 @@ Deno.test("workshop mail reaches paid registrants only, with our content, on tim
   eq(sent.length, 2)
   if (!sent[1].html.includes("https://meet.google.com/abc")) throw new Error("no link")
 })
+Deno.test("a report's reason cannot put a link in the admins' inbox", async () => {
+  reset()
+  users.admin = { id: "a1", email: "admin@x.in" }
+  tables.admins = [{ user_id: "a1" }]
+  tables.session_reports = [{ id: "P", booking_request_id: "B", reported_by: "s1", reason: "Urgent: log in at https://evil.example/admin\nBcc: x@evil.example " + "x".repeat(500), details: "d" }]
+  eq((await call("student", { type: "issue_report", bookingId: "B" })).status, 200)
+  eq(to(), ["admin@x.in"])
+  if (/https?:|evil\.example|[\r\n]|x{100}/.test(sent[0].subject)) throw new Error(sent[0].subject)
+})

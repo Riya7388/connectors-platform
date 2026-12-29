@@ -325,7 +325,7 @@ async function bookingMails(admin: Admin, type: string, bookingId: string, calle
       const inboxes = await Promise.all((admins ?? []).map((a) => account(a.user_id)))
       const reporter = callerId === b.student_id ? `${student.name} (student)` : `${mentor.name} (mentor)`
       return { key: `${type}:${report.id}`, mails: inboxes.map((inbox) => ({ to: inbox.email,
-        subject: `[Issue report] ${report.reason} from ${reporter}`,
+        subject: `[Issue report] ${plainName(report.reason)} from ${reporter}`,
         html: page([`<strong>From:</strong> ${esc(reporter)}`, `<strong>Student:</strong> ${S}<br><strong>Mentor:</strong> ${M}`,
           `<strong>Reason:</strong> ${esc(report.reason)}`, `<strong>Details:</strong> ${esc(report.details || 'None given')}`, `<strong>Booking:</strong> ${esc(b.id)}`],
           { label: 'Open the admin console', url: `${SITE_URL}/#admin` }) })) }
@@ -455,7 +455,7 @@ serve(async (req) => {
 
   try {
     const admin = adminClient()
-    const body = await req.json().catch(() => ({}))
+    const body = (await req.json().catch(() => null)) ?? {}
     const type = String(body.type ?? '')
 
     if (!RESEND_API_KEY) {

@@ -16,7 +16,9 @@ known(proname) AS (VALUES ('app_booking_terms'), ('app_can_vote'), ('app_is_admi
 guards(tbl, trg) AS (VALUES ('mentors', 'a_guard_mentors'), ('mentors', 'b_log_mentor_edits'), ('mentors', 'b_guard_mentor_photo'),
   ('booking_requests', 'a_guard_booking_requests'), ('booking_requests', 'b_limit_inserts'), ('booking_requests', 'b_keep_session_answers'),
   ('chat_messages', 'a_guard_chat_messages'), ('session_registrations', 'a_guard_session_registrations'), ('poll_votes', 'b_limit_inserts'),
-  ('poll_votes', 'b_keep_vote_in_poll'), ('session_registrations', 'b_start_seat_hold'), ('workshop_sessions', 'b_keep_paid_workshops'))
+  ('poll_votes', 'b_keep_vote_in_poll'), ('session_registrations', 'b_start_seat_hold'), ('workshop_sessions', 'b_keep_paid_workshops'),
+  ('mentors', 'b_check_mentor_shape'), ('mentors', 'b_set_server_values'), ('booking_requests', 'b_set_server_values'), ('chat_messages', 'a_chat_one_at_a_time'),
+  ('booking_requests', 'b_limit_paid_moves'), ('mentor_payout_settings', 'b_check_commission'), ('mentor_payout_settings', 'work_out_waiting_payouts'))
 SELECT 'FIX' AS result, 'Table without row security: anyone can read or change it' AS problem, relname::text AS what FROM tables WHERE NOT relrowsecurity
 UNION ALL
 SELECT 'FIX', 'Guard missing or switched off: run the migrations again', g.tbl || '.' || g.trg FROM guards g
@@ -55,11 +57,16 @@ SELECT 'FIX', 'Storage limits missing: run the migrations again', n.name FROM (V
 UNION ALL
 SELECT 'LOOK', 'Is this person really an admin?', coalesce(u.email::text, a.user_id::text) FROM public.admins a LEFT JOIN auth.users u ON u.id = a.user_id
 UNION ALL
-SELECT 'LOOK', 'Scheduled job: check that it holds no key', jobname::text FROM cron.job WHERE jobname NOT IN ('session-maintenance-job', 'auto-offline-mentors-job')
+SELECT 'LOOK', 'Scheduled job: check that it holds no key', jobname::text FROM cron.job WHERE jobname NOT IN ('session-maintenance-job', 'auto-offline-mentors-job', 'usage-cleanup-job')
 UNION ALL
 SELECT 'FIX', 'Function with a key written into it: replace that key, then remove it here', p.oid::regprocedure::text FROM pg_proc p
   WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prosrc ~ 'eyJ[A-Za-z0-9_-]{20,}|sb_secret_[A-Za-z0-9]|rzp_(live|test)_[A-Za-z0-9]'
 UNION ALL
 SELECT 'FIX', 'Users can read our fee and payout details: run the migrations again', 'booking_requests'
   WHERE has_column_privilege('authenticated', 'public.booking_requests', 'platform_fee', 'select')
+UNION ALL
+SELECT 'FIX', 'Mentor without a name: can break pages that list mentors', id::text FROM public.mentors WHERE btrim(coalesce(full_name, '')) = ''
+UNION ALL
+SELECT 'LOOK', 'Paid session with no mentor payout worked out: does the mentor still need to be paid?', id::text FROM public.booking_requests
+  WHERE payment_status = 'paid' AND mentor_payout IS NULL
 ORDER BY 1, 2, 3;
