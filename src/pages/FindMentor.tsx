@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { getInitials } from "../lib/formatters";
 import { supabase } from "../supabase";
+import { queryMentors } from "../lib/compat";
 import {
   AREAS_OF_EXPERTISE,
   PRESET_EXPERTISE_OPTIONS,
@@ -447,7 +448,8 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
 
       // Fetch mentors, branches, and master colleges list in parallel
       const [mentorRes, branchRes, collegesRes] = await Promise.all([
-        supabase
+        queryMentors((hasArchived) => {
+          const query = supabase
           .from("mentors_public")
           .select(`
             id,
@@ -480,13 +482,15 @@ const FindMentor: React.FC<FindMentorProps> = ({ setActiveTab }) => {
             top_achievement,
             journey_tags
           `)
-          .eq("is_archived", false)
-          .order("id", { ascending: true }),
+          .order("id", { ascending: true });
+          return hasArchived ? query.eq("is_archived", false) : query;
+        }),
         supabase.from("branches").select("name").order("name", { ascending: true }),
         supabase.from("colleges").select("name").order("name", { ascending: true }),
       ]);
 
       if (mentorRes.error) {
+        console.error("Error fetching mentors:", mentorRes.error);
         setError("Failed to load mentors. Please try again later.");
         setLoading(false);
         return;

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { supabase } from "../../supabase";
+import { adminBookings } from "../../lib/compat";
 import { formatDateTime } from "../../lib/schedule";
 
 const STATES = { open: "Open", reviewing: "Reviewing", resolved_refunded: "Resolved, refunded", resolved_no_refund: "Resolved, no refund" };
@@ -16,7 +17,7 @@ export const AdminReports: React.FC<{ onChange: () => void }> = ({ onChange }) =
     (async () => {
       const [list, bookings] = await Promise.all([
         supabase.from("session_reports").select("*").order("created_at", { ascending: false }).limit(200),
-        supabase.rpc("admin_list_bookings"),
+        adminBookings(),
       ]);
       const failed = list.error || bookings.error;
       if (failed) setError(failed.message);

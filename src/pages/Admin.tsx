@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../supabase";
+import { adminWorkshopLinks, isNotThereYet, queryMentors } from "../lib/compat";
 import type { 
   Speaker, 
   CareerMilestone, 
@@ -199,6 +200,7 @@ const SESSION_COLUMNS = "id, title, description, speaker_id, session_date, start
 export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
   const [adminSection, setAdminSection] = useState<AdminSection>("applications");
   const [toDo, setToDo] = useState<Partial<Record<AdminSection, number>>>({});
+  const [outdated, setOutdated] = useState(false);
   const [registrationSearch, setRegistrationSearch] = useState("");
   
   // Paid mentors list for linking to speaker profiles
@@ -271,11 +273,16 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
   // What is waiting for an admin, shown in the menu.
   const fetchToDo = async () => {
     const [applications, reviews, submissions, reports] = await Promise.all([
-      supabase.from("mentors").select("id", { count: "exact", head: true }).eq("application_status", "pending").eq("is_archived", false),
+      // Not head requests: those carry no error code
+      queryMentors((hasArchived) => {
+        const query = supabase.from("mentors").select("id", { count: "exact" }).eq("application_status", "pending").limit(1);
+        return hasArchived ? query.eq("is_archived", false) : query;
+      }),
       supabase.from("booking_requests").select("id", { count: "exact", head: true }).eq("needs_review", true),
-      supabase.from("mentor_submissions").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase.from("mentor_submissions").select("id", { count: "exact" }).eq("status", "pending").limit(1),
       supabase.from("session_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
     ]);
+    setOutdated(isNotThereYet(submissions.error));
     setToDo({ applications: applications.count || 0, requests: reviews.count || 0, submissions: submissions.count || 0, reports: reports.count || 0 });
   };
 
@@ -374,7 +381,7 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
         .order("start_time", { ascending: false });
 
       if (error) throw error;
-      const { data: links, error: linksError } = await supabase.rpc("admin_get_workshop_links");
+      const { data: links, error: linksError } = await adminWorkshopLinks();
       if (linksError) throw linksError;
       const linkOf = new Map((links || []).map((l: { id: string; meet_link: string | null }) => [l.id, l.meet_link]));
       setSessions(((data as unknown as WorkshopSession[]) || []).map((s) => ({ ...s, meet_link: linkOf.get(s.id) as string | null })));
@@ -1124,6 +1131,13 @@ export const Admin: React.FC<AdminProps> = ({ setActiveTab, isAdmin }) => {
             ) : null}
           </div>
         </div>
+
+        {outdated && (
+          <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-fg">
+            <strong>The database is out of date.</strong> You can read everything, but approvals, payouts, videos and the security rules
+            only work once every file in <code>supabase/migrations</code> has been run in the Supabase SQL editor.
+          </p>
+        )}
 
         <nav aria-label="Admin sections" className="grid gap-3 md:grid-cols-3">
           {ADMIN_MENU.map((group) => (

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, ExternalLink, Loader2, Play, Search } from "lucide-react";
 import { EmptyState, PageShell, Panel } from "../components/PageShell";
 import { supabase } from "../supabase";
+import { withFallback } from "../lib/compat";
 import gate from "../assets/home/art-gate.webp";
 import rings from "../assets/home/art-rings.webp";
 import { safeHttpsUrl, youTubeId } from "../lib/links";
@@ -86,8 +87,8 @@ export const ResourceLibrary: React.FC<ResourceLibraryProps> = ({ setActiveTab }
       supabase.from("workshop_sessions")
         .select("id, title, description, session_date, cover_image_url, recording_url, speaker:speakers(full_name)")
         .not("recording_url", "is", null),
-      supabase.from("resource_videos")
-        .select("id, title, url, description, speaker_name, created_at").eq("is_published", true),
+      withFallback(supabase.from("resource_videos")
+        .select("id, title, url, description, speaker_name, created_at").eq("is_published", true), async () => ({ data: [], error: null })),
     ]);
     if (recordings.error || extras.error) {
       console.error("Error fetching resources:", recordings.error || extras.error);

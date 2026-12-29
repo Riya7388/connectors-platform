@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { EmptyState, PageShell, Panel } from "../components/PageShell";
 import gate from "../assets/home/art-gate.webp";
 import { supabase } from "../supabase";
+import { workshopCounts } from "../lib/compat";
 import type { WorkshopSession, SessionRegistration } from "../types/workshop";
 import { isNitEmail } from "../lib/nitEmail";
 import { safeHttpsUrl } from "../lib/links";
@@ -210,7 +211,7 @@ export const Sessions: React.FC<SessionsProps> = ({ setActiveTab }) => {
       }
 
       // 4. Fetch total registration counts per session (for capacity checking)
-      const { data: countData } = await supabase.rpc("workshop_registration_counts");
+      const { data: countData } = await workshopCounts();
       if (countData) {
         setRegistrationCounts(Object.fromEntries(
           countData.map((r: { session_id: string; registered: number }) => [r.session_id, Number(r.registered)])

@@ -4,7 +4,8 @@ import { supabase } from "../supabase";
 import { EmptyState, PageShell, Panel } from "../components/PageShell";
 import { BookingStatus, NextSteps, isExpired, type NextStep } from "../components/BookingParts";
 import { KIND_LABEL, ProposalForm, type ProposalKind } from "../components/ProposalForm";
-import { BOOKING_COLUMNS, needsOutcome, sendBookingEmail } from "../lib/bookings";
+import { needsOutcome, sendBookingEmail } from "../lib/bookings";
+import { isNotThereYet, queryBookings } from "../lib/compat";
 import { formatDateTime, formatSlot, sessionEnd } from "../lib/schedule";
 
 const PROPOSAL_STATE: Record<string, { label: string; tone: string }> = {
@@ -30,6 +31,7 @@ export const MentorHub: React.FC<{ setActiveTab: (tab: string) => void }> = ({ s
   const [mentor, setMentor] = useState<any>(null);
   const [requests, setRequests] = useState<any[]>([]);
   const [proposals, setProposals] = useState<any[]>([]);
+  const [canPropose, setCanPropose] = useState(false);
   const [draft, setDraft] = useState<{ kind: ProposalKind; initial?: Record<string, any> } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -42,12 +44,13 @@ export const MentorHub: React.FC<{ setActiveTab: (tab: string) => void }> = ({ s
     if (error) setError("Your mentor page could not be loaded. Please try again.");
     if (own?.application_status === "approved") {
       const [bookings, sent] = await Promise.all([
-        supabase.from("booking_requests").select(BOOKING_COLUMNS).eq("mentor_id", own.id).order("created_at", { ascending: false }),
+        queryBookings((columns) => supabase.from("booking_requests").select(columns).eq("mentor_id", own.id).order("created_at", { ascending: false })),
         supabase.from("mentor_submissions").select("*").eq("mentor_id", own.id).order("created_at", { ascending: false }).limit(50),
       ]);
-      if (bookings.error || sent.error) setError("Some of your page could not be loaded. Please try again.");
+      if (bookings.error || (sent.error && !isNotThereYet(sent.error))) setError("Some of your page could not be loaded. Please try again.");
       setRequests(bookings.data || []);
       setProposals(sent.data || []);
+      setCanPropose(!sent.error);
     }
     setMentor(own);
     setLoading(false);
@@ -151,7 +154,7 @@ export const MentorHub: React.FC<{ setActiveTab: (tab: string) => void }> = ({ s
           )}
         </section>
 
-        <section aria-labelledby="proposals" className="space-y-4">
+        {canPropose && <section aria-labelledby="proposals" className="space-y-4">
           <div>
             <h2 id="proposals" className="text-2xl font-bold text-fg">Share something with everyone</h2>
             <p className="mt-1 text-sm text-muted">Propose a free group session, a video for the library or a poll. It is published once an admin approves it.</p>
@@ -194,7 +197,7 @@ export const MentorHub: React.FC<{ setActiveTab: (tab: string) => void }> = ({ s
               })}
             </ul>
           )}
-        </section>
+        </section>}
       </div>
     </PageShell>
   );

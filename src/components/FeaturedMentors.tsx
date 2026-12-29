@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { supabase } from "../supabase";
+import { queryMentors } from "../lib/compat";
 import { getInitials, toTitleCase } from "../lib/formatters";
 
 interface Mentor {
@@ -19,15 +20,16 @@ export const FeaturedMentors: React.FC<{ setActiveTab: (tab: string) => void }> 
   const [mentors, setMentors] = useState<Mentor[]>([]);
 
   useEffect(() => {
-    supabase
+    queryMentors((hasArchived) => {
+      const query = supabase
       .from("mentors_public")
       .select("id, full_name, profile_photo_url, college_name, current_organization, branch, exam_category, rating")
-      .eq("is_archived", false)
       .not("profile_photo_url", "is", null)
       .neq("profile_photo_url", "")
       .order("rating", { ascending: false, nullsFirst: false })
-      .limit(3)
-      .then(({ data }) => setMentors((data as Mentor[]) || []));
+      .limit(3);
+      return hasArchived ? query.eq("is_archived", false) : query;
+    }).then(({ data }) => setMentors((data as Mentor[]) || []));
   }, []);
 
   if (mentors.length === 0) return null;

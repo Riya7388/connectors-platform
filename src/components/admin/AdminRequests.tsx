@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { supabase } from "../../supabase";
+import { adminBookings } from "../../lib/compat";
 import {
   MessageSquare,
   Clock,
@@ -122,7 +123,7 @@ export const AdminRequests: React.FC<{ onChanged: () => void }> = ({ onChanged }
   const fetchRequests = async () => {
     setErrorMsg(null);
     try {
-      const { data, error } = await supabase.rpc("admin_list_bookings");
+      const { data, error } = await adminBookings();
       if (error) throw error;
       setRequests((data as AdminBookingRequest[]) || []);
     } catch (err: any) {
