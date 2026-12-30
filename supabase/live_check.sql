@@ -67,6 +67,10 @@ SELECT 'FIX', 'Users can read our fee and payout details: run the migrations aga
 UNION ALL
 SELECT 'FIX', 'Mentor without a name: can break pages that list mentors', id::text FROM public.mentors WHERE btrim(coalesce(full_name, '')) = ''
 UNION ALL
+SELECT 'LOOK', 'Approved mentor who is not shown to students: approve them again in the admin console, or restore them under Clean up',
+  id::text || CASE WHEN is_archived THEN ' (hidden)' ELSE ' (not verified)' END
+  FROM public.mentors WHERE application_status = 'approved' AND (is_archived OR verified IS NOT TRUE)
+UNION ALL
 SELECT 'LOOK', 'Paid session with no mentor payout worked out: does the mentor still need to be paid?', id::text FROM public.booking_requests
   WHERE payment_status = 'paid' AND mentor_payout IS NULL
 UNION ALL

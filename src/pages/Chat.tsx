@@ -3,7 +3,8 @@ import { supabase } from "../supabase";
 import { Loader2, Send, Calendar as CalendarIcon, Hourglass, ArrowLeft, CheckCircle2, MessageSquare, Link as LinkIcon, AlertTriangle, Video } from "lucide-react";
 import { FREE_MODE, FREE_MODE_DURATIONS } from "../lib/config";
 import { isPaidMentor } from "../lib/mentorPricing";
-import { BOOKING_COLUMNS, sendBookingEmail } from "../lib/bookings";
+import { sendBookingEmail } from "../lib/bookings";
+import { queryBookings } from "../lib/compat";
 import { formatDateTime, formatSlot, googleCalendarUrl, scheduleProblem, sessionStart, todayIST } from "../lib/schedule";
 import { safeHttpsUrl } from "../lib/links";
 import { SessionFollowUp } from "../components/SessionFollowUp";
@@ -69,11 +70,11 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
       }
 
       // Fetch request details
-      const { data: reqData, error: reqErr } = await supabase
+      const { data: reqData, error: reqErr } = await queryBookings((columns) => supabase
         .from("booking_requests")
-        .select(BOOKING_COLUMNS)
+        .select(columns)
         .eq("id", id)
-        .single();
+        .single());
 
       if (reqErr || !reqData) {
         console.error("Error fetching request", reqErr);
@@ -286,7 +287,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
     setScheduleError("");
     // The database works out whether this session is free and what it costs, and
     // posts the notice in the chat.
-    const { data, error } = await supabase
+    const { data, error } = await queryBookings((columns) => supabase
       .from("booking_requests")
       .update({
         status: "time_confirmed",
@@ -295,8 +296,8 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
         confirmed_duration_minutes: parseInt(confirmDuration) || 30,
       })
       .eq("id", id)
-      .select(BOOKING_COLUMNS)
-      .single();
+      .select(columns)
+      .single());
     setConfirming(false);
 
     if (error) {
@@ -324,12 +325,12 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
 
     setConfirming(true);
     setScheduleError("");
-    const { data, error } = await supabase
+    const { data, error } = await queryBookings((columns) => supabase
       .from("booking_requests")
       .update({ confirmed_date: confirmDate, confirmed_time: confirmTime })
       .eq("id", id)
-      .select(BOOKING_COLUMNS)
-      .single();
+      .select(columns)
+      .single());
     setConfirming(false);
 
     if (error) {
@@ -615,7 +616,7 @@ export const Chat: React.FC<ChatProps> = ({ id, setActiveTab }) => {
                 setRequest((prev: any) => ({ ...prev, ...changes }));
                 if (rating) setExistingRating(rating);
                 // Picks up needs_review, which the database may have set.
-                const { data } = await supabase.from("booking_requests").select(BOOKING_COLUMNS).eq("id", id).maybeSingle();
+                const { data } = await queryBookings((columns) => supabase.from("booking_requests").select(columns).eq("id", id).maybeSingle());
                 if (data) setRequest((prev: any) => ({ ...prev, ...data }));
               }}
             />

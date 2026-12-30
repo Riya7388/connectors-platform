@@ -2,7 +2,8 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { Loader2, MessageSquare } from "lucide-react";
 import { BookingStatus, NextSteps, isExpired, type NextStep } from "../components/BookingParts";
-import { needsOutcome, BOOKING_COLUMNS } from "../lib/bookings";
+import { needsOutcome } from "../lib/bookings";
+import { queryBookings } from "../lib/compat";
 import { formatDateTime, formatSlot, sessionEnd } from "../lib/schedule";
 
 interface DashboardProps {
@@ -12,6 +13,7 @@ interface DashboardProps {
 export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
   const [loading, setLoading] = useState(true);
   const [myRequests, setMyRequests] = useState<any[]>([]);
+  const [error, setError] = useState("");
   const [ratedIds, setRatedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -22,14 +24,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
     setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      const { data: studentRequests, error: studentReqError } = await supabase
+      const { data: studentRequests, error: studentReqError } = await queryBookings((columns) => supabase
         .from("booking_requests")
-        .select(BOOKING_COLUMNS)
+        .select(columns)
         .eq("student_id", user.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false }));
 
       if (studentReqError) {
         console.error("Error fetching student requests:", studentReqError);
+        setError("Your requests could not be loaded. Please reload the page.");
       }
 
       const { data: ratings } = await supabase
@@ -95,7 +98,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab }) => {
         <h2 className="text-2xl font-bold text-on-surface flex items-center gap-2">
           My Sent Requests
         </h2>
-        {myRequests.length === 0 ? (
+        {error ? (
+          <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">{error}</p>
+        ) : myRequests.length === 0 ? (
           <div className="glass-card p-10 rounded-3xl text-center border border-fg/5">
             <p className="text-on-surface-variant mb-4">You haven't sent any mentorship requests yet.</p>
             <button 

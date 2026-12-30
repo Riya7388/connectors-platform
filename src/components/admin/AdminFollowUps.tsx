@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../supabase";
+import { adminFollowUps } from "../../lib/compat";
 import {
   RefreshCw,
   MessageCircle,
@@ -51,7 +52,7 @@ export const AdminFollowUps: React.FC = () => {
   const fetchFollowUps = async () => {
     setErrorMsg(null);
     try {
-      const { data, error } = await supabase.rpc("admin_list_followups");
+      const { data, error } = await adminFollowUps();
       if (error) throw error;
       setFollowUps((data as FollowUp[]) || []);
     } catch (err: any) {

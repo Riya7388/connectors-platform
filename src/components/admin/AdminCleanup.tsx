@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { supabase } from "../../supabase";
+import { adminBookings } from "../../lib/compat";
 import type { AdminBookingRequest } from "./AdminRequests";
 
 interface InactiveMentor {
@@ -31,7 +32,7 @@ export const AdminCleanup: React.FC = () => {
 
   const load = useCallback(async () => {
     const [b, m] = await Promise.all([
-      supabase.rpc("admin_list_bookings"),
+      adminBookings(),
       supabase.rpc("admin_list_inactive_mentors", { p_days: days }),
     ]);
     if (b.error || m.error) setError((b.error || m.error)!.message);

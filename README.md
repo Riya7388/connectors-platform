@@ -119,11 +119,11 @@ Every variable is explained in `.env.example`. Everything starting with `VITE_` 
 
 ## Deploying
 
-Do these close together, in this order. Until all three steps are done, bookings, chats, payouts and workshop payments can fail: the previous website reads columns that the database no longer hands out.
+Deploy in this order. The website works with the database before and after step 2, but an older website breaks as soon as step 2 has run.
 
-1. Run every file in `supabase/migrations/` in the Supabase SQL editor, in order of their names. The older SQL files in `supabase/` are history; do not run the ones marked SUPERSEDED. Then run `supabase/live_check.sql`: it changes nothing and lists what is still unsafe in the live project.
-2. Set the Edge Function secrets `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RESEND_API_KEY` and `GEMINI_API_KEY`, then deploy all functions with `supabase functions deploy`.
-3. Deploy the frontend with the variables from `.env.example`.
+1. Deploy the frontend with the variables from `.env.example`. Check that mentors and requests are visible. The admin console says that the database is out of date until step 2 is done.
+2. Back up the database. Run every file in `supabase/migrations/` in the Supabase SQL editor, in order of their names. The older SQL files in `supabase/` are history; do not run the ones marked SUPERSEDED. Then run `supabase/live_check.sql`: it changes nothing and lists what is still unsafe in the live project. Requests whose deadline has passed then change from pending to expired; none are deleted.
+3. Set the Edge Function secrets `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RESEND_API_KEY` and `GEMINI_API_KEY`, then deploy all functions with `supabase functions deploy`.
 
 An admin is any user whose ID is in the `admins` table. Who can do what (the database enforces this, the menus only follow it):
 
